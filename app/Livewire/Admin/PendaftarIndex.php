@@ -232,7 +232,16 @@ class PendaftarIndex extends Component
         $targets = Pendaftar::with('user')
             ->whereIn('id', $this->selected)
             ->where('status_pendaftaran', 'lulus')
+            ->where('is_synced', false)
             ->get();
+
+        if ($targets->isEmpty()) {
+            session()->flash(
+                'error',
+                'Tidak ada data valid yang bisa dikirim. Pastikan pendaftar sudah Lulus dan belum melakukan sinkronisasi.'
+            );
+            return;
+        }
 
         if ($targets->isEmpty()) {
             session()->flash('error', 'Tidak ada data valid yang bisa dikirim (Hanya pendaftar yang Lulus & Belum Sinkronisasi).');
