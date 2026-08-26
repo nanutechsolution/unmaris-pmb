@@ -470,7 +470,13 @@ class PendaftarDetail extends Component
             session()->flash('error', 'Gagal Sync: Pendaftar belum dinyatakan lulus dan belum ada prodi yang diterima.');
             return;
         }
-
+        if ($pendaftar->is_synced) {
+            session()->flash(
+                'warning',
+                'Pendaftar ini sudah pernah di-sync ke SIAKAD.'
+            );
+            return;
+        }
         // Siapkan Payload sesuai dengan API SIAKAD
         $payload = [
             'nomor_pendaftaran' => 'PMB' . date('Y', strtotime($pendaftar->created_at)) . str_pad($pendaftar->id, 4, '0', STR_PAD_LEFT),
