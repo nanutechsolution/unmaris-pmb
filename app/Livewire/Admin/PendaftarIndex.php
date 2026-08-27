@@ -130,11 +130,6 @@ class PendaftarIndex extends Component
             $query->when(
                 $this->filterSync !== '',
                 function ($q) {
-                    dd(
-                        $this->filterSync,
-                        gettype($this->filterSync)
-                    );
-
                     return $q->where(
                         'is_synced',
                         (int) $this->filterSync
