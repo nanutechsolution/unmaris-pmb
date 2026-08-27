@@ -127,7 +127,20 @@ class PendaftarIndex extends Component
         }
 
         if ($this->filterSync !== '') {
-            $query->where('is_synced', $this->filterSync);
+            $query->when(
+                $this->filterSync !== '',
+                function ($q) {
+                    dd(
+                        $this->filterSync,
+                        gettype($this->filterSync)
+                    );
+
+                    return $q->where(
+                        'is_synced',
+                        (int) $this->filterSync
+                    );
+                }
+            );
         }
 
         if (!empty($this->filterProdi)) {
