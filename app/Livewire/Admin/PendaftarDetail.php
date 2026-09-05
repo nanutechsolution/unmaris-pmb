@@ -23,13 +23,13 @@ class PendaftarDetail extends Component
     public $pendaftar_id;
 
     // --- PROPERTI AKADEMIK & SELEKSI ---
-    public $catatan_seleksi;
+    public $catatan_seleksi = 'Tidak ada catatan.';
     public $rekomendasi_prodi;
-    public $nilai_ujian;
-    public $jadwal_ujian;
-    public $lokasi_ujian;
-    public $nilai_wawancara;
-    public $jadwal_wawancara;
+    public $nilai_ujian = 80;
+    public $jadwal_ujian = "2024-07-01T09:00";
+    public $lokasi_ujian = "A3";
+    public $nilai_wawancara = 90;
+    public $jadwal_wawancara = "2024-07-01T10:00";
 
     // --- PROPERTI EDIT BIODATA & ORANG TUA ---
     public $isEditingBiodata = false;
