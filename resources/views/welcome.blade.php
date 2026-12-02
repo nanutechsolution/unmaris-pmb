@@ -31,14 +31,14 @@
     // Registration fee: use the configured value, with a safe default.
     $biayaPendaftaran = (int) ($settings->biaya_pendaftaran ?? 200000);
     $biayaHero = ($biayaPendaftaran >= 1000 && $biayaPendaftaran % 1000 === 0)
-        ? 'Rp ' . number_format($biayaPendaftaran / 1000, 0, ',', '.') . 'rb'
-        : 'Rp ' . number_format($biayaPendaftaran, 0, ',', '.');
+    ? 'Rp ' . number_format($biayaPendaftaran / 1000, 0, ',', '.') . 'rb'
+    : 'Rp ' . number_format($biayaPendaftaran, 0, ',', '.');
 
     // Committee contacts: fall back to the primary WhatsApp number when the
     // detailed contact list has not been configured yet.
     $kontakPanitia = $settings->admin_contacts ?? [];
     if (empty($kontakPanitia) && !empty($settings->no_wa_admin)) {
-        $kontakPanitia = [['name' => 'Panitia PMB', 'phone' => $settings->no_wa_admin]];
+    $kontakPanitia = [['name' => 'Panitia PMB', 'phone' => $settings->no_wa_admin]];
     }
 
     // Public study-program list (database first, canonical fallback).
@@ -122,7 +122,7 @@
                     class="relative bg-unmaris-blue text-white px-6 py-2 font-black text-sm md:text-base uppercase tracking-widest border-2 border-black rounded-lg transform -rotate-2 group-hover:rotate-0 transition-transform duration-300">
                     Penerimaan Mahasiswa Baru
                     @if ($gelombangAktif?->tahun_akademik)
-                        T.A. {{ $gelombangAktif->tahun_akademik }}
+                    T.A. {{ $gelombangAktif->tahun_akademik }}
                     @endif
                 </div>
             </div>
@@ -142,7 +142,9 @@
                     <!-- Teks Utama dengan Gradient & Border -->
                     <span
                         class="relative block bg-gradient-to-r from-red-600 via-orange-500 to-yellow-500 text-transparent bg-clip-text px-6 py-2 border-4 border-black bg-white rounded-xl shadow-[6px_6px_0px_0px_#000]">
-                        {{ $biayaHero }}
+                        Rp 500rb
+
+                        <!-- {{ $biayaHero }} -->
                     </span>
                 </span>
                 <br>
@@ -313,7 +315,8 @@
             UNMARIS</div>
         <div
             class="absolute bottom-0 left-0 p-10 opacity-10 text-9xl font-black text-white select-none pointer-events-none">
-            {{ $gelombangAktif?->tahun_akademik ? substr($gelombangAktif->tahun_akademik, 0, 4) : date('Y') }}</div>
+            {{ $gelombangAktif?->tahun_akademik ? substr($gelombangAktif->tahun_akademik, 0, 4) : date('Y') }}
+        </div>
 
         <div class="max-w-7xl mx-auto px-6 relative z-10" x-data="{
             active: 0,
@@ -643,7 +646,8 @@
                     class="bg-white text-black p-6 border-4 border-unmaris-blue shadow-[8px_8px_0px_0px_#FACC15] hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-[4px_4px_0px_0px_#FACC15] transition-all rounded-xl">
                     <div
                         class="text-4xl mb-4 {{ $meta['bg'] }} w-16 h-16 flex items-center justify-center rounded-full border-2 border-black">
-                        {{ $meta['icon'] }}</div>
+                        {{ $meta['icon'] }}
+                    </div>
                     <h3 class="font-black text-xl uppercase mb-2 text-unmaris-blue">{{ $prodi->name }}
                         ({{ $prodi->degree }})</h3>
                     <p class="text-sm font-bold text-gray-500">{{ $meta['desc'] }}</p>
@@ -901,9 +905,11 @@
                     class="h-12 w-12 border-2 border-black rounded-full bg-white">
                 <div>
                     <h4 class="font-black text-unmaris-blue uppercase text-lg">
-                        {{ $settings->nama_kampus ?? 'Universitas Stella Maris Sumba' }}</h4>
+                        {{ $settings->nama_kampus ?? 'Universitas Stella Maris Sumba' }}
+                    </h4>
                     <p class="text-xs font-bold text-gray-500">
-                        {{ $settings->alamat_kampus ?? 'Jl. Karya Kasih No. 5, Tambolaka - Kab. Sumba Barat Daya.' }}</p>
+                        {{ $settings->alamat_kampus ?? 'Jl. Karya Kasih No. 5, Tambolaka - Kab. Sumba Barat Daya.' }}
+                    </p>
                 </div>
             </div>
 
