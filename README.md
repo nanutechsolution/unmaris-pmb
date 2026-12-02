@@ -4,7 +4,7 @@
 
 ![PMB UNMARIS](https://via.placeholder.com/1200x600/4a90e2/ffffff?text=PMB+UNMARIS+Phase+3)
 
-Aplikasi sistem pendaftaran massa untuk **Program Magister Baru** di Universitas Negeri Makassar (UNMARIS). Aplikasi ini terintegrasi dengan implementasi **Academic Year Context (Phase 3)** yang memungkinkan admin switch konteks tahun akademik tanpa kehilangan data historis, serta fitur-fitur modern untuk pendaftaran online berbasis periode.
+Aplikasi sistem pendaftaran masa magister untuk **Program Magister Baru** di Universitas Negeri Makassar (UNMARIS). Aplikasi ini mendukung implementasi **Academic Year Context (Phase 3)** yang memungkinkan admin switch konteks tahun akademik tanpa kehilangan data historis, serta fitur-fitur modern untuk pendaftaran online.
 
 ---
 
@@ -12,14 +12,14 @@ Aplikasi sistem pendaftaran massa untuk **Program Magister Baru** di Universitas
 
 | **Status** | **APPROVED FOR MANUAL PRODUCTION REVIEW** |
 |------------|------------------------------------------|
-| **Database Production** | ❌ Belum diverifikasi (testing only: `pmb_unmaris_testing`) |
+| **Database Production** | ❌ Belum diverifikasi (verifikasi hanya di `pmb_unmaris_testing`) |
 | **Backup Production** | ❌ Belum dibuat |
 | **Label Gelombang Lama** | ❌ Belum dilakukan (75% masih `tahun_akademik NULL`) |
 | **Rekonsiliasi Pendaftar** | ❌ Belum dilakukan (strategi admin) |
 | **Migrasi Production** | ❌ Belum dijalankan |
 | **Deployment Production** | ❌ Belum dilakukan |
 
-**Catatan Penting:** Semua verifikasi dan pengujian dilakukan di database `pmb_unmaris_testing`. Database production belum diverifikasi. Tidak ada klaim bahwa production sudah siap. Administrator VPS harus menjalankan langkah-langkah di laporan `68-production-execution-plan.md` sebelum deployment produksi berlangsung.
+**Catatan Penting:** Semua verifikasi dan pengujian dilakukan di database `pmb_unmaris_testing`. Database production belum diverifikasi. Tidak ada klaim produksi yang terverifikasi. Administrator VPS harus menjalankan langkah-langkah di laporan `68-production-execution-plan.md` sebelum deployment produksi berlangsung.
 
 ---
 
@@ -33,7 +33,7 @@ Aplikasi sistem pendaftaran massa untuk **Program Magister Baru** di Universitas
 | **Teknologi & Framework** | Laravel 10.x, Livewire 3.x, MySQL, Bootstrap 5 |
 | **Status Pengembangan** | Sudah diverifikasi di testing (`pmb_unmaris_testing`), menunggu persetujuan administrator VPS |
 | **Laporan Fase 3** | docs/audit-pmb/62 sampai 71 |
-| **Commit Terbaru** | `69b9d2e` - docs: Add comprehensive README.md - Phase 3 PMB UNMARIS documentation |
+| **Commit Terbaru** | Melihat status git terbaru |
 | **Branch** | `main` |
 
 ---
@@ -100,15 +100,15 @@ pmb-unmaris/
     └── docs/            # 10 laporan Phase 3 (62-71)
 ```
 
-### Model Utama
+### Model Utama dan Relasi Krusial
 
-| **Model** | **Relasi Krusial** | **Fase 3 Menambah** |
-|-----------|-------------------|---------------------|
+| **Model** | **Relasi Krusial Fase 3** | **Fase 3 Menambah** |
+|-----------|--------------------------|---------------------|
 | `app/Models/Gelombang.php` | `hasMany Pendaftar` + `tahun_akademik` scope | Kolom `tahun_akademik` (varchar 20, nullable) |
 | `app/Models/Pendaftar.php` | `belongsTo Gelombang` via `gelombang_id` | Kolom `gelombang_id` (bigint unsigned, nullable, FK) |
 | `app/Models/StudyProgram.php` | `activeList()`, `defaults()`, `metaFor()` | Tidak ada perubahan schema |
 
-### Foreign Key Verification
+### Foreign Key Verification (CRITICAL)
 
 ```sql
 -- Fk pendaftars_gelombang_id_foreign di tabel pendaftars:
@@ -117,17 +117,18 @@ FOREIGN KEY (`gelombang_id`) REFERENCES `gelombangs` (`id`)
 ON DELETE SET NULL
 ```
 
-**Catatan:** Migrasi mendefinisikan `nullOnDelete` tapi database menampilkan `ON DELETE: SET`. Keduanya kompatibel karena kolom `gelombang_id` bersifat nullable.
+**Verifikasi kode aktual:**
+- `app/Models/Pendaftar.php` baris 158-161: `return $this->belongsTo(Gelombang::class, 'gelombang_id');`
+- Kolom `gelombang_id` bersifat `nullable` (YES di DESCRIBE)
+- Index tipe `MUL` (key)
+- **Migrasi 000002 mendefinisikan FK dengan `ON DELETE SET NULL`**
 
-### Routes Utama (dari `routes/web.php`)
+### Database Schema Detail
 
-| **Route** | **Method** | **URI** | **Nama Route** | **Kelompok** |
-|-----------|------------|---------|----------------|--------------|
-| `admin.academic.year.set` | `POST` | `/admin/academic-year-context` | `admin.academic.year.set` | Shared (Semua petugas) |
-| `gelombang-manager` | `GET` | `/admin/gelombang` | `gelombang.index` | Akademik |
-| `pendaftar.index` | `GET` | `/` | `pendaftar.index` | Public |
-| `verifikasi-loa` | `GET` | `/verifikasi-loa` | (tidak ada nama di web.php) | Public |
-| `dashboard` | `GET` | `/admin/dashboard` | `admin.dashboard` | Admin |
+| **Tabel** | **Kolom Fase 3 Krusial** | **Tipe** | **Null** | **Key** | **Catatan** |
+|-----------|-------------------------|----------|----------|---------|-------------|
+| `gelombangs` | `tahun_akademik` | varchar(20) | Ya | - | Label TA YYYY/YYYY, bisa NULL (warisan) |
+| `pendaftars` | `gelombang_id` | bigint unsigned | Ya | MUL | FK ke `gelombangs.id`, `ON DELETE SET NULL` |
 
 ---
 
@@ -237,7 +238,7 @@ vendor/bin/pest                     # 54/59 total lulus (5 baseline failure)
 | `users` | - | - | Tidak berubah Phase 3 |
 | `study_programs` | - | - | Default constants di model |
 
-### Foreign Key Detail
+### Foreign Key Detail (VERIFIED)
 
 ```sql
 -- SHOW CREATE TABLE pendaftars menampilkan:
@@ -246,38 +247,19 @@ FOREIGN KEY (`gelombang_id`) REFERENCES `gelombangs` (`id`)
 ON DELETE SET NULL
 ```
 
-**Verifikasi di code:**
-- `app/Models/Pendaftar.php` baris 158-161: `return $this->belongsTo(Gelombang::class, 'gelombang_id');`
-- Kolom `gelombang_id` bersifat `nullable` (YES di DESCRIBE)
-- Index tipe `MUL` (key)
-
-### Migrasi Krusial (Phase 3)
-
-| **Migrasi** | **Tujuan** | **Status** |
-|-------------|------------|------------|
-| `2026_12_02_000001_add_tahun_akademik_to_gelombangs_table.php` | Menambah kolom `tahun_akademik` ke `gelombangs` | ✅ Sudah terapan di testing |
-| `2026_12_02_000002_add_gelombang_id_to_pendaftars_table.php` | Menambah kolom `gelombang_id` ke `pendaftars` + FK | ✅ Sudah terapan di testing |
-
-**Rollback:**
-```bash
-# Rollback 000001
-ALTER TABLE gelombangs DROP COLUMN tahun_akademik;
-
-# Rollback 000002
-ALTER TABLE pendaftars DROP FOREIGN KEY pendaftars_gelombang_id_foreign;
-ALTER TABLE pendaftars DROP COLUMN gelombang_id;
-```
+**Verifikasi kode:** Migrasi mendefinisikan `nullOnDelete` tapi database menampilkan `ON DELETE: SET`. Keduanya kompatibel karena kolom `gelombang_id` bersifat nullable.
 
 ### Data Kondisi Testing (pmb_unmaris_testing)
 
 | **Metrik** | **Nilai** | **Catatan** |
 |------------|-----------|-------------|
-| Total gelombang | 4 | 3 dengan `tahun_akademik NULL` (75%) |
-| Gelombang dengan TA | 1 | Sudah dilabeli YYYY/YYYY |
-| Total pendaftar | 0 | Database testing kosong data pendaftar |
-| Orphan records | 0 | Relasi konsisten |
-| Migrasi 000001 | SUDAH TERAPLIKASI | Kolom ada |
-| Migrasi 000002 | SUDAH TERAPLIKASI | Kolom + FK ada |
+| Total gelombang | 4 | 4 record dalam testing |
+| Gelombang dengan `tahun_akademik NULL` | 3 | **75.0%** — butuh label manual |
+| Gelombang dengan `tahun_akademik terisi` | 1 | 25% sudah dilabeli (format YYYY/YYYY) |
+| Total pendaftar | 0 | Database testing belum dipopulate data pendaftar |
+| Orphan records (relasi tidak konsisten) | 0 | ✅ Relasi konsisten sepenuhnya |
+| Migrasi 000001 status | **SUDAH TERAPLIKASI** | Kolom `tahun_akademik` ada di `gelombangs` |
+| Migrasi 000002 status | **SUDAH TERAPLIKASI** | Kolom `gelombang_id` ada di `pendaftars`, FK constraint benar |
 
 **Important:** Kondisi di atas hanya untuk `pmb_unmaris_testing`. Production mungkin berbeda.
 
@@ -327,7 +309,7 @@ Sistem bekerja dengan 3 nilai context di session admin:
 // AcademicYearController@set - Validasi against existing TA + ALL/UNMAPPED
 $allowed = array_merge(
     [AcademicYearContext::ALL, AcademicYearContext::UNMAPPED],
-    Gelombang::tahunAkademikList()  // ambil dari DB saja
+    Gelombang::tahunAkademikList()  # ambil dari DB saja
 );
 
 if (!in_array($value, $allowed, true)) {
@@ -338,12 +320,12 @@ if (!in_array($value, $allowed, true)) {
 **4. Default Context**
 
 ```php
-// AcademicYearContext::defaultContext()
+# AcademicYearContext::defaultContext()
 if (Pendaftar::query()->whereNull('gelombang_id')->exists()) {
-    return self::ALL;  // Default ALL jika ada data legacy
+    return self::ALL;  # Default ALL jika ada data legacy
 }
 $active = Gelombang::tahunAkademikAktif();
-return $active ?: self::ALL;  // Jika ada TA aktif, gunakan yang lain
+return $active ?: self::ALL;  # Jika ada TA aktif, gunakan yang lain
 ```
 
 **5. Aplikasi Public Bukan Menderita Context Admin**
@@ -501,29 +483,35 @@ SHOW CREATE TABLE pendaftars
 20. Cek Export files: Bisa filter per TA
 21. Cek Dashboard KPI: Scope berdasarkan konteks akademik yang dipilih
 
-# TAHAP 8: Monitoring Pasca Deployment
-22. `php artisan up`
-23. `tail -f storage/logs/laravel.log` - Pantau 24 jam
-24. Pantau performa query dan error log
-25. Pantau error user-facing
+# TAHAP 8: Label Gelombang Lama
+22. Melalui Gelombang Manager UI: Set `tahun_akademik` YYYY/YYYY untuk setiap period
+23. Atau via SQL:
+    `UPDATE gelombangs SET tahun_akademik = '2026/2027' WHERE id = 1;`
 
-# TAHAP 9: Prosedur Rollback (Jika Butuh)
-26. `ALTER TABLE gelombangs DROP COLUMN tahun_akademik;`
-27. `ALTER TABLE pendaftars DROP FOREIGN KEY pendaftars_gelombang_id_foreign;`
-28. `ALTER TABLE pendaftars DROP COLUMN gelombang_id;`
-29. `php artisan migrate:status` - Cek kembali status migrasi
+# TAHAP 9: Rekonsiliasi Pendaftar
+24. Cek berapa pendaftar dengan `gelombang_id NULL`:
+    `SELECT COUNT(*) FROM pendaftars WHERE gelombang_id IS NULL;`
+25. Keputusan administrator:
+    - **Opsi A**: Biarkan di `Belum Terpetakan` (status default saat konteks NULL)
+    - **Opsi B**: Manual mapping ke period tertentu via SQL UPDATE
 
-### Status Akhir Deployment
+# TAHAP 10: Nonaktifkan Maintenance Mode & Monitoring
+26. `php artisan up`
+27. `tail -f storage/logs/laravel.log` - Pantau 24 jam
+28. Pantau performa query dan error
 
-```
-STATUS: REVIEW LOCAL — SIAP UNTUK PERSILAHBYA ADMINISTRATOR VPS
+### Langkah Rollback (Jika Butuh)
 
-BUKAN READY FOR PRODUCTION karena:
-- ❌ Database production belum diverifikasi
-- ❌ Backup produksi belum dibuat
-- ❌ Gelombang lama belum dilabeli (75% masih NULL TA)
-- ❌ Rekonsiliasi pendaftar NULL belum dilakukan
-- ❌ Tidak ada persetujuan eksplisit untuk migrasi produksi
+```bash
+# Rollback Migrasi 000001
+ALTER TABLE gelombangs DROP COLUMN tahun_akademik;
+
+# Rollback Migrasi 000002
+ALTER TABLE pendaftars DROP FOREIGN KEY pendaftars_gelombang_id_foreign;
+ALTER TABLE pendaftars DROP COLUMN gelombang_id;
+
+# Verifikasi rollback
+php artisan migrate:status  # both kembali ke Pending/hilang
 ```
 
 ---
@@ -653,15 +641,15 @@ php artisan migrate:status
 ### Kontak
 
 - **Repository GitHub:** [nanutechsolution/unmaris-pmb](https://github.com/nanutechsolution/unmaris-pmb)
-- **Issues:** Untuk laporkan bug, masukan fitur, atau tanya teknis
-- **Branch Proteksi:** `main` branch hanya bisa di-update melalui Pull Request yang review
-- **Komit Terverifikasi:** `69b9d2e` - docs: Add comprehensive README.md - Phase 3 PMB UNMARIS documentation
+- **Issues:** Untuk laporkan bug atau fitur request
+- **Documentation:** Lihat folder `docs/audit-pmb/` untuk laporan lengkap Phase 3 (62-71)
+- **Email:** Untuk bantuan teknis, hubungi melalui repository issues
 
 ### File Penting di Repository
 
 | **Jenis** | **File** | **Deskripsi** |
 |-----------|----------|-------------|
-| Core Implementation | `23 file` | Sudah dikommit ke commit `69b9d2e` |
+| Core Implementation | `23 file` | Sudah dikommit ke commit terbaru |
 | Test Suite | `tests/Feature/` | 32 test case (28+4) |
 | Dokumentasi Phase 3 | `docs/audit-pmb/62-71*` | 10 laporan evaluasi |
 | Migrasi Database | `database/migrations/000001*, 000002*` | Additive only, sudah divalidasi |
