@@ -203,7 +203,7 @@ class PendaftarCreate extends Component
     {
         return view('livewire.admin.pendaftar-create', [
             'gelombangs' => Gelombang::orderBy('tgl_mulai', 'desc')->get(),
-            'prodiList' => StudyProgram::where('is_active', true)->get(),
+            'prodiList' => StudyProgram::activeList(),
         ]);
     }
 }

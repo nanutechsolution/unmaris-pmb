@@ -25,13 +25,14 @@ use Illuminate\Support\Facades\Auth;
 
 Route::get('/', function () {
     $gelombangs = Gelombang::orderBy('tgl_mulai', 'asc')->get();
+    $gelombangAktif = Gelombang::aktifSaatIni();
     $settings = SiteSetting::first();
 
     $facilitySlides = FacilitySlide::where('is_active', true)
         ->orderBy('sort_order', 'asc')
         ->get();
 
-    return view('welcome', compact('gelombangs', 'settings', 'facilitySlides'));
+    return view('welcome', compact('gelombangs', 'gelombangAktif', 'settings', 'facilitySlides'));
 });
 
 // Verifikasi Surat Kelulusan (Public)
@@ -69,6 +70,9 @@ Route::middleware(['auth', 'verified', 'role:admin,keuangan,akademik'])
     ->group(function () {
         // --- 1. SHARED (Akses Semua Petugas) ---
         Route::get('/dashboard', AdminDashboard::class)->name('dashboard');
+        // Academic year context selector (session-based, server enforced)
+        Route::post('/academic-year-context', [\App\Http\Controllers\Admin\AcademicYearController::class, 'set'])
+            ->name('academic-year.set');
         Route::get('/referral-manager', \App\Livewire\Admin\ReferralManager::class)
             ->name('referral-manager.index');
         // Pendaftar (View Only / Basic Actions)

@@ -18,7 +18,11 @@ class LaporanController extends Controller
     // Generate PDF
     public function cetak(Request $request)
     {
-        $query = Pendaftar::with('user')->latest();
+        $context = app(\App\Services\AcademicYearContext::class);
+
+        $query = $context
+            ->apply(Pendaftar::with('user'))
+            ->latest();
 
         // Filter Prodi
         if ($request->prodi) {
@@ -39,7 +43,8 @@ class LaporanController extends Controller
 
         $pdf = Pdf::loadView('pdf.laporan-rekap', [
             'data' => $data,
-            'filter' => $request->all()
+            'filter' => $request->all(),
+            'tahunAkademikLabel' => $context->label(),
         ])->setPaper('a4', 'landscape');
 
         return $pdf->stream('Laporan_PMB_UNMARIS.pdf');

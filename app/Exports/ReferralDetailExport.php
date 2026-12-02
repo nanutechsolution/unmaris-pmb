@@ -3,6 +3,7 @@
 namespace App\Exports;
 
 use App\Models\Pendaftar;
+use App\Services\AcademicYearContext;
 use Maatwebsite\Excel\Concerns\FromQuery;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithMapping;
@@ -20,11 +21,13 @@ class ReferralDetailExport implements FromQuery, WithHeadings, WithMapping, With
 {
     protected $nama_referensi;
     protected $nomor_hp_referensi;
+    protected $tahunAkademik;
 
-    public function __construct($nama_referensi, $nomor_hp_referensi = null)
+    public function __construct($nama_referensi, $nomor_hp_referensi = null, ?string $tahunAkademik = null)
     {
         $this->nama_referensi = $nama_referensi;
         $this->nomor_hp_referensi = $nomor_hp_referensi;
+        $this->tahunAkademik = $tahunAkademik;
     }
 
     public function startCell(): string
@@ -34,7 +37,15 @@ class ReferralDetailExport implements FromQuery, WithHeadings, WithMapping, With
 
     public function query()
     {
-        return Pendaftar::with('user')
+        $query = Pendaftar::with('user');
+
+        if ($this->tahunAkademik === AcademicYearContext::UNMAPPED) {
+            $query->tanpaTahunAkademik();
+        } elseif ($this->tahunAkademik && $this->tahunAkademik !== AcademicYearContext::ALL) {
+            $query->forTahunAkademik($this->tahunAkademik);
+        }
+
+        return $query
             ->where('nama_referensi', $this->nama_referensi)
             // UPDATED: Logika Pencocokan HP Lebih Ketat
             ->where(function($q) {

@@ -58,6 +58,9 @@
                 </h2>
 
                 <div class="flex items-center gap-2 md:gap-4">
+                    {{-- Academic year context selector (admin scope) --}}
+                    @include('partials.academic-year-context')
+
                     <div class="text-right hidden md:block">
                         <div class="font-black text-sm text-unmaris-blue">{{ Auth::user()->name }}</div>
                         <div class="text-xs font-bold text-gray-500 uppercase">Administrator</div>

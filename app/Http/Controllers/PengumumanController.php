@@ -37,7 +37,17 @@ class PengumumanController extends Controller
             return redirect()->route('camaba.pengumuman')->with('error', 'Dokumen belum tersedia.');
         }
 
-        $no_surat = 'SKL/UNMARIS/' . date('Y') . '/' . sprintf('%04d', $pendaftar->id);
+        $pendaftar->loadMissing('gelombang');
+
+        $tahunAkademik = $pendaftar->gelombang?->tahun_akademik;
+
+        $tahunSurat = $tahunAkademik
+            ? substr($tahunAkademik, 0, 4)
+            : ($pendaftar->gelombang?->tgl_mulai?->format('Y')
+                ?? $pendaftar->created_at?->format('Y')
+                ?? date('Y'));
+
+        $no_surat = 'SKL/UNMARIS/' . $tahunSurat . '/' . sprintf('%04d', $pendaftar->id);
 
         // 1. Buat URL Verifikasi Unik (Menggunakan ID dan Hash timestamp agar sulit dipalsukan)
         $hash = md5($pendaftar->created_at . $pendaftar->id . 'secret-key');
@@ -51,6 +61,7 @@ class PengumumanController extends Controller
             'user' => $user,
             'pendaftar' => $pendaftar,
             'no_surat' => $no_surat,
+            'tahunAkademik' => $tahunAkademik,
             'qrcode' => $qrcode // Kirim variable QR ke view
         ]);
 
@@ -62,7 +73,7 @@ class PengumumanController extends Controller
      */
     public function verifikasiSurat($id, $hash)
     {
-        $pendaftar = Pendaftar::with('user')->findOrFail($id);
+        $pendaftar = Pendaftar::with(['user', 'gelombang'])->findOrFail($id);
         
         // Cek validitas hash
         $validHash = md5($pendaftar->created_at . $pendaftar->id . 'secret-key');

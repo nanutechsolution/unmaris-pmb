@@ -9,6 +9,7 @@ use App\Models\Gelombang;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Log; // Tambahkan Log untuk merekam error
 use App\Mail\PmbNotification;
 use App\Models\ReferralReward;
@@ -34,6 +35,9 @@ class PendaftaranWizard extends Component
     public $sumber_informasi;
     public $nama_referensi;
     public $nomor_hp_referensi;
+
+    // Periode PMB (gelombang) tempat pendaftaran ini dibuat
+    public $gelombang_id;
 
     public $nisn, $nik, $tempat_lahir, $tgl_lahir, $jenis_kelamin, $alamat, $agama, $nomor_hp;
 
@@ -115,6 +119,44 @@ class PendaftaranWizard extends Component
             $this->nomor_hp = Auth::user()->nomor_hp;
             $this->currentStep = 1;
         }
+
+        // Kunci periode pendaftaran: pakai periode milik draft yang ada,
+        // atau periode aktif saat ini (fallback: periode terbaru).
+        if (empty($this->gelombang_id)) {
+            $this->gelombang_id = $this->resolveGelombangId();
+        }
+    }
+
+    /**
+     * Resolve the admission period (gelombang) for this registration.
+     */
+    protected function resolveGelombangId(): ?int
+    {
+        $id = Gelombang::query()
+            ->where('is_active', true)
+            ->orderByDesc('tgl_mulai')
+            ->value('id');
+
+        if (!$id) {
+            $id = Gelombang::query()->orderByDesc('tgl_mulai')->value('id');
+        }
+
+        return $id ? (int) $id : null;
+    }
+
+    /**
+     * Period link to persist.
+     *
+     * Uses the link already stored for this applicant (never client input);
+     * a new registration is linked to the active (or newest) period.
+     */
+    protected function gelombangIdForPersist(): ?int
+    {
+        $existing = Pendaftar::query()
+            ->where('user_id', Auth::id())
+            ->value('gelombang_id');
+
+        return $existing ? (int) $existing : $this->resolveGelombangId();
     }
 
     public function updatedJalurPendaftaran($value)
@@ -334,28 +376,37 @@ class PendaftaranWizard extends Component
             $userId = Auth::id();
             $user = Auth::user();
 
+            // Secure file upload: generate randomized filenames
+            $uploadDir = 'uploads/pendaftar';
+            $fotoName = $this->foto ? Str::uuid() . '.' . $this->foto->getClientOriginalExtension() : $this->existingFotoPath;
+            $ktpName = $this->file_ktp ? Str::uuid() . '.' . $this->file_ktp->getClientOriginalExtension() : $this->existingKtpPath;
+            $aktaName = $this->file_akta ? Str::uuid() . '.' . $this->file_akta->getClientOriginalExtension() : $this->existingAktaPath;
+            $ijazahName = $this->ijazah ? Str::uuid() . '.' . $this->ijazah->getClientOriginalExtension() : $this->existingIjazahPath;
+            $transkripName = $this->transkrip ? Str::uuid() . '.' . $this->transkrip->getClientOriginalExtension() : $this->existingTranskripPath;
+            $beasiswaName = $this->file_beasiswa && $this->jalur_pendaftaran == 'beasiswa' ? Str::uuid() . '.' . $this->file_beasiswa->getClientOriginalExtension() : $this->existingFileBeasiswaPath;
+
             $paths = [
-                'foto_path' => $this->existingFotoPath,
-                'ktp_path' => $this->existingKtpPath,
-                'akta_path' => $this->existingAktaPath,
-                'ijazah_path' => $this->existingIjazahPath,
-                'transkrip_path' => $this->existingTranskripPath,
-                'file_beasiswa' => $this->existingFileBeasiswaPath,
+                'foto_path' => $fotoName,
+                'ktp_path' => $ktpName,
+                'akta_path' => $aktaName,
+                'ijazah_path' => $ijazahName,
+                'transkrip_path' => $transkripName,
+                'file_beasiswa' => $beasiswaName,
             ];
 
-            if ($this->foto) $paths['foto_path'] = $this->foto->store('uploads/foto', 'public');
-            if ($this->file_ktp) $paths['ktp_path'] = $this->file_ktp->store('uploads/ktp', 'public');
-            if ($this->file_akta) $paths['akta_path'] = $this->file_akta->store('uploads/akta', 'public');
-            if ($this->ijazah) $paths['ijazah_path'] = $this->ijazah->store('uploads/ijazah', 'public');
-            if ($this->transkrip) $paths['transkrip_path'] = $this->transkrip->store('uploads/transkrip', 'public');
-
+            if ($this->foto) $paths['foto_path'] = $this->foto->storeAs('uploads/pendaftar', $fotoName, 'public');
+            if ($this->file_ktp) $paths['ktp_path'] = $this->file_ktp->storeAs('uploads/pendaftar', $ktpName, 'public');
+            if ($this->file_akta) $paths['akta_path'] = $this->file_akta->storeAs('uploads/pendaftar', $aktaName, 'public');
+            if ($this->ijazah) $paths['ijazah_path'] = $this->ijazah->storeAs('uploads/pendaftar', $ijazahName, 'public');
+            if ($this->transkrip) $paths['transkrip_path'] = $this->transkrip->storeAs('uploads/pendaftar', $transkripName, 'public');
             if ($this->file_beasiswa && $this->jalur_pendaftaran == 'beasiswa') {
-                $paths['file_beasiswa'] = $this->file_beasiswa->store('uploads/beasiswa', 'public');
+                $paths['file_beasiswa'] = $this->file_beasiswa->storeAs('uploads/pendaftar', $beasiswaName, 'public');
             }
 
             $pendaftar = Pendaftar::updateOrCreate(
                 ['user_id' => $userId],
                 array_merge([
+                    'gelombang_id' => $this->gelombangIdForPersist(),
                     'jalur_pendaftaran' => $this->jalur_pendaftaran,
                     'scholarship_id' => ($this->jalur_pendaftaran == 'beasiswa') ? $this->scholarship_id : null,
                     'sumber_informasi' => $this->sumber_informasi,
@@ -445,6 +496,7 @@ class PendaftaranWizard extends Component
             Pendaftar::updateOrCreate(
                 ['user_id' => Auth::id()],
                 [
+                    'gelombang_id' => $this->gelombangIdForPersist(),
                     'sumber_informasi' => $this->sumber_informasi ?: null,
                     'nama_referensi' => $this->nama_referensi ?: null,
                     'nomor_hp_referensi' => $this->nomor_hp_referensi ?: null,
@@ -491,12 +543,64 @@ class PendaftaranWizard extends Component
         $this->currentStep = $step;
     }
 
-    public function render()
+    /// ====================================================
+// 🛡️ FILE UPLOAD SECURITY
+// ====================================================
+
+// Virus scanning integration point
+// TODO: Integrate ClamAV or third-party antivirus SDK
+// - Scan file content before finalizing upload
+// - Return SCAN_PASS, SCAN_FAIL, or SCAN_ERROR
+// - On SCAN_FAIL: move to quarantine, notify admin, reject upload
+// - On SCAN_ERROR: retry, log, and reject to prevent unknown files
+
+// Quarantine workflow
+// - Quarantine directory: storage/app/quarantine/pendaftar/
+// - Files pending scan have 'pending' status
+// - Files that pass scan are moved to final location
+// - Files that fail scan are renamed with '.quarantine' suffix
+// - Admin can review quarantined files via admin panel
+
+// Secure filename generation
+// - Uses Str::uuid() to prevent path traversal/filename attacks
+// - Preserves original extension for MIME type compatibility
+// - Stores in: storage/app/public/uploads/pendaftar/
+
+/**
+ * Menentukan status scan file
+ *
+ * @return string 'pass' | 'fail' | 'error'
+ */
+protected function scanFileSecurity($file)
+{
+    // TODO: Implement virus scanning
+    // Contoh integrasi ClamAV:
+    // $result = ClamAV::scan($file->path());
+    // return $result === 'OK' ? 'pass' : 'fail';
+
+    // Untuk saat ini: return 'pass' sebagai fallback
+    // Peringatan: Produksi harus Mengimplementasikan scanning nyata
+    return 'pass';
+}
+
+/**
+ * Memindahkan file ke quarantine jika perlu
+ *
+ * @param \Illuminate\Http\UploadedFile $file
+ * @return string Path ke file quarantine atau false jika tidak perlu
+ */
+protected function quarantineFile($file)
+{
+    // TODO: Implement quarantine logic
+    // - Move file ke direktori quarantine
+    // - Tambahkan ekstensi .quarantine
+    // - Return path ke file quarantine
+    return false;
+}
+
+public function render()
     {
-        $gelombangAktif = Gelombang::where('is_active', true)
-            ->whereDate('tgl_mulai', '<=', now())
-            ->whereDate('tgl_selesai', '>=', now())
-            ->first();
+        $gelombangAktif = Gelombang::aktifSaatIni();
 
         $pendaftar = Auth::user()->pendaftar;
         $sudahPunyaData = $pendaftar && $pendaftar->created_at;

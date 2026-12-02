@@ -116,7 +116,7 @@ class PendaftarDetail extends Component
     }
     public function getPendaftarProperty()
     {
-        return Pendaftar::with('user')->findOrFail($this->pendaftar_id);
+        return Pendaftar::with(['user', 'gelombang'])->findOrFail($this->pendaftar_id);
     }
 
     // ==========================================
@@ -478,8 +478,13 @@ class PendaftarDetail extends Component
             return;
         }
         // Siapkan Payload sesuai dengan API SIAKAD
+        // Tahun masuk mengikuti periode pendaftaran (gelombang)
+        $tahunMasuk = $pendaftar->gelombang?->tahun_akademik
+            ? (int) substr($pendaftar->gelombang->tahun_akademik, 0, 4)
+            : (int) date('Y', strtotime($pendaftar->created_at));
+
         $payload = [
-            'nomor_pendaftaran' => 'PMB' . date('Y', strtotime($pendaftar->created_at)) . str_pad($pendaftar->id, 4, '0', STR_PAD_LEFT),
+            'nomor_pendaftaran' => 'PMB' . $tahunMasuk . str_pad($pendaftar->id, 4, '0', STR_PAD_LEFT),
             'nama_lengkap'      => $pendaftar->user->name,
             'nik'               => $pendaftar->nik,
             'email'             => $pendaftar->user->email,
@@ -487,7 +492,7 @@ class PendaftarDetail extends Component
             'kode_prodi'        => $pendaftar->prodi_diterima,
             'nama_prodi'        => $pendaftar->prodi_diterima,
             'kode_program'      => 'REG', // Default Reguler, sesuaikan jika ada field kelas malam
-            'tahun_masuk'       => (int) date('Y', strtotime($pendaftar->created_at)),
+            'tahun_masuk'       => $tahunMasuk,
             'jenis_kelamin'     => $pendaftar->jenis_kelamin,
 
             // Core Data Identitas
@@ -550,7 +555,7 @@ class PendaftarDetail extends Component
     {
         return view('livewire.admin.pendaftar-detail', [
             'pendaftar' => $this->pendaftar,
-            'prodiList' => StudyProgram::all()
+            'prodiList' => StudyProgram::allList()
         ]);
     }
 }

@@ -14,11 +14,23 @@
                     </div>
                 @endif
 
+                @if (session()->has('error'))
+                    <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4 text-sm font-bold">
+                        {{ session('error') }}
+                    </div>
+                @endif
+
                 <form wire:submit.prevent="store">
                     <div class="mb-4">
                         <label class="block text-sm font-bold text-unmaris-blue mb-1">Nama Gelombang</label>
                         <input type="text" wire:model="nama_gelombang" placeholder="Contoh: Gelombang 1" class="w-full border-2 border-unmaris-blue rounded px-3 py-2 font-bold focus:shadow-neo transition-all outline-none">
                         @error('nama_gelombang') <span class="text-red-500 text-xs font-bold">{{ $message }}</span> @enderror
+                    </div>
+
+                    <div class="mb-4">
+                        <label class="block text-sm font-bold text-unmaris-blue mb-1">Tahun Akademik</label>
+                        <input type="text" wire:model="tahun_akademik" placeholder="Contoh: 2026/2027" class="w-full border-2 border-unmaris-blue rounded px-3 py-2 font-bold focus:shadow-neo transition-all outline-none">
+                        @error('tahun_akademik') <span class="text-red-500 text-xs font-bold">{{ $message }}</span> @enderror
                     </div>
 
                     <div class="mb-4">
@@ -52,6 +64,7 @@
                         <thead>
                             <tr class="bg-blue-50 border-b-2 border-unmaris-blue text-unmaris-blue">
                                 <th class="p-3 font-black uppercase text-sm">Gelombang</th>
+                                <th class="p-3 font-black uppercase text-sm">Tahun Akademik</th>
                                 <th class="p-3 font-black uppercase text-sm">Periode</th>
                                 <th class="p-3 font-black uppercase text-sm text-center">Status</th>
                                 <th class="p-3 font-black uppercase text-sm text-right">Aksi</th>
@@ -62,6 +75,21 @@
                                 <tr class="border-b border-gray-200 hover:bg-yellow-50 transition">
                                     <td class="p-3 font-bold text-unmaris-blue">
                                         {{ $g->nama_gelombang }}
+                                    </td>
+                                    <td class="p-3">
+                                        <div class="flex items-center gap-1">
+                                            <input type="text"
+                                                wire:model="tahunAkademikPerGelombang.{{ $g->id }}"
+                                                placeholder="2026/2027"
+                                                class="w-28 border-2 border-unmaris-blue rounded px-2 py-1 text-xs font-bold">
+                                            <button wire:click="saveTahunAkademik({{ $g->id }})"
+                                                class="text-xs font-black text-unmaris-blue underline">
+                                                Simpan
+                                            </button>
+                                        </div>
+                                        @error("tahunAkademikPerGelombang.{$g->id}")
+                                            <span class="text-red-500 text-[10px] font-bold">{{ $message }}</span>
+                                        @enderror
                                     </td>
                                     <td class="p-3 text-sm font-medium text-gray-600">
                                         {{ $g->tgl_mulai->format('d M Y') }} <span class="font-bold">-</span> {{ $g->tgl_selesai->format('d M Y') }}
@@ -83,7 +111,7 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="4" class="p-6 text-center text-gray-400 font-bold italic">
+                                    <td colspan="5" class="p-6 text-center text-gray-400 font-bold italic">
                                         Belum ada jadwal gelombang. Silakan buat baru.
                                     </td>
                                 </tr>

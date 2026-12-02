@@ -68,7 +68,17 @@ class ReferralManager extends Component
     public function updatedPendaftarId($id)
     {
         if ($id) {
-            $pendaftar = Pendaftar::find($id);
+            $pendaftar = app(\App\Services\AcademicYearContext::class)
+                ->apply(Pendaftar::query())
+                ->find($id);
+
+            if (!$pendaftar) {
+                $this->pendaftar_id = null;
+                $this->nama_referensi = null;
+                $this->nomor_hp_referensi = null;
+                return;
+            }
+
             $this->nama_referensi = $pendaftar->nama_referensi;
             $this->nomor_hp_referensi = $pendaftar->nomor_hp_referensi;
         } else {
@@ -79,13 +89,20 @@ class ReferralManager extends Component
 
     public function render()
     {
+        $context = app(\App\Services\AcademicYearContext::class);
+
         $rewards = ReferralReward::query()
             ->with(['pendaftar.user', 'scheme'])
+            ->whereHas('pendaftar', function ($q) use ($context) {
+                $context->apply($q);
+            })
             ->when($this->search, function ($q) {
-                $q->whereHas('pendaftar.user', function ($sub) {
-                    $sub->where('name', 'like', "%{$this->search}%");
-                })->orWhereHas('pendaftar', function ($sub) {
-                    $sub->where('nama_referensi', 'like', "%{$this->search}%");
+                $q->where(function ($sub) {
+                    $sub->whereHas('pendaftar.user', function ($user) {
+                        $user->where('name', 'like', "%{$this->search}%");
+                    })->orWhereHas('pendaftar', function ($pendaftar) {
+                        $pendaftar->where('nama_referensi', 'like', "%{$this->search}%");
+                    });
                 });
             })
             ->when($this->filterStatus, function ($q) {
@@ -98,7 +115,7 @@ class ReferralManager extends Component
         $schemes = [];
 
         if ($this->showModal) {
-            $pendaftars = Pendaftar::query()
+            $pendaftars = $context->apply(Pendaftar::query())
                 ->join('users', 'pendaftars.user_id', '=', 'users.id')
                 ->orderBy('users.name')
                 ->select('pendaftars.id', 'users.name')
@@ -157,7 +174,9 @@ class ReferralManager extends Component
             $actor = Auth::user()->name;
 
             // 1. Update/Ganti Orang Referensinya di tabel Pendaftars
-            $pendaftar = Pendaftar::findOrFail($this->pendaftar_id);
+            $pendaftar = app(\App\Services\AcademicYearContext::class)
+                ->apply(Pendaftar::query())
+                ->findOrFail($this->pendaftar_id);
             $pendaftar->update([
                 'nama_referensi' => $this->nama_referensi,
                 'nomor_hp_referensi' => $this->nomor_hp_referensi,

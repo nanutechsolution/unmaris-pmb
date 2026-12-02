@@ -3,6 +3,7 @@
 namespace App\Exports;
 
 use App\Models\Pendaftar;
+use App\Services\AcademicYearContext;
 use Illuminate\Support\Facades\DB;
 use Maatwebsite\Excel\Concerns\FromQuery;
 use Maatwebsite\Excel\Concerns\WithHeadings;
@@ -25,12 +26,14 @@ class ReferralExport implements FromQuery, WithHeadings, WithMapping, WithStyles
     protected $search;
     protected $filterSumber;
     protected $rewardPerSiswa;
+    protected $tahunAkademik;
 
-    public function __construct($search, $filterSumber, $rewardPerSiswa)
+    public function __construct($search, $filterSumber, $rewardPerSiswa, ?string $tahunAkademik = null)
     {
         $this->search = $search;
         $this->filterSumber = $filterSumber;
         $this->rewardPerSiswa = $rewardPerSiswa;
+        $this->tahunAkademik = $tahunAkademik;
     }
 
     // Mulai tabel dari baris ke-7 (Kasih ruang buat Kop Surat)
@@ -41,12 +44,20 @@ class ReferralExport implements FromQuery, WithHeadings, WithMapping, WithStyles
 
     public function query()
     {
-        return Pendaftar::select(
+        $query = Pendaftar::select(
                 'nama_referensi', 
                 'nomor_hp_referensi', 
                 'sumber_informasi', 
                 DB::raw('count(*) as total_rekrut')
-            )
+            );
+
+        if ($this->tahunAkademik === AcademicYearContext::UNMAPPED) {
+            $query->tanpaTahunAkademik();
+        } elseif ($this->tahunAkademik && $this->tahunAkademik !== AcademicYearContext::ALL) {
+            $query->forTahunAkademik($this->tahunAkademik);
+        }
+
+        return $query
             ->whereNotNull('nama_referensi')
             ->where('nama_referensi', '!=', '')
             ->where(function($q) {

@@ -372,7 +372,7 @@
                         <select wire:model.live="pilihan_prodi_1"
                             class="w-full bg-white border-2 border-unmaris-blue rounded-lg py-3 px-4 font-bold cursor-pointer text-unmaris-blue">
                             <option value="">-- PILIH PRODI UTAMA --</option>
-                            @foreach (\App\Models\StudyProgram::all() as $p)
+                            @foreach (\App\Models\StudyProgram::activeList() as $p)
                             <option value="{{ $p->name }}">{{ $p->name }} ({{ $p->degree }})
                             </option>
                             @endforeach
@@ -389,7 +389,7 @@
                         <select wire:model="pilihan_prodi_2"
                             class="w-full bg-white border-2 border-unmaris-blue rounded-lg py-3 px-4 font-bold cursor-pointer text-unmaris-blue text-sm">
                             <option value="">-- PILIH PRODI KEDUA --</option>
-                            @foreach (\App\Models\StudyProgram::all() as $p)
+                            @foreach (\App\Models\StudyProgram::activeList() as $p)
                             @if ($p->name != $pilihan_prodi_1)
                             <option value="{{ $p->name }}">{{ $p->name }}
                                 ({{ $p->degree }})

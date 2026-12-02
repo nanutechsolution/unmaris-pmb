@@ -99,7 +99,8 @@ class PendaftarIndex extends Component
 
     private function getPendaftarQuery()
     {
-        $query = Pendaftar::with('user')
+        $query = app(\App\Services\AcademicYearContext::class)
+            ->apply(Pendaftar::with('user'))
             ->orderByRaw("
             CASE
                 WHEN status_pendaftaran = 'draft' THEN 1
@@ -150,7 +151,9 @@ class PendaftarIndex extends Component
     {
         try {
             DB::transaction(function () use ($id) {
-                $pendaftar = Pendaftar::findOrFail($id);
+                $pendaftar = app(\App\Services\AcademicYearContext::class)
+                    ->apply(Pendaftar::query())
+                    ->findOrFail($id);
                 $userId = $pendaftar->user_id;
                 $userName = $pendaftar->user->name;
 
@@ -198,7 +201,10 @@ class PendaftarIndex extends Component
             $deletedCount = 0;
 
             DB::transaction(function () use (&$deletedCount) {
-                $pendaftars = Pendaftar::with('user')->whereIn('id', $this->selected)->get();
+                $pendaftars = app(\App\Services\AcademicYearContext::class)
+                    ->apply(Pendaftar::with('user'))
+                    ->whereIn('id', $this->selected)
+                    ->get();
 
                 foreach ($pendaftars as $pendaftar) {
                     // Hapus file fisik (Storage)
@@ -237,7 +243,8 @@ class PendaftarIndex extends Component
 
     public function syncToSiakadBulk()
     {
-        $targets = Pendaftar::with('user')
+        $targets = app(\App\Services\AcademicYearContext::class)
+            ->apply(Pendaftar::with(['user', 'gelombang']))
             ->whereIn('id', $this->selected)
             ->where('status_pendaftaran', 'lulus')
             ->where('is_synced', 0)
@@ -272,9 +279,14 @@ class PendaftarIndex extends Component
                 continue;
             }
 
+            // Tahun masuk mengikuti periode pendaftaran (gelombang), bukan tanggal hari ini
+            $tahunMasuk = $pendaftar->gelombang?->tahun_akademik
+                ? (int) substr($pendaftar->gelombang->tahun_akademik, 0, 4)
+                : (int) date('Y', strtotime($pendaftar->created_at));
+
             // Rakit payload sama persis dengan yang ada di PendaftarDetail
             $payload = [
-                'nomor_pendaftaran' => 'PMB' . date('Y', strtotime($pendaftar->created_at)) . str_pad($pendaftar->id, 4, '0', STR_PAD_LEFT),
+                'nomor_pendaftaran' => 'PMB' . $tahunMasuk . str_pad($pendaftar->id, 4, '0', STR_PAD_LEFT),
                 'nama_lengkap'      => $pendaftar->user->name,
                 'nik'               => $pendaftar->nik,
                 'email'             => $pendaftar->user->email,
@@ -282,7 +294,7 @@ class PendaftarIndex extends Component
                 'kode_prodi'        => $pendaftar->prodi_diterima,
                 'nama_prodi'        => $pendaftar->prodi_diterima,
                 'kode_program'      => 'REG', // Default Reguler
-                'tahun_masuk'       => (int) date('Y', strtotime($pendaftar->created_at)),
+                'tahun_masuk'       => $tahunMasuk,
                 'jenis_kelamin'     => $pendaftar->jenis_kelamin,
 
                 // Core Data Identitas
