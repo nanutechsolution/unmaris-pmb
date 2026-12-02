@@ -13,7 +13,8 @@ class PendaftarPolicy
      */
     public function viewAny(User $user): bool
     {
-        return false;
+        // Admin can view all pendaftars for dashboard/stats
+        return $user->isAdmin();
     }
 
     /**
@@ -21,6 +22,26 @@ class PendaftarPolicy
      */
     public function view(User $user, Pendaftar $pendaftar): bool
     {
+        // Admin can view any pendaftar
+        if ($user->isAdmin()) {
+            return true;
+        }
+
+        // Akademik can view pendaftars assigned to them for seleksi
+        if ($user->isAkademik()) {
+            return $pendaftar->user_id === $user->id;
+        }
+
+        // Keuangan can view pendaftars for payment verification
+        if ($user->isKeuangan()) {
+            return true; // Keuangan can view all for verification purposes
+        }
+
+        // Camaba can only view their own pendaftar
+        if ($user->isCamaba()) {
+            return $pendaftar->user_id === $user->id;
+        }
+
         return false;
     }
 
@@ -29,7 +50,8 @@ class PendaftarPolicy
      */
     public function create(User $user): bool
     {
-        return false;
+        // Only admins can create new pendaftar records via admin panel
+        return $user->isAdmin();
     }
 
     /**
@@ -37,6 +59,26 @@ class PendaftarPolicy
      */
     public function update(User $user, Pendaftar $pendaftar): bool
     {
+        // Admin can update any pendaftar
+        if ($user->isAdmin()) {
+            return true;
+        }
+
+        // Akademik can update seleksi data (nilai, jadwal, catatan) for assigned pendaftars
+        if ($user->isAkademik()) {
+            return $pendaftar->user_id === $user->id;
+        }
+
+        // Keuangan can update payment status
+        if ($user->isKeuangan()) {
+            return true; // For payment verification
+        }
+
+        // Camaba cannot update their own pendaftar status (handled by workflow)
+        if ($user->isCamaba()) {
+            return false;
+        }
+
         return false;
     }
 
@@ -45,7 +87,8 @@ class PendaftarPolicy
      */
     public function delete(User $user, Pendaftar $pendaftar): bool
     {
-        return false;
+        // Only admin can delete pendaftar records (and only with valid reason)
+        return $user->isAdmin();
     }
 
     /**
@@ -53,7 +96,7 @@ class PendaftarPolicy
      */
     public function restore(User $user, Pendaftar $pendaftar): bool
     {
-        return false;
+        return $user->isAdmin();
     }
 
     /**
@@ -61,6 +104,14 @@ class PendaftarPolicy
      */
     public function forceDelete(User $user, Pendaftar $pendaftar): bool
     {
-        return false;
+        return $user->isAdmin();
+    }
+
+    /**
+     * Helper: Check if user can access specific pendaftar based on assignment.
+     */
+    public function canManage($user, Pendaftar $pendaftar): bool
+    {
+        return $this->view($user, $pendaftar) && $this->update($user, $pendaftar);
     }
 }

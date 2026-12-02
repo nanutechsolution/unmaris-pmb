@@ -15,7 +15,7 @@
     <div class="header">
         <h2 style="margin:0;">REKAPITULASI PENERIMAAN MAHASISWA BARU</h2>
         <h3 style="margin:5px 0;">UNIVERSITAS STELLA MARIS SUMBA</h3>
-        <p>Tahun Akademik {{ date('Y') }}/{{ date('Y')+1 }}</p>
+        <p>{{ $tahunAkademikLabel ?? 'Tahun Akademik' }}</p>
     </div>
 
     <div style="margin-bottom: 15px;">

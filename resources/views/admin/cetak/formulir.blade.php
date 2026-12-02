@@ -232,7 +232,7 @@
         <!-- JUDUL & NO PENDAFTARAN -->
         <div class="judul-area">
             <h2>Formulir Pendaftaran Mahasiswa Baru</h2>
-            <div style="font-size: 9.5pt; margin-bottom: 8px;">Tahun Akademik {{ $p->gelombang->tahun_akademik ?? date('Y').'/'.(date('Y')+1) }}</div>
+            <div style="font-size: 9.5pt; margin-bottom: 8px;">Tahun Akademik {{ $p->gelombang?->tahun_akademik ?: 'Belum diisi' }}</div>
             <div class="no-pendaftaran">NO: {{ str_pad($p->id, 6, '0', STR_PAD_LEFT) }}</div>
         </div>
 

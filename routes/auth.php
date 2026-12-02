@@ -6,13 +6,16 @@ use Livewire\Volt\Volt;
 
 Route::middleware('guest')->group(function () {
     Volt::route('register', 'pages.auth.register')
-        ->name('register');
+        ->name('register')
+        ->middleware('throttle:10,30');
 
     Volt::route('login', 'pages.auth.login')
-        ->name('login');
+        ->name('login')
+        ->middleware('throttle:5,15');
 
     Volt::route('forgot-password', 'pages.auth.forgot-password')
-        ->name('password.request');
+        ->name('password.request')
+        ->middleware('throttle:5,15');
 
     Volt::route('reset-password/{token}', 'pages.auth.reset-password')
         ->name('password.reset');

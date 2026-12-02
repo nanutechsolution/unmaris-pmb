@@ -36,13 +36,16 @@ class ReferralReport extends Component
     
     public function render()
     {
+        $context = app(\App\Services\AcademicYearContext::class);
+
         // 1. Query Utama untuk Tabel (Paginated)
-        $referrals = Pendaftar::select(
-            'nama_referensi',
-            'nomor_hp_referensi',
-            'sumber_informasi',
-            DB::raw('count(*) as total_rekrut')
-        )
+        $referrals = $context->apply(Pendaftar::query())
+            ->select(
+                'nama_referensi',
+                'nomor_hp_referensi',
+                'sumber_informasi',
+                DB::raw('count(*) as total_rekrut')
+            )
             ->whereNotNull('nama_referensi')
             ->where('nama_referensi', '!=', '')
             ->where(function ($q) {
@@ -57,11 +60,13 @@ class ReferralReport extends Component
             ->paginate(15);
 
         // 2. Statistik Total
-        $totalReferral = Pendaftar::whereNotNull('nama_referensi')->where('nama_referensi', '!=', '')->count();
-        
+        $totalReferral = $context->apply(Pendaftar::query())
+            ->whereNotNull('nama_referensi')->where('nama_referensi', '!=', '')->count();
+
         // 3. FIX: Top Referrer Sejati (Query Terpisah)
         // Mengambil ranking 1 tertinggi tanpa terpengaruh pagination tabel
-        $realTopReferral = Pendaftar::select('nama_referensi', DB::raw('count(*) as total_rekrut'))
+        $realTopReferral = $context->apply(Pendaftar::query())
+            ->select('nama_referensi', DB::raw('count(*) as total_rekrut'))
             ->whereNotNull('nama_referensi')
             ->where('nama_referensi', '!=', '')
             ->when($this->filterSumber, function ($q) {
@@ -82,15 +87,24 @@ class ReferralReport extends Component
     public function export()
     {
         $fileName = 'Laporan_Referral_PMB_' . date('d-m-Y') . '.xlsx';
-        return Excel::download(new ReferralExport($this->search, $this->filterSumber, $this->rewardPerSiswa), $fileName);
+        $context = app(\App\Services\AcademicYearContext::class);
+
+        return Excel::download(
+            new ReferralExport($this->search, $this->filterSumber, $this->rewardPerSiswa, $context->current()),
+            $fileName
+        );
     }
 
     public function exportDetail($nama, $hp = null)
     {
         $safeName = preg_replace('/[^A-Za-z0-9\-]/', '_', $nama);
         $fileName = 'Detail_Rekrut_' . $safeName . '.xlsx';
+        $context = app(\App\Services\AcademicYearContext::class);
 
-        return Excel::download(new ReferralDetailExport($nama, $hp), $fileName);
+        return Excel::download(
+            new ReferralDetailExport($nama, $hp, $context->current()),
+            $fileName
+        );
     }
 
     // --- UPDATED: PENCARIAN DETAIL PRIORITAS NO HP ---
@@ -99,7 +113,7 @@ class ReferralReport extends Component
         $this->detailReferrerName = $nama;
         $this->detailReferrerHp = $hp;
 
-        $query = Pendaftar::with('user');
+        $query = app(\App\Services\AcademicYearContext::class)->apply(Pendaftar::with('user'));
 
         // LOGIKA BARU: 
         // 1. Jika ada Nomor HP, gunakan itu sebagai kunci pencarian utama (lebih akurat untuk Dosen/Staf).

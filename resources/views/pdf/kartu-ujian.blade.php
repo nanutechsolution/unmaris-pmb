@@ -180,7 +180,7 @@
 
     <!-- JUDUL -->
     <div class="doc-title">KARTU PESERTA UJIAN</div>
-    <div class="doc-subtitle">PENERIMAAN MAHASISWA BARU T.A. {{ date('Y') }}/{{ date('Y')+1 }}</div>
+    <div class="doc-subtitle">PENERIMAAN MAHASISWA BARU T.A. {{ $tahunAkademik ?: 'Belum diisi' }}</div>
 
     <div class="main-content">
         <!-- FOTO (POSISI ABSOLUTE KANAN) -->

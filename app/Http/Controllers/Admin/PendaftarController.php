@@ -12,21 +12,27 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use App\Services\Logger;
 use Illuminate\Support\Facades\Mail;
+use App\Services\SiakadSyncService;
 
 class PendaftarController extends Controller
 {
     public function dashboard()
     {
-        $totalPendaftar = Pendaftar::count();
-        $menungguVerifikasi = Pendaftar::where('status_pendaftaran', 'submit')->count();
-        $sudahLulus = Pendaftar::where('status_pendaftaran', 'lulus')->count();
+        $context = app(\App\Services\AcademicYearContext::class);
 
-        $statsProdi = Pendaftar::select('pilihan_prodi_1', DB::raw('count(*) as total'))
+        $totalPendaftar = $context->apply(Pendaftar::query())->count();
+        $menungguVerifikasi = $context->apply(Pendaftar::query())
+            ->where('status_pendaftaran', 'submit')->count();
+        $sudahLulus = $context->apply(Pendaftar::query())
+            ->where('status_pendaftaran', 'lulus')->count();
+
+        $statsProdi = $context->apply(Pendaftar::query())
+            ->select('pilihan_prodi_1', DB::raw('count(*) as total'))
             ->groupBy('pilihan_prodi_1')
             ->orderByDesc('total')
             ->get();
 
-        $terbaru = Pendaftar::with('user')->latest()->take(5)->get();
+        $terbaru = $context->apply(Pendaftar::with('user'))->latest()->take(5)->get();
 
         return view('livewire.admin.dashboard', compact(
             'totalPendaftar',
@@ -45,14 +51,19 @@ class PendaftarController extends Controller
     public function show($id)
     {
         $pendaftar = Pendaftar::with('user')->findOrFail($id);
+        
+        // Authorization: Only admins, assigned akademik, or the owner can view
+        $this->authorize('view', $pendaftar);
+        
         return view('admin.pendaftar-detail', compact('pendaftar'));
     }
 
     // --- FUNGSI UPDATE STATUS (FIXED) ---
     public function updateStatus(Request $request, $id)
     {
-        // 1. Ambil Data Dulu
+        // 1. Ambil Data Dulu dengan authorization
         $pendaftar = Pendaftar::findOrFail($id);
+        $this->authorize('update', $pendaftar);
         $oldStatus = $pendaftar->status_pendaftaran;
         
         // 2. Ambil status dari input
@@ -118,6 +129,9 @@ class PendaftarController extends Controller
     {
         $pendaftar = Pendaftar::findOrFail($id);
         
+        // Authorization: Only keuangan or admin can verify payment
+        $this->authorize('update', $pendaftar);
+        
         $pendaftar->status_pembayaran = $request->status_bayar;
         $pendaftar->save();
 
@@ -132,74 +146,31 @@ class PendaftarController extends Controller
 
     public function export()
     {
-        return Excel::download(new PendaftarExport, 'data_pendaftar_unmaris_' . date('Y-m-d') . '.xlsx');
+        $context = app(\App\Services\AcademicYearContext::class);
+
+        return Excel::download(
+            new PendaftarExport($context->current()),
+            'data_pendaftar_unmaris_' . date('Y-m-d') . '.xlsx'
+        );
     }
 
     public function pushToSiakad($id)
     {
-        $pendaftar = Pendaftar::with('user')->findOrFail($id);
+        $service = new SiakadSyncService();
 
-        if ($pendaftar->status_pendaftaran !== 'lulus') {
-            return back()->with('error', 'Gagal: Hanya peserta LULUS yang bisa dikirim ke SIAKAD.');
-        }
+        // Authorization: Only akademik or admin can sync to SIAKAD
+        $this->authorize('update', $pendaftar = Pendaftar::with('user')->findOrFail($id));
 
-        if ($pendaftar->is_synced) {
-            return back()->with('error', 'Gagal: Data mahasiswa ini SUDAH pernah dikirim ke SIAKAD sebelumnya.');
-        }
-
-        $urlBase = env('SIAKAD_API_URL');
-        $secretKey = env('SIAKAD_API_SECRET');
-
-        if (!$urlBase || !$secretKey) {
-            return back()->with('error', 'Error Config: URL atau Secret Key SIAKAD belum diset di .env PMB.');
-        }
-
-        try {
-            $urlEndpoint = rtrim($urlBase, '/') . '/api/v1/pmb/sync';
-            $tahun = date('Y');
-            $generatedNoReg = 'PMB-' . $tahun . '-' . sprintf('%04d', $pendaftar->id);
-
-            $response = Http::timeout(10)->post($urlEndpoint, [
-                'secret_key'      => $secretKey,
-                'registration_no' => $generatedNoReg,
-                'nik'             => $pendaftar->nik,
-                'name'            => $pendaftar->user->name,
-                'email'           => $pendaftar->user->email,
-                'prodi_code'      => $pendaftar->prodi_diterima,
-                'entry_year'      => (string) $tahun,
-                'mother_name'     => $pendaftar->nama_ibu,
-                'school_name'     => $pendaftar->asal_sekolah,
-                'nomor_hp_ortu'   => $pendaftar->nomor_hp_ortu ?? '-',
-                'jalur_masuk'     => $pendaftar->jalur_pendaftaran,
-            ]);
-
-            $result = $response->json();
-
-            if ($response->successful() && isset($result['status']) && $result['status'] == 'success') {
-                $pendaftar->update(['is_synced' => true]);
-
-                Logger::record(
-                    'SYNC',
-                    'SIAKAD Integration',
-                    "Mengirim data mahasiswa {$pendaftar->user->name} ke SIAKAD. NIM Sementara: " . ($result['data']['nim_sementara'] ?? '-')
-                );
-
-                return back()->with('success', 'Berhasil! Data terkirim ke SIAKAD. NIM Sementara: ' . ($result['data']['nim_sementara'] ?? '-'));
-            } else {
-                $errorMessage = $result['message'] ?? 'Terjadi kesalahan tidak diketahui pada SIAKAD.';
-                if (isset($result['errors'])) {
-                    $errorMessage .= ' Detail: ' . json_encode($result['errors']);
-                }
-                return back()->with('error', 'Gagal kirim ke SIAKAD: ' . $errorMessage);
-            }
-        } catch (\Exception $e) {
-            return back()->with('error', 'System Error: ' . $e->getMessage());
-        }
+        // Use service for transactional sync with retry logic and idempotency
+        return $service->syncPendaftar($pendaftar->id);
     }
 
     public function lulusPilihan(Request $request, $id)
     {
         $pendaftar = Pendaftar::findOrFail($id);
+
+        // Authorization: Only akademik or admin can change selection status
+        $this->authorize('update', $pendaftar);
 
         if ($pendaftar->is_locked) {
             return back()->with('error', 'Data sudah dikunci. Kelulusan bersifat final.');
@@ -234,6 +205,9 @@ class PendaftarController extends Controller
 
         $pendaftar = Pendaftar::findOrFail($id);
 
+        // Authorization: Only akademik or admin can save recommendations
+        $this->authorize('update', $pendaftar);
+
         if ($pendaftar->status_pendaftaran === 'lulus') {
             return back()->with('error', 'Data sudah final dan tidak dapat diubah.');
         }
@@ -248,6 +222,9 @@ class PendaftarController extends Controller
     public function lulusRekomendasi($id)
     {
         $pendaftar = Pendaftar::findOrFail($id);
+
+        // Authorization: Only akademik or admin can finalize via rekomendasi
+        $this->authorize('update', $pendaftar);
 
         if (!$pendaftar->rekomendasi_prodi) {
             return back()->with('error', 'Tidak ada rekomendasi prodi.');

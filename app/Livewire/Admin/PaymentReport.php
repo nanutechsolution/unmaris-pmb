@@ -28,7 +28,8 @@ class PaymentReport extends Component
         $setting = SiteSetting::first();
         $nominalBiaya = $setting->biaya_pendaftaran ?? 200000;
 
-        $query = Pendaftar::with('user')
+        $query = app(\App\Services\AcademicYearContext::class)
+            ->apply(Pendaftar::with('user'))
             ->where('status_pembayaran', '!=', 'belum_bayar') // Hanya yang sudah ada interaksi bayar
             ->whereDate('created_at', '>=', $this->startDate)
             ->whereDate('created_at', '<=', $this->endDate);

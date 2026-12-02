@@ -152,7 +152,7 @@
 
         <!-- ISI -->
         <div class="isi-paragraf">
-            Panitia Penerimaan Mahasiswa Baru Universitas Stella Maris Sumba (UNMARIS) Tahun Akademik {{ date('Y') }}/{{ date('Y')+1 }}, berdasarkan hasil seleksi administrasi, ujian akademik, dan wawancara, dengan ini menerangkan bahwa:
+            Panitia Penerimaan Mahasiswa Baru Universitas Stella Maris Sumba (UNMARIS) Tahun Akademik {{ $tahunAkademik ?: 'Belum diisi' }}, berdasarkan hasil seleksi administrasi, ujian akademik, dan wawancara, dengan ini menerangkan bahwa:
         </div>
 
         <table class="data-table">

@@ -68,7 +68,8 @@ class WawancaraManager extends Component
 
     private function getPendaftarQuery()
     {
-        $query = Pendaftar::with('user')
+        $query = app(\App\Services\AcademicYearContext::class)
+            ->apply(Pendaftar::with('user'))
             ->whereIn('status_pendaftaran', ['verifikasi', 'lulus', 'gagal']);
 
         // --- SMART FILTER LOGIC ---
@@ -108,7 +109,10 @@ class WawancaraManager extends Component
 
         try {
             DB::transaction(function () {
-                $targets = Pendaftar::with('user')->whereIn('id', $this->selected)->get();
+                $targets = app(\App\Services\AcademicYearContext::class)
+                    ->apply(Pendaftar::with('user'))
+                    ->whereIn('id', $this->selected)
+                    ->get();
 
                 foreach ($targets as $p) {
                     $p->update([
@@ -150,7 +154,9 @@ class WawancaraManager extends Component
     // --- SINGLE EDIT ---
     public function edit($id)
     {
-        $p = Pendaftar::find($id);
+        $p = app(\App\Services\AcademicYearContext::class)
+            ->apply(Pendaftar::query())
+            ->findOrFail($id);
         $this->selectedId = $id;
         $this->jadwal_wawancara = $p->jadwal_wawancara ? $p->jadwal_wawancara->format('Y-m-d\TH:i') : null;
         $this->pewawancara = $p->pewawancara;
@@ -168,7 +174,9 @@ class WawancaraManager extends Component
         ]);
 
         try {
-            $p = Pendaftar::with('user')->find($this->selectedId);
+            $p = app(\App\Services\AcademicYearContext::class)
+                ->apply(Pendaftar::with('user'))
+                ->findOrFail($this->selectedId);
 
             // Deteksi Pintar: Apa yang diubah oleh admin?
             $isScheduleChanged = ($p->jadwal_wawancara != $this->jadwal_wawancara || $p->pewawancara != $this->pewawancara) && !empty($this->jadwal_wawancara);

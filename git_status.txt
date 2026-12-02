@@ -1,0 +1,80 @@
+ M app/Exports/PendaftarExport.php
+ M app/Exports/ReferralDetailExport.php
+ M app/Exports/ReferralExport.php
+ M app/Http/Controllers/Admin/LaporanController.php
+ M app/Http/Controllers/Admin/PendaftarController.php
+ M app/Http/Controllers/CetakKartuController.php
+ M app/Http/Controllers/PengumumanController.php
+ M app/Livewire/Admin/Dashboard.php
+ M app/Livewire/Admin/GelombangManager.php
+ M app/Livewire/Admin/GeographicStats.php
+ M app/Livewire/Admin/PaymentReport.php
+ M app/Livewire/Admin/PendaftarCreate.php
+ M app/Livewire/Admin/PendaftarDetail.php
+ M app/Livewire/Admin/PendaftarIndex.php
+ M app/Livewire/Admin/ReferralManager.php
+ M app/Livewire/Admin/ReferralReport.php
+ M app/Livewire/Admin/SeleksiManager.php
+ M app/Livewire/Admin/WawancaraManager.php
+ M app/Livewire/PendaftaranWizard.php
+ M app/Models/Gelombang.php
+ M app/Models/Pendaftar.php
+ M app/Models/StudyProgram.php
+ M app/Policies/PendaftarPolicy.php
+ M package-lock.json
+ M phpunit.xml
+ M resources/views/admin/cetak/formulir.blade.php
+ M resources/views/layouts/admin.blade.php
+ M resources/views/livewire/admin/gelombang-manager.blade.php
+ M resources/views/livewire/pendaftaran-wizard.blade.php
+ M resources/views/pdf/kartu-ujian.blade.php
+ M resources/views/pdf/laporan-rekap.blade.php
+ M resources/views/pdf/surat-lulus.blade.php
+ M resources/views/welcome.blade.php
+ M routes/auth.php
+ M routes/web.php
+?? app/Http/Controllers/Admin/AcademicYearController.php
+?? app/Models/AcademicHistory.php
+?? app/Models/Document.php
+?? app/Models/FamilyInfo.php
+?? app/Models/Payment.php
+?? app/Models/PersonalInfo.php
+?? app/Models/SelectionResult.php
+?? app/Models/SiakadSyncLog.php
+?? app/Models/StatusTracking.php
+?? app/Rules/
+?? app/Services/AcademicYearContext.php
+?? app/Services/PaymentService.php
+?? app/Services/PendaftarService.php
+?? app/Services/SelectionService.php
+?? app/Services/SiakadSyncService.php
+?? ayc_output.txt
+?? check_data.php
+?? check_db.php
+?? database/migrations/2026_11_14_013240_add_indexes_to_pendaftars_table.php
+?? database/migrations/2026_11_14_013918_create_siakad_sync_logs_table.php
+?? database/migrations/2026_11_14_015247_create_personal_infos_table.php
+?? database/migrations/2026_11_14_015301_create_academic_histories_table.php
+?? database/migrations/2026_11_14_015310_create_family_infos_table.php
+?? database/migrations/2026_11_14_015321_create_documents_table.php
+?? database/migrations/2026_11_14_015331_create_selection_results_table.php
+?? database/migrations/2026_11_14_015340_create_status_trackings_table.php
+?? database/migrations/2026_11_14_015349_create_payments_table.php
+?? database/migrations/2026_12_02_000001_add_tahun_akademik_to_gelombangs_table.php
+?? database/migrations/2026_12_02_000002_add_gelombang_id_to_pendaftars_table.php
+?? db_verify.php
+?? dbcheck.php
+?? debug_gelombang.php
+?? docs/
+?? git_status.bat
+?? git_status.txt
+?? resources/views/partials/
+?? resources/views/verifikasi-loa.blade.php
+?? run_check.bat
+?? test_output.txt
+?? tests/Feature/AcademicYearContextTest.php
+?? tests/Feature/P1ValidationIntegrityTest.php
+?? tinker_verify.php
+?? tmp_tinker.php
+?? verify_migrations.php
+?? verify_testing.php

@@ -70,7 +70,8 @@ class SeleksiManager extends Component
     // Query Pusat yang Lebih Pintar
     private function getPendaftarQuery()
     {
-        $query = Pendaftar::with('user')
+        $query = app(\App\Services\AcademicYearContext::class)
+            ->apply(Pendaftar::with('user'))
             // Hanya ambil status yang relevan dengan ujian
             ->whereIn('status_pendaftaran', ['submit', 'verifikasi', 'lulus', 'gagal']);
 
@@ -112,7 +113,10 @@ class SeleksiManager extends Component
 
         try {
             DB::transaction(function () {
-                $targets = Pendaftar::with('user')->whereIn('id', $this->selected)->get();
+                $targets = app(\App\Services\AcademicYearContext::class)
+                    ->apply(Pendaftar::with('user'))
+                    ->whereIn('id', $this->selected)
+                    ->get();
 
                 foreach ($targets as $p) {
                     // Update Database
@@ -151,7 +155,9 @@ class SeleksiManager extends Component
     // --- SINGLE EDIT ---
     public function edit($id)
     {
-        $p = Pendaftar::find($id);
+        $p = app(\App\Services\AcademicYearContext::class)
+            ->apply(Pendaftar::query())
+            ->findOrFail($id);
         $this->selectedPendaftarId = $id;
         $this->jadwal_ujian = $p->jadwal_ujian ? $p->jadwal_ujian->format('Y-m-d\TH:i') : null;
         $this->lokasi_ujian = $p->lokasi_ujian;
@@ -169,7 +175,9 @@ class SeleksiManager extends Component
         ]);
 
         try {
-            $p = Pendaftar::with('user')->find($this->selectedPendaftarId);
+            $p = app(\App\Services\AcademicYearContext::class)
+                ->apply(Pendaftar::with('user'))
+                ->findOrFail($this->selectedPendaftarId);
 
             // Deteksi Pintar: Apa yang diubah oleh admin?
             $isScheduleChanged = ($p->jadwal_ujian != $this->jadwal_ujian || $p->lokasi_ujian != $this->lokasi_ujian) && !empty($this->jadwal_ujian);

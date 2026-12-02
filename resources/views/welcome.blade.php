@@ -25,9 +25,24 @@
     class="font-sans antialiased bg-yellow-50 text-black selection:bg-unmaris-blue selection:text-white relative pb-20 md:pb-0">
 
     @php
-    // Cek apakah ada gelombang yang sedang aktif
-    // Asumsi $gelombangs dikirim dari Controller sebagai Collection
-    $isRegistrationOpen = $gelombangs->contains('is_active', true);
+    // Public context: follow the period that is actually open right now.
+    $isRegistrationOpen = (bool) ($gelombangAktif ?? null);
+
+    // Registration fee: use the configured value, with a safe default.
+    $biayaPendaftaran = (int) ($settings->biaya_pendaftaran ?? 200000);
+    $biayaHero = ($biayaPendaftaran >= 1000 && $biayaPendaftaran % 1000 === 0)
+        ? 'Rp ' . number_format($biayaPendaftaran / 1000, 0, ',', '.') . 'rb'
+        : 'Rp ' . number_format($biayaPendaftaran, 0, ',', '.');
+
+    // Committee contacts: fall back to the primary WhatsApp number when the
+    // detailed contact list has not been configured yet.
+    $kontakPanitia = $settings->admin_contacts ?? [];
+    if (empty($kontakPanitia) && !empty($settings->no_wa_admin)) {
+        $kontakPanitia = [['name' => 'Panitia PMB', 'phone' => $settings->no_wa_admin]];
+    }
+
+    // Public study-program list (database first, canonical fallback).
+    $prodis = \App\Models\StudyProgram::activeList();
     @endphp
 
     <!-- NAVBAR -->
@@ -105,7 +120,10 @@
                 <div class="absolute inset-0 bg-black translate-x-1 translate-y-1 rounded-lg"></div>
                 <div
                     class="relative bg-unmaris-blue text-white px-6 py-2 font-black text-sm md:text-base uppercase tracking-widest border-2 border-black rounded-lg transform -rotate-2 group-hover:rotate-0 transition-transform duration-300">
-                    Penerimaan Mahasiswa Baru T.A. 2026/2027
+                    Penerimaan Mahasiswa Baru
+                    @if ($gelombangAktif?->tahun_akademik)
+                        T.A. {{ $gelombangAktif->tahun_akademik }}
+                    @endif
                 </div>
             </div>
 
@@ -124,7 +142,7 @@
                     <!-- Teks Utama dengan Gradient & Border -->
                     <span
                         class="relative block bg-gradient-to-r from-red-600 via-orange-500 to-yellow-500 text-transparent bg-clip-text px-6 py-2 border-4 border-black bg-white rounded-xl shadow-[6px_6px_0px_0px_#000]">
-                        Rp 500rb
+                        {{ $biayaHero }}
                     </span>
                 </span>
                 <br>
@@ -177,11 +195,6 @@
                 </a>
             </div>
         </div>
-    </header>
-
-    <!-- ... (Kode Hero Section di atas tetap sama) ... -->
-    </div>
-    </div>
     </header>
 
     <!-- SECTION TRUST & AKREDITASI (INFINITE SLIDER) -->
@@ -300,7 +313,7 @@
             UNMARIS</div>
         <div
             class="absolute bottom-0 left-0 p-10 opacity-10 text-9xl font-black text-white select-none pointer-events-none">
-            2026</div>
+            {{ $gelombangAktif?->tahun_akademik ? substr($gelombangAktif->tahun_akademik, 0, 4) : date('Y') }}</div>
 
         <div class="max-w-7xl mx-auto px-6 relative z-10" x-data="{
             active: 0,
@@ -518,7 +531,7 @@
                 <div class="bg-green-100 border-4 border-black rounded-xl p-6 text-center mb-6">
                     <span class="block text-sm font-bold text-green-800 uppercase tracking-widest mb-1">Hanya</span>
                     <span class="block text-5xl font-black text-green-600"> Rp
-                        {{ number_format($settings->biaya_pendaftaran ?? 200000, 0, ',', '.') }}</span>
+                        {{ number_format($biayaPendaftaran, 0, ',', '.') }}</span>
                     <span class="block text-xs font-bold text-green-800 mt-2">*Sudah termasuk biaya ujian
                         seleksi</span>
                 </div>
@@ -550,8 +563,9 @@
                 <div class="space-y-4">
                     @forelse($gelombangs as $g)
                     @php
-                    $isActive = $g->is_active;
-                    $isPast = \Carbon\Carbon::now()->gt($g->tgl_selesai);
+                    $isActive = $g->isOpenNow();
+                    $hasStarted = $g->tgl_mulai && $g->tgl_mulai->copy()->startOfDay()->lte(now());
+                    $isPast = $g->tgl_selesai && $g->tgl_selesai->copy()->endOfDay()->lt(now());
                     // Style Logic
                     $borderColor = $isActive ? 'border-unmaris-blue' : 'border-gray-400';
                     $bgColor = $isActive ? 'bg-white' : 'bg-gray-100 opacity-75';
@@ -565,6 +579,11 @@
                                 class="font-black text-xl {{ $isActive ? 'text-unmaris-blue' : 'text-gray-600' }}">
                                 {{ $g->nama_gelombang }}
                             </h4>
+                            @if ($g->tahun_akademik)
+                            <p class="text-xs font-black text-unmaris-blue uppercase tracking-wide">
+                                Tahun Akademik {{ $g->tahun_akademik }}
+                            </p>
+                            @endif
                             <p class="text-sm font-bold text-gray-500">
                                 {{ \Carbon\Carbon::parse($g->tgl_mulai)->format('d M') }} -
                                 {{ \Carbon\Carbon::parse($g->tgl_selesai)->format('d M Y') }}
@@ -576,7 +595,7 @@
                             class="bg-green-500 text-white px-3 py-1 rounded border-2 border-black font-black text-xs uppercase shadow-sm animate-pulse">
                             BUKA SEKARANG
                         </span>
-                        @elseif($isPast)
+                        @elseif($isPast || $hasStarted)
                         <span
                             class="bg-red-500 text-white px-3 py-1 rounded border-2 border-black font-black text-xs uppercase">
                             TUTUP
@@ -616,72 +635,25 @@
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                <!-- TEKNIK -->
+                @forelse($prodis as $prodi)
+                @php
+                $meta = \App\Models\StudyProgram::metaFor($prodi->name);
+                @endphp
                 <div
                     class="bg-white text-black p-6 border-4 border-unmaris-blue shadow-[8px_8px_0px_0px_#FACC15] hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-[4px_4px_0px_0px_#FACC15] transition-all rounded-xl">
                     <div
-                        class="text-4xl mb-4 bg-blue-100 w-16 h-16 flex items-center justify-center rounded-full border-2 border-black">
-                        💻</div>
-                    <h3 class="font-black text-xl uppercase mb-2 text-unmaris-blue">Teknik Informatika (S1)</h3>
-                    <p class="text-sm font-bold text-gray-500">Software Engineering, AI, IoT.</p>
+                        class="text-4xl mb-4 {{ $meta['bg'] }} w-16 h-16 flex items-center justify-center rounded-full border-2 border-black">
+                        {{ $meta['icon'] }}</div>
+                    <h3 class="font-black text-xl uppercase mb-2 text-unmaris-blue">{{ $prodi->name }}
+                        ({{ $prodi->degree }})</h3>
+                    <p class="text-sm font-bold text-gray-500">{{ $meta['desc'] }}</p>
                 </div>
-
+                @empty
                 <div
-                    class="bg-white text-black p-6 border-4 border-unmaris-blue shadow-[8px_8px_0px_0px_#FACC15] hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-[4px_4px_0px_0px_#FACC15] transition-all rounded-xl">
-                    <div
-                        class="text-4xl mb-4 bg-blue-100 w-16 h-16 flex items-center justify-center rounded-full border-2 border-black">
-                        📊</div>
-                    <h3 class="font-black text-xl uppercase mb-2 text-unmaris-blue">Manajemen Informatika (D3)</h3>
-                    <p class="text-sm font-bold text-gray-500">Sistem Informasi Praktis & Database.</p>
+                    class="col-span-full p-6 bg-white/10 border-2 border-white/30 rounded-xl text-center font-bold text-gray-300">
+                    Data program studi belum tersedia. Silakan hubungi panitia PMB.
                 </div>
-
-                <div
-                    class="bg-white text-black p-6 border-4 border-unmaris-blue shadow-[8px_8px_0px_0px_#FACC15] hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-[4px_4px_0px_0px_#FACC15] transition-all rounded-xl">
-                    <div
-                        class="text-4xl mb-4 bg-green-100 w-16 h-16 flex items-center justify-center rounded-full border-2 border-black">
-                        🌱</div>
-                    <h3 class="font-black text-xl uppercase mb-2 text-unmaris-blue">Teknik Lingkungan (S1)</h3>
-                    <p class="text-sm font-bold text-gray-500">Rekayasa Lingkungan Berkelanjutan.</p>
-                </div>
-
-                <!-- EKONOMI -->
-                <div
-                    class="bg-white text-black p-6 border-4 border-unmaris-blue shadow-[8px_8px_0px_0px_#FACC15] hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-[4px_4px_0px_0px_#FACC15] transition-all rounded-xl">
-                    <div
-                        class="text-4xl mb-4 bg-yellow-100 w-16 h-16 flex items-center justify-center rounded-full border-2 border-black">
-                        📈</div>
-                    <h3 class="font-black text-xl uppercase mb-2 text-unmaris-blue">Bisnis Digital (S1)</h3>
-                    <p class="text-sm font-bold text-gray-500">E-Commerce & Digital Marketing.</p>
-                </div>
-
-                <!-- KESEHATAN -->
-                <div
-                    class="bg-white text-black p-6 border-4 border-unmaris-blue shadow-[8px_8px_0px_0px_#FACC15] hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-[4px_4px_0px_0px_#FACC15] transition-all rounded-xl">
-                    <div
-                        class="text-4xl mb-4 bg-red-100 w-16 h-16 flex items-center justify-center rounded-full border-2 border-black">
-                        🏥</div>
-                    <h3 class="font-black text-xl uppercase mb-2 text-unmaris-blue">Administrasi RS (S1)</h3>
-                    <p class="text-sm font-bold text-gray-500">Manajemen Rumah Sakit Profesional.</p>
-                </div>
-
-                <div
-                    class="bg-white text-black p-6 border-4 border-unmaris-blue shadow-[8px_8px_0px_0px_#FACC15] hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-[4px_4px_0px_0px_#FACC15] transition-all rounded-xl">
-                    <div
-                        class="text-4xl mb-4 bg-red-100 w-16 h-16 flex items-center justify-center rounded-full border-2 border-black">
-                        ⛑️</div>
-                    <h3 class="font-black text-xl uppercase mb-2 text-unmaris-blue">K3 (S1)</h3>
-                    <p class="text-sm font-bold text-gray-500">Keselamatan & Kesehatan Kerja.</p>
-                </div>
-
-                <!-- PENDIDIKAN -->
-                <div
-                    class="bg-white text-black p-6 border-4 border-unmaris-blue shadow-[8px_8px_0px_0px_#FACC15] hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-[4px_4px_0px_0px_#FACC15] transition-all rounded-xl">
-                    <div
-                        class="text-4xl mb-4 bg-purple-100 w-16 h-16 flex items-center justify-center rounded-full border-2 border-black">
-                        🎓</div>
-                    <h3 class="font-black text-xl uppercase mb-2 text-unmaris-blue">Pendidikan TI (S1)</h3>
-                    <p class="text-sm font-bold text-gray-500">Guru TIK Kompeten & Berkarakter.</p>
-                </div>
+                @endforelse
             </div>
         </div>
     </section>
@@ -835,7 +807,7 @@
                 <h3 class="font-black text-lg text-gray-800 uppercase mb-2">5. Biaya Daftar</h3>
                 <p class="text-xs font-bold text-gray-500 leading-relaxed">
                     Siapkan bukti transfer / uang tunai <strong>Rp
-                        {{ number_format($settings->biaya_pendaftaran ?? 200000, 0, ',', '.') }}</strong>.
+                        {{ number_format($biayaPendaftaran, 0, ',', '.') }}</strong>.
                     <br><span class="text-green-700 bg-green-100 px-1 rounded mt-1 inline-block">Bukti Struk:
                         JPG</span>
                 </p>
@@ -928,8 +900,10 @@
                     onerror="this.src='https://ui-avatars.com/api/?name=UN&background=1e3a8a&color=facc15'"
                     class="h-12 w-12 border-2 border-black rounded-full bg-white">
                 <div>
-                    <h4 class="font-black text-unmaris-blue uppercase text-lg">Universitas Stella Maris Sumba</h4>
-                    <p class="text-xs font-bold text-gray-500">Jl. Karya Kasih No. 5, Tambolaka – Kab. Sumba Barat Daya.</p>
+                    <h4 class="font-black text-unmaris-blue uppercase text-lg">
+                        {{ $settings->nama_kampus ?? 'Universitas Stella Maris Sumba' }}</h4>
+                    <p class="text-xs font-bold text-gray-500">
+                        {{ $settings->alamat_kampus ?? 'Jl. Karya Kasih No. 5, Tambolaka - Kab. Sumba Barat Daya.' }}</p>
                 </div>
             </div>
 
@@ -1017,9 +991,9 @@
             </h5>
 
             <div class="space-y-2">
-                @if (!empty($settings->admin_contacts))
-                @foreach ($settings->admin_contacts as $contact)
-                <a href="https://wa.me/{{ $contact['phone'] }}?text=Halo%20{{ urlencode($contact['name']) }},%20saya%20mau%20tanya%20info%20PMB%20Unmaris"
+                @if (!empty($kontakPanitia))
+                @foreach ($kontakPanitia as $contact)
+                <a href="https://wa.me/{{ $contact['phone'] ?? '' }}?text=Halo%20{{ urlencode($contact['name'] ?? 'Panitia PMB') }},%20saya%20mau%20tanya%20info%20PMB%20Unmaris"
                     target="_blank"
                     class="flex items-center gap-3 hover:bg-yellow-50 p-2 rounded border-2 border-transparent hover:border-black transition-all group">
 
@@ -1034,7 +1008,7 @@
                     <!-- Nama & Info -->
                     <div>
                         <div class="font-bold text-sm leading-tight text-unmaris-blue">
-                            {{ $contact['name'] }}
+                            {{ $contact['name'] ?? 'Panitia PMB' }}
                         </div>
                         <div class="text-xs text-gray-500 font-bold">Panitia PMB</div>
                     </div>
