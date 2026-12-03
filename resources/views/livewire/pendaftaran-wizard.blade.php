@@ -1,5 +1,6 @@
 <div class="max-w-4xl mx-auto py-6 md:py-10 font-sans px-4 md:px-0" x-data="{ showConfirmModal: false }"
-    @validation-error.window="showConfirmModal = false">
+    @validation-error.window="showConfirmModal = false"
+    @keydown.escape.window="showConfirmModal = false">
 
     <!-- DEV TOOL: AUTO FILL BUTTON (Hanya muncul di environment local) -->
     @if (app()->environment('local'))
@@ -84,51 +85,78 @@
         </p>
     </div>
 
-    <!-- PROGRESS BAR (Responsive) 4 Steps -->
-    <div class="mb-8 md:mb-12 px-2 md:px-4">
+    @php
+        $stepLabels = [
+            1 => 'Biodata',
+            2 => 'Akademik',
+            3 => 'Ortu',
+            4 => 'Berkas',
+            5 => 'Review',
+        ];
+    @endphp
+
+    <!-- PROGRESS BAR (Responsive) -->
+    <div class="mb-8 md:mb-12 px-1 sm:px-4">
         <div class="relative">
             <div
-                class="absolute left-0 top-1/2 transform -translate-y-1/2 w-full h-3 md:h-4 bg-gray-200 border-2 border-unmaris-blue rounded-full -z-10">
+                class="absolute left-0 top-1/2 transform -translate-y-1/2 w-full h-3 md:h-4 bg-gray-200 border-2 border-unmaris-blue rounded-full z-0">
             </div>
-            <div class="bg-unmaris-blue h-3 md:h-4 absolute left-0 top-1/2 transform -translate-y-1/2 border-y-2 border-l-2 border-unmaris-blue rounded-l-full transition-all duration-500 ease-out"
+            <div class="bg-unmaris-blue h-3 md:h-4 absolute left-0 top-1/2 transform -translate-y-1/2 border-y-2 border-l-2 border-unmaris-blue rounded-l-full transition-all duration-500 ease-out z-0"
                 style="width: {{ (($currentStep - 1) / ($totalSteps - 1)) * 100 }}%"></div>
 
-            <div class="flex justify-between w-full">
-                <!-- Step 1 -->
-                <div class="relative flex flex-col items-center group">
-                    <div
-                        class="{{ $currentStep >= 1 ? 'bg-unmaris-yellow text-unmaris-blue translate-x-[-2px] translate-y-[-2px] shadow-neo' : 'bg-white text-gray-400' }} w-10 h-10 md:w-12 md:h-12 border-2 border-unmaris-blue rounded-xl flex items-center justify-center font-black text-lg md:text-xl z-10 transition-all duration-200">
-                        1</div>
-                    <span
-                        class="mt-2 md:mt-3 font-bold text-[10px] md:text-xs uppercase bg-white text-unmaris-blue border-2 border-unmaris-blue px-2 py-1 shadow-neo-sm rounded">Biodata</span>
-                </div>
-                <!-- Step 2 -->
-                <div class="relative flex flex-col items-center group">
-                    <div
-                        class="{{ $currentStep >= 2 ? 'bg-unmaris-yellow text-unmaris-blue translate-x-[-2px] translate-y-[-2px] shadow-neo' : 'bg-white text-gray-400' }} w-10 h-10 md:w-12 md:h-12 border-2 border-unmaris-blue rounded-xl flex items-center justify-center font-black text-lg md:text-xl z-10 transition-all duration-200">
-                        2</div>
-                    <span
-                        class="mt-2 md:mt-3 font-bold text-[10px] md:text-xs uppercase bg-white text-unmaris-blue border-2 border-unmaris-blue px-2 py-1 shadow-neo-sm rounded">Akademik</span>
-                </div>
-                <!-- Step 3 -->
-                <div class="relative flex flex-col items-center group">
-                    <div
-                        class="{{ $currentStep >= 3 ? 'bg-unmaris-yellow text-unmaris-blue translate-x-[-2px] translate-y-[-2px] shadow-neo' : 'bg-white text-gray-400' }} w-10 h-10 md:w-12 md:h-12 border-2 border-unmaris-blue rounded-xl flex items-center justify-center font-black text-lg md:text-xl z-10 transition-all duration-200">
-                        3</div>
-                    <span
-                        class="mt-2 md:mt-3 font-bold text-[10px] md:text-xs uppercase bg-white text-unmaris-blue border-2 border-unmaris-blue px-2 py-1 shadow-neo-sm rounded">Ortu</span>
-                </div>
-                <!-- Step 4 -->
-                <div class="relative flex flex-col items-center group">
-                    <div
-                        class="{{ $currentStep >= 4 ? 'bg-unmaris-yellow text-unmaris-blue translate-x-[-2px] translate-y-[-2px] shadow-neo' : 'bg-white text-gray-400' }} w-10 h-10 md:w-12 md:h-12 border-2 border-unmaris-blue rounded-xl flex items-center justify-center font-black text-lg md:text-xl z-10 transition-all duration-200">
-                        4</div>
-                    <span
-                        class="mt-2 md:mt-3 font-bold text-[10px] md:text-xs uppercase bg-white text-unmaris-blue border-2 border-unmaris-blue px-2 py-1 shadow-neo-sm rounded">Berkas</span>
-                </div>
+            <div class="relative z-10 flex justify-between w-full">
+                @foreach ($stepLabels as $stepNumber => $stepLabel)
+                    <div class="flex flex-col items-center {{ $currentStep === $stepNumber ? 'font-black' : '' }}"
+                        @if ($currentStep === $stepNumber) aria-current="step" @endif>
+                        <div
+                            class="{{ $currentStep >= $stepNumber ? 'bg-unmaris-yellow text-unmaris-blue translate-x-[-2px] translate-y-[-2px] shadow-neo' : 'bg-white text-gray-400' }} w-9 h-9 sm:w-11 sm:h-11 border-2 border-unmaris-blue rounded-xl flex items-center justify-center font-black text-base sm:text-lg z-10 transition-all duration-200">
+                            {{ $stepNumber }}
+                        </div>
+                        <span
+                            class="mt-2 md:mt-3 hidden sm:block font-bold text-[10px] md:text-xs uppercase bg-white text-unmaris-blue border-2 border-unmaris-blue px-2 py-1 shadow-neo-sm rounded">
+                            {{ $stepLabel }}
+                        </span>
+                    </div>
+                @endforeach
             </div>
         </div>
+
+        <p class="mt-3 text-center text-[11px] font-bold uppercase tracking-wider text-unmaris-blue sm:hidden">
+            Langkah {{ $currentStep }} dari {{ $totalSteps }}: {{ $stepLabels[$currentStep] ?? '' }}
+        </p>
     </div>
+
+    <!-- PESAN GAGAL SUBMIT / REVISI -->
+    @if ($errors->has('submit'))
+        <div class="mb-5 flex items-start gap-3 rounded-xl border-2 border-red-300 bg-red-50 px-4 py-3 validation-error"
+            role="alert" aria-live="assertive">
+            <svg class="mt-0.5 h-5 w-5 shrink-0 text-red-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"
+                aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                    d="M12 9v4m0 4h.01M10.29 3.86l-8.2 14.2A1.5 1.5 0 003.38 20h17.24a1.5 1.5 0 001.3-2.24l-8.2-14.2a1.5 1.5 0 00-2.6 0z" />
+            </svg>
+            <div>
+                <p class="text-sm font-black text-red-800">Pendaftaran belum terkirim</p>
+                <p class="mt-1 text-sm leading-relaxed text-red-700">{{ $errors->first('submit') }}</p>
+            </div>
+        </div>
+    @endif
+
+    @if ($isRevision)
+        <div class="mb-5 flex items-start gap-3 rounded-xl border-2 border-amber-300 bg-amber-50 px-4 py-3" role="status">
+            <svg class="mt-0.5 h-5 w-5 shrink-0 text-amber-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"
+                aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                    d="M12 9v4m0 4h.01M12 3l9 18H3L12 3z" />
+            </svg>
+            <div>
+                <p class="text-sm font-black text-amber-900">Mode perbaikan</p>
+                <p class="mt-1 text-sm leading-relaxed text-amber-800">
+                    Perbaiki data atau dokumen yang ditolak, lalu kirim ulang pendaftaran Anda.
+                </p>
+            </div>
+        </div>
+    @endif
 
     <!-- MAIN CARD -->
     <div class="bg-white p-5 md:p-8 border-4 border-unmaris-blue shadow-neo-lg rounded-3xl relative overflow-hidden">
@@ -186,49 +214,78 @@
                 @endif
 
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div class="@error('nik') has-error @enderror">
-                        <label class="block text-sm font-bold text-unmaris-blue mb-1">NIK (KTP) *</label>
-                        <input type="text" inputmode="numeric" maxlength="16" wire:model="nik"
+                    @if ($jalur_pendaftaran === 'reguler')
+                    <div class="@error('nisn') has-error @enderror">
+                        <label for="nisn" class="block text-sm font-bold text-unmaris-blue mb-1">
+                            NISN <span class="font-medium text-slate-500">(Opsional)</span>
+                        </label>
+                        <input id="nisn" type="text" inputmode="numeric" maxlength="10" wire:model="nisn"
+                            placeholder="10 digit NISN"
+                            @if ($errors->has('nisn')) aria-invalid="true" aria-describedby="nisn-error" @endif
                             class="w-full bg-gray-50 border-2 border-unmaris-blue rounded-lg py-3 px-4 font-medium text-unmaris-blue text-sm">
+                        <p class="mt-1 text-xs text-slate-500">Nomor Induk Siswa Nasional. Kosongkan jika belum tersedia.</p>
+                        @error('nisn')
+                        <span id="nisn-error"
+                            class="validation-error text-red-600 font-bold text-xs mt-1 block">{{ $message }}</span>
+                        @enderror
+                    </div>
+                    @endif
+
+                    <div class="@error('nik') has-error @enderror">
+                        <label for="nik" class="block text-sm font-bold text-unmaris-blue mb-1">NIK (KTP) *</label>
+                        <input id="nik" type="text" inputmode="numeric" maxlength="16" wire:model="nik"
+                            placeholder="16 angka sesuai KTP"
+                            @if ($errors->has('nik')) aria-invalid="true" aria-describedby="nik-error" @endif
+                            class="w-full bg-gray-50 border-2 border-unmaris-blue rounded-lg py-3 px-4 font-medium text-unmaris-blue text-sm">
+                        <p class="mt-1 text-xs text-slate-500">Tepat 16 angka, sesuai KTP/KK.</p>
                         @error('nik')
-                        <span
+                        <span id="nik-error"
                             class="validation-error text-red-600 font-bold text-xs mt-1 block">{{ $message }}</span>
                         @enderror
                     </div>
                     <div class="@error('tempat_lahir') has-error @enderror">
-                        <label class="block text-sm font-bold text-unmaris-blue mb-1">Tempat Lahir *</label>
-                        <input type="text" wire:model="tempat_lahir"
+                        <label for="tempat_lahir" class="block text-sm font-bold text-unmaris-blue mb-1">Tempat Lahir *</label>
+                        <input id="tempat_lahir" type="text" wire:model="tempat_lahir"
+                            placeholder="Contoh: Tambolaka"
+                            @if ($errors->has('tempat_lahir')) aria-invalid="true" aria-describedby="tempat-lahir-error" @endif
                             class="w-full bg-gray-50 border-2 border-unmaris-blue rounded-lg py-3 px-4 font-medium text-unmaris-blue text-sm">
+                        <p class="mt-1 text-xs text-slate-500">Sesuai ijazah/akta kelahiran.</p>
                         @error('tempat_lahir')
-                        <span
+                        <span id="tempat-lahir-error"
                             class="validation-error text-red-600 font-bold text-xs mt-1 block">{{ $message }}</span>
                         @enderror
                     </div>
                     <div class="@error('tgl_lahir') has-error @enderror">
-                        <label class="block text-sm font-bold text-unmaris-blue mb-1">Tanggal Lahir *</label>
-                        <input type="date" wire:model="tgl_lahir"
+                        <label for="tgl_lahir" class="block text-sm font-bold text-unmaris-blue mb-1">Tanggal Lahir *</label>
+                        <input id="tgl_lahir" type="date" wire:model="tgl_lahir"
+                            min="{{ now()->subYears(60)->toDateString() }}"
+                            max="{{ now()->subYears(15)->toDateString() }}"
+                            @if ($errors->has('tgl_lahir')) aria-invalid="true" aria-describedby="tgl-lahir-error" @endif
                             class="w-full bg-gray-50 border-2 border-unmaris-blue rounded-lg py-3 px-4 font-medium text-unmaris-blue text-sm">
+                        <p class="mt-1 text-xs text-slate-500">Calon mahasiswa minimal berusia 15 tahun.</p>
                         @error('tgl_lahir')
-                        <span
+                        <span id="tgl-lahir-error"
                             class="validation-error text-red-600 font-bold text-xs mt-1 block">{{ $message }}</span>
                         @enderror
                     </div>
                     <div class="@error('jenis_kelamin') has-error @enderror">
-                        <label class="block text-sm font-bold text-unmaris-blue mb-1">Jenis Kelamin *</label>
-                        <select wire:model="jenis_kelamin"
+                        <label for="jenis_kelamin" class="block text-sm font-bold text-unmaris-blue mb-1">Jenis Kelamin *</label>
+                        <select id="jenis_kelamin" wire:model="jenis_kelamin"
+                            @if ($errors->has('jenis_kelamin')) aria-invalid="true" aria-describedby="jenis-kelamin-error" @endif
                             class="w-full bg-gray-50 border-2 border-unmaris-blue rounded-lg py-3 px-4 font-medium text-unmaris-blue text-sm">
                             <option value="">-- Pilih --</option>
                             <option value="L">Laki-laki</option>
                             <option value="P">Perempuan</option>
                         </select>
                         @error('jenis_kelamin')
-                        <span
+                        <span id="jenis-kelamin-error"
                             class="validation-error text-red-600 font-bold text-xs mt-1 block">{{ $message }}</span>
                         @enderror
                     </div>
                     <div class="@error('agama') has-error @enderror">
-                        <label class="block text-sm font-bold text-unmaris-blue mb-1">Agama *</label>
-                        <select wire:model="agama"
+                        <label for="agama" class="block text-sm font-bold text-unmaris-blue mb-1">Agama *</label>
+                        <select id="agama" wire:model="agama"
+                            @if ($errors->has('agama')) aria-invalid="true" aria-describedby="agama-error" @endif
                             class="w-full bg-gray-50 border-2 border-unmaris-blue rounded-lg py-3 px-4 font-medium text-unmaris-blue text-sm">
                             <option value="">-- Pilih --</option>
                             <option value="Katolik">Katolik</option>
@@ -239,26 +296,32 @@
                             <option value="Konghucu">Konghucu</option>
                         </select>
                         @error('agama')
-                        <span
+                        <span id="agama-error"
                             class="validation-error text-red-600 font-bold text-xs mt-1 block">{{ $message }}</span>
                         @enderror
                     </div>
                     <div class="md:col-span-2 @error('nomor_hp') has-error @enderror">
-                        <label class="block text-sm font-bold text-unmaris-blue mb-1">No. HP / WA *</label>
-                        <input type="tel" wire:model="nomor_hp"
+                        <label for="nomor_hp" class="block text-sm font-bold text-unmaris-blue mb-1">No. HP / WA *</label>
+                        <input id="nomor_hp" type="tel" inputmode="tel" maxlength="15" wire:model="nomor_hp"
+                            placeholder="08xxxxxxxxxx"
+                            @if ($errors->has('nomor_hp')) aria-invalid="true" aria-describedby="nomor-hp-error" @endif
                             class="w-full bg-gray-50 border-2 border-unmaris-blue rounded-lg py-3 px-4 font-medium text-unmaris-blue text-sm">
+                        <p class="mt-1 text-xs text-slate-500">Nomor aktif WhatsApp, 10-15 angka. Format +62 otomatis disesuaikan.</p>
                         @error('nomor_hp')
-                        <span
+                        <span id="nomor-hp-error"
                             class="validation-error text-red-600 font-bold text-xs mt-1 block">{{ $message }}</span>
                         @enderror
                     </div>
                     <div class="md:col-span-2 @error('alamat') has-error @enderror">
-                        <label class="block text-sm font-bold text-unmaris-blue mb-1">Alamat Lengkap (Sesuai KTP)
+                        <label for="alamat" class="block text-sm font-bold text-unmaris-blue mb-1">Alamat Lengkap (Sesuai KTP)
                             *</label>
-                        <textarea wire:model="alamat" rows="2"
+                        <textarea id="alamat" wire:model="alamat" rows="3"
+                            placeholder="Jalan, RT/RW, kelurahan, kecamatan, kabupaten/kota"
+                            @if ($errors->has('alamat')) aria-invalid="true" aria-describedby="alamat-error" @endif
                             class="w-full bg-gray-50 border-2 border-unmaris-blue rounded-lg py-3 px-4 font-medium text-unmaris-blue text-sm"></textarea>
+                        <p class="mt-1 text-xs text-slate-500">Tulis alamat lengkap agar kartu ujian dan data akademik tidak salah.</p>
                         @error('alamat')
-                        <span
+                        <span id="alamat-error"
                             class="validation-error text-red-600 font-bold text-xs mt-1 block">{{ $message }}</span>
                         @enderror
                     </div>
@@ -298,27 +361,30 @@
 
                             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <div class="@error('nama_referensi') has-error @enderror">
-                                    <label class="block text-xs font-bold text-green-700 mb-1">
-                                        Nama Lengkap *
+                                    <label for="nama_referensi" class="block text-xs font-bold text-green-700 mb-1">
+                                        Nama Lengkap Pemberi Rekomendasi *
                                     </label>
-                                    <input type="text" wire:model="nama_referensi"
+                                    <input id="nama_referensi" type="text" wire:model="nama_referensi"
                                         placeholder="Contoh: Pak Budi Santoso"
+                                        @if ($errors->has('nama_referensi')) aria-invalid="true" aria-describedby="nama-referensi-error" @endif
                                         class="w-full bg-white border-2 border-green-400 rounded-lg py-2 px-3 font-bold text-sm focus:ring-green-500 focus:border-green-600">
                                     @error('nama_referensi')
-                                    <span
+                                    <span id="nama-referensi-error"
                                         class="validation-error text-red-600 font-bold text-xs mt-1 block">{{ $message }}</span>
                                     @enderror
                                 </div>
 
                                 <div class="@error('nomor_hp_referensi') has-error @enderror">
-                                    <label class="block text-xs font-bold text-green-700 mb-1">
-                                        Nomor WA Perekomendasi * <span
-                                            class="text-green-500 font-normal">(Untuk verifikasi reward)</span>
+                                    <label for="nomor_hp_referensi" class="block text-xs font-bold text-green-700 mb-1">
+                                        Nomor WA Pemberi Rekomendasi * <span
+                                            class="text-green-600 font-normal">(untuk verifikasi reward)</span>
                                     </label>
-                                    <input type="tel" wire:model="nomor_hp_referensi" placeholder="08..."
+                                    <input id="nomor_hp_referensi" type="tel" inputmode="tel" maxlength="15"
+                                        wire:model="nomor_hp_referensi" placeholder="08xxxxxxxxxx"
+                                        @if ($errors->has('nomor_hp_referensi')) aria-invalid="true" aria-describedby="nomor-hp-referensi-error" @endif
                                         class="w-full bg-white border-2 border-green-400 rounded-lg py-2 px-3 font-bold text-sm focus:ring-green-500 focus:border-green-600">
                                     @error('nomor_hp_referensi')
-                                    <span
+                                    <span id="nomor-hp-referensi-error"
                                         class="validation-error text-red-600 font-bold text-xs mt-1 block">{{ $message }}</span>
                                     @enderror
                                 </div>
@@ -349,27 +415,34 @@
 
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div class="md:col-span-2 @error('asal_sekolah') has-error @enderror">
-                    <label class="block text-sm font-bold text-unmaris-blue mb-1">Nama Asal Sekolah *</label>
-                    <input type="text" wire:model="asal_sekolah"
+                    <label for="asal_sekolah" class="block text-sm font-bold text-unmaris-blue mb-1">Nama Asal Sekolah *</label>
+                    <input id="asal_sekolah" type="text" wire:model="asal_sekolah"
+                        placeholder="Contoh: SMA Negeri 1 Tambolaka"
+                        @if ($errors->has('asal_sekolah')) aria-invalid="true" aria-describedby="asal-sekolah-error" @endif
                         class="w-full bg-gray-50 border-2 border-unmaris-blue rounded-lg py-3 px-4 font-medium text-unmaris-blue text-sm">
+                    <p class="mt-1 text-xs text-slate-500">Tulis nama lengkap sekolah, bukan singkatan.</p>
                     @error('asal_sekolah')
-                    <span class="validation-error text-red-600 text-xs font-bold block">{{ $message }}</span>
+                    <span id="asal-sekolah-error" class="validation-error text-red-600 text-xs font-bold block">{{ $message }}</span>
                     @enderror
                 </div>
                 <div class="@error('tahun_lulus') has-error @enderror">
-                    <label class="block text-sm font-bold text-unmaris-blue mb-1">Tahun Lulus *</label>
-                    <input type="text" inputmode="numeric" maxlength="4" wire:model="tahun_lulus"
+                    <label for="tahun_lulus" class="block text-sm font-bold text-unmaris-blue mb-1">Tahun Lulus *</label>
+                    <input id="tahun_lulus" type="text" inputmode="numeric" maxlength="4" wire:model="tahun_lulus"
+                        placeholder="Contoh: 2024"
+                        @if ($errors->has('tahun_lulus')) aria-invalid="true" aria-describedby="tahun-lulus-error" @endif
                         class="w-full bg-gray-50 border-2 border-unmaris-blue rounded-lg py-3 px-4 font-medium text-unmaris-blue text-sm">
+                    <p class="mt-1 text-xs text-slate-500">4 angka tahun kelulusan SMA/SMK/MA.</p>
                     @error('tahun_lulus')
-                    <span class="validation-error text-red-600 text-xs font-bold block">{{ $message }}</span>
+                    <span id="tahun-lulus-error" class="validation-error text-red-600 text-xs font-bold block">{{ $message }}</span>
                     @enderror
                 </div>
 
                 <div class="md:col-span-2 bg-blue-50 p-4 border-2 border-unmaris-blue rounded-xl space-y-4">
                     <div class="@error('pilihan_prodi_1') has-error @enderror">
-                        <label class="block text-sm font-black text-unmaris-blue mb-2 uppercase">Pilihan 1 (Utama)
+                        <label for="pilihan_prodi_1" class="block text-sm font-black text-unmaris-blue mb-2 uppercase">Pilihan 1 (Utama)
                             *</label>
-                        <select wire:model.live="pilihan_prodi_1"
+                        <select id="pilihan_prodi_1" wire:model.live="pilihan_prodi_1"
+                            @if ($errors->has('pilihan_prodi_1')) aria-invalid="true" aria-describedby="pilihan-prodi-1-error" @endif
                             class="w-full bg-white border-2 border-unmaris-blue rounded-lg py-3 px-4 font-bold cursor-pointer text-unmaris-blue">
                             <option value="">-- PILIH PRODI UTAMA --</option>
                             @foreach (\App\Models\StudyProgram::activeList() as $p)
@@ -378,15 +451,16 @@
                             @endforeach
                         </select>
                         @error('pilihan_prodi_1')
-                        <span
+                        <span id="pilihan-prodi-1-error"
                             class="validation-error text-red-600 text-xs font-bold block mt-1">{{ $message }}</span>
                         @enderror
                     </div>
 
                     <div class="@error('pilihan_prodi_2') has-error @enderror">
-                        <label class="block text-sm font-black text-unmaris-blue mb-2 uppercase">Pilihan 2 (Wajib)
+                        <label for="pilihan_prodi_2" class="block text-sm font-black text-unmaris-blue mb-2 uppercase">Pilihan 2 (Wajib)
                             *</label>
-                        <select wire:model="pilihan_prodi_2"
+                        <select id="pilihan_prodi_2" wire:model="pilihan_prodi_2"
+                            @if ($errors->has('pilihan_prodi_2')) aria-invalid="true" aria-describedby="pilihan-prodi-2-error" @endif
                             class="w-full bg-white border-2 border-unmaris-blue rounded-lg py-3 px-4 font-bold cursor-pointer text-unmaris-blue text-sm">
                             <option value="">-- PILIH PRODI KEDUA --</option>
                             @foreach (\App\Models\StudyProgram::activeList() as $p)
@@ -398,23 +472,21 @@
                             @endforeach
                         </select>
                         @error('pilihan_prodi_2')
-                        <span
+                        <span id="pilihan-prodi-2-error"
                             class="validation-error text-red-600 text-xs font-bold block mt-1">{{ $message }}</span>
                         @enderror
-                        <p class="text-xs text-gray-500 mt-1">Pilihan kedua akan digunakan jika kuota pilihan utama
-                            penuh.</p>
+                        <p class="text-xs text-gray-500 mt-1">Pilihan kedua digunakan jika kuota pilihan utama penuh. Tidak boleh sama dengan pilihan 1.</p>
                     </div>
                 </div>
             </div>
 
             <div class="mt-8 flex flex-col-reverse md:flex-row justify-between gap-3">
-                <button wire:click="back(1)"
-                    class="w-full md:w-auto bg-white border-2 border-unmaris-blue font-bold py-3 px-6 rounded-lg">👈
-                    Kembali</button>
+                <button wire:click="back(1)" wire:loading.attr="disabled"
+                    class="w-full md:w-auto bg-white border-2 border-unmaris-blue font-bold py-3 px-6 rounded-lg hover:bg-slate-50 transition">Kembali</button>
                 <button wire:click="validateStep2" wire:loading.attr="disabled"
-                    class="w-full md:w-auto bg-unmaris-yellow text-unmaris-blue font-black py-3 px-8 rounded-lg border-2 border-unmaris-blue shadow-neo hover:shadow-none transition-all flex items-center justify-center gap-2">
-                    <span wire:loading.remove wire:target="validateStep2">Lanjut ke Data Ortu 👉</span>
-                    <span wire:loading wire:target="validateStep2">Memproses... ⏳</span>
+                    class="w-full md:w-auto bg-unmaris-yellow text-unmaris-blue font-black py-3 px-8 rounded-lg border-2 border-unmaris-blue shadow-neo hover:shadow-neo-hover transition-all flex items-center justify-center gap-2 disabled:opacity-70">
+                    <span wire:loading.remove wire:target="validateStep2">Lanjut ke Data Ortu</span>
+                    <span wire:loading wire:target="validateStep2">Memproses...</span>
                 </button>
             </div>
         </div>
@@ -429,43 +501,56 @@
                 Langkah 3: Data Orang Tua
             </h2>
 
-            <div class="bg-green-50 p-6 border-2 border-unmaris-blue border-dashed rounded-xl space-y-6">
-                <div class="flex items-center gap-3 border-b-2 border-green-200 pb-2">
-                    <span class="text-2xl">👨‍👩‍👧</span>
+            <div class="bg-green-50 p-4 md:p-6 border-2 border-unmaris-blue border-dashed rounded-xl space-y-6">
+                <div class="flex items-start gap-3 border-b-2 border-green-200 pb-3">
+                    <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border-2 border-unmaris-blue bg-white text-green-700">
+                        <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M17 20h5v-2a4 4 0 00-3-3.87M9 20H4v-2a4 4 0 013-3.87m6-1.13a4 4 0 10-4-4 4 4 0 004 4zm6-4a3 3 0 11-3-3m6 11v-2a4 4 0 00-3-3.87" />
+                        </svg>
+                    </div>
                     <div>
                         <h3 class="font-black text-unmaris-green text-lg uppercase">Data Lengkap Orang Tua</h3>
-                        <p class="text-xs font-bold text-green-700">Penting untuk pengajuan Beasiswa & Laporan PDDikti.</p>
+                        <p class="text-xs font-bold text-green-700">Diperlukan untuk pengajuan beasiswa dan laporan PDDikti.</p>
                     </div>
                 </div>
 
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
-                    <div class="space-y-4" x-data="{ statusAyah: @entangle('status_ayah').live }">
-                        <h4 class="font-bold text-unmaris-blue bg-white inline-block px-3 py-1 rounded border border-unmaris-blue">DATA AYAH KANDUNG</h4>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-5 md:gap-8">
+                    <div class="space-y-4 rounded-xl border-2 border-green-200 bg-white p-4" x-data="{ statusAyah: @entangle('status_ayah').live }">
+                        <h4 class="inline-block rounded border border-unmaris-blue bg-blue-50 px-3 py-1 text-xs font-black uppercase text-unmaris-blue">Data Ayah Kandung</h4>
 
                         <div class="@error('nama_ayah') has-error @enderror">
-                            <label class="block text-xs font-bold text-gray-700 mb-1">Nama Ayah (Sesuai KK) *</label>
-                            <input type="text" wire:model="nama_ayah" class="w-full border-2 border-unmaris-blue rounded-lg px-3 py-2 text-sm focus:ring-unmaris-blue">
-                            @error('nama_ayah') <span class="validation-error text-red-600 text-xs font-bold">{{ $message }}</span> @enderror
+                            <label for="nama_ayah" class="block text-xs font-bold text-gray-700 mb-1">Nama Ayah (Sesuai KK) *</label>
+                            <input id="nama_ayah" type="text" wire:model="nama_ayah" placeholder="Nama lengkap ayah"
+                                @if ($errors->has('nama_ayah')) aria-invalid="true" aria-describedby="nama-ayah-error" @endif
+                                class="w-full border-2 border-unmaris-blue rounded-lg px-3 py-2.5 text-sm focus:ring-unmaris-blue">
+                            @error('nama_ayah') <span id="nama-ayah-error" class="validation-error text-red-600 text-xs font-bold">{{ $message }}</span> @enderror
                         </div>
 
                         <div class="@error('status_ayah') has-error @enderror">
-                            <label class="block text-xs font-bold text-gray-700 mb-1">Status Ayah *</label>
-                            <select wire:model="status_ayah" class="w-full border-2 border-unmaris-blue rounded-lg px-3 py-2 text-sm font-bold">
+                            <label for="status_ayah" class="block text-xs font-bold text-gray-700 mb-1">Status Ayah *</label>
+                            <select id="status_ayah" wire:model="status_ayah"
+                                @if ($errors->has('status_ayah')) aria-invalid="true" aria-describedby="status-ayah-error" @endif
+                                class="w-full border-2 border-unmaris-blue rounded-lg px-3 py-2.5 text-sm font-bold">
                                 <option value="Hidup">Masih Hidup</option>
                                 <option value="Meninggal">Sudah Meninggal</option>
                             </select>
-                            @error('status_ayah') <span class="validation-error text-red-600 text-xs font-bold">{{ $message }}</span> @enderror
+                            @error('status_ayah') <span id="status-ayah-error" class="validation-error text-red-600 text-xs font-bold">{{ $message }}</span> @enderror
                         </div>
 
                         <div x-show="statusAyah === 'Hidup'" x-transition class="space-y-4">
                             <div class="@error('nik_ayah') has-error @enderror">
-                                <label class="block text-xs font-bold text-gray-700 mb-1">NIK Ayah (16 Digit) *</label>
-                                <input type="text" inputmode="numeric" maxlength="16" wire:model="nik_ayah" placeholder="Ketik 16 Digit NIK" class="w-full border-2 border-unmaris-blue rounded-lg px-3 py-2 text-sm font-mono tracking-wider focus:ring-unmaris-blue">
-                                @error('nik_ayah') <span class="validation-error text-red-600 text-xs font-bold">{{ $message }}</span> @enderror
+                                <label for="nik_ayah" class="block text-xs font-bold text-gray-700 mb-1">NIK Ayah (16 Digit) *</label>
+                                <input id="nik_ayah" type="text" inputmode="numeric" maxlength="16" wire:model="nik_ayah" placeholder="16 angka sesuai KTP"
+                                    @if ($errors->has('nik_ayah')) aria-invalid="true" aria-describedby="nik-ayah-error" @endif
+                                    class="w-full border-2 border-unmaris-blue rounded-lg px-3 py-2.5 text-sm font-mono tracking-wider focus:ring-unmaris-blue">
+                                @error('nik_ayah') <span id="nik-ayah-error" class="validation-error text-red-600 text-xs font-bold">{{ $message }}</span> @enderror
                             </div>
                             <div class="@error('pendidikan_ayah') has-error @enderror">
-                                <label class="block text-xs font-bold text-gray-700 mb-1">Pendidikan Terakhir *</label>
-                                <select wire:model="pendidikan_ayah" class="w-full border-2 border-unmaris-blue rounded-lg px-3 py-2 text-sm">
+                                <label for="pendidikan_ayah" class="block text-xs font-bold text-gray-700 mb-1">Pendidikan Terakhir *</label>
+                                <select id="pendidikan_ayah" wire:model="pendidikan_ayah"
+                                    @if ($errors->has('pendidikan_ayah')) aria-invalid="true" aria-describedby="pendidikan-ayah-error" @endif
+                                    class="w-full border-2 border-unmaris-blue rounded-lg px-3 py-2.5 text-sm">
                                     <option value="">-- Pilih --</option>
                                     <option value="Tidak Sekolah">Tidak Sekolah</option>
                                     <option value="SD">SD Sederajat</option>
@@ -475,43 +560,53 @@
                                     <option value="S1/D4">S1/D4</option>
                                     <option value="S2/S3">S2 / S3</option>
                                 </select>
-                                @error('pendidikan_ayah') <span class="validation-error text-red-600 text-xs font-bold">{{ $message }}</span> @enderror
+                                @error('pendidikan_ayah') <span id="pendidikan-ayah-error" class="validation-error text-red-600 text-xs font-bold">{{ $message }}</span> @enderror
                             </div>
                             <div class="@error('pekerjaan_ayah') has-error @enderror">
-                                <label class="block text-xs font-bold text-gray-700 mb-1">Pekerjaan Utama *</label>
-                                <input type="text" wire:model="pekerjaan_ayah" placeholder="Cth: Petani, PNS, Wiraswasta" class="w-full border-2 border-unmaris-blue rounded-lg px-3 py-2 text-sm">
-                                @error('pekerjaan_ayah') <span class="validation-error text-red-600 text-xs font-bold">{{ $message }}</span> @enderror
+                                <label for="pekerjaan_ayah" class="block text-xs font-bold text-gray-700 mb-1">Pekerjaan Utama *</label>
+                                <input id="pekerjaan_ayah" type="text" wire:model="pekerjaan_ayah" placeholder="Contoh: Petani, PNS, Wiraswasta"
+                                    @if ($errors->has('pekerjaan_ayah')) aria-invalid="true" aria-describedby="pekerjaan-ayah-error" @endif
+                                    class="w-full border-2 border-unmaris-blue rounded-lg px-3 py-2.5 text-sm">
+                                @error('pekerjaan_ayah') <span id="pekerjaan-ayah-error" class="validation-error text-red-600 text-xs font-bold">{{ $message }}</span> @enderror
                             </div>
                         </div>
                     </div>
 
-                    <div class="space-y-4" x-data="{ statusIbu: @entangle('status_ibu').live }">
-                        <h4 class="font-bold text-unmaris-blue bg-white inline-block px-3 py-1 rounded border border-unmaris-blue">DATA IBU KANDUNG</h4>
+                    <div class="space-y-4 rounded-xl border-2 border-green-200 bg-white p-4" x-data="{ statusIbu: @entangle('status_ibu').live }">
+                        <h4 class="inline-block rounded border border-unmaris-blue bg-blue-50 px-3 py-1 text-xs font-black uppercase text-unmaris-blue">Data Ibu Kandung</h4>
 
                         <div class="@error('nama_ibu') has-error @enderror">
-                            <label class="block text-xs font-bold text-gray-700 mb-1">Nama Ibu Kandung (Sesuai KK) *</label>
-                            <input type="text" wire:model="nama_ibu" class="w-full border-2 border-unmaris-blue rounded-lg px-3 py-2 text-sm focus:ring-unmaris-blue">
-                            @error('nama_ibu') <span class="validation-error text-red-600 text-xs font-bold">{{ $message }}</span> @enderror
+                            <label for="nama_ibu" class="block text-xs font-bold text-gray-700 mb-1">Nama Ibu Kandung (Sesuai KK) *</label>
+                            <input id="nama_ibu" type="text" wire:model="nama_ibu" placeholder="Nama lengkap ibu"
+                                @if ($errors->has('nama_ibu')) aria-invalid="true" aria-describedby="nama-ibu-error" @endif
+                                class="w-full border-2 border-unmaris-blue rounded-lg px-3 py-2.5 text-sm focus:ring-unmaris-blue">
+                            @error('nama_ibu') <span id="nama-ibu-error" class="validation-error text-red-600 text-xs font-bold">{{ $message }}</span> @enderror
                         </div>
 
                         <div class="@error('status_ibu') has-error @enderror">
-                            <label class="block text-xs font-bold text-gray-700 mb-1">Status Ibu *</label>
-                            <select wire:model="status_ibu" class="w-full border-2 border-unmaris-blue rounded-lg px-3 py-2 text-sm font-bold">
+                            <label for="status_ibu" class="block text-xs font-bold text-gray-700 mb-1">Status Ibu *</label>
+                            <select id="status_ibu" wire:model="status_ibu"
+                                @if ($errors->has('status_ibu')) aria-invalid="true" aria-describedby="status-ibu-error" @endif
+                                class="w-full border-2 border-unmaris-blue rounded-lg px-3 py-2.5 text-sm font-bold">
                                 <option value="Hidup">Masih Hidup</option>
                                 <option value="Meninggal">Sudah Meninggal</option>
                             </select>
-                            @error('status_ibu') <span class="validation-error text-red-600 text-xs font-bold">{{ $message }}</span> @enderror
+                            @error('status_ibu') <span id="status-ibu-error" class="validation-error text-red-600 text-xs font-bold">{{ $message }}</span> @enderror
                         </div>
 
                         <div x-show="statusIbu === 'Hidup'" x-transition class="space-y-4">
                             <div class="@error('nik_ibu') has-error @enderror">
-                                <label class="block text-xs font-bold text-gray-700 mb-1">NIK Ibu (16 Digit) *</label>
-                                <input type="text" inputmode="numeric" maxlength="16" wire:model="nik_ibu" placeholder="Ketik 16 Digit NIK" class="w-full border-2 border-unmaris-blue rounded-lg px-3 py-2 text-sm font-mono tracking-wider focus:ring-unmaris-blue">
-                                @error('nik_ibu') <span class="validation-error text-red-600 text-xs font-bold">{{ $message }}</span> @enderror
+                                <label for="nik_ibu" class="block text-xs font-bold text-gray-700 mb-1">NIK Ibu (16 Digit) *</label>
+                                <input id="nik_ibu" type="text" inputmode="numeric" maxlength="16" wire:model="nik_ibu" placeholder="16 angka sesuai KTP"
+                                    @if ($errors->has('nik_ibu')) aria-invalid="true" aria-describedby="nik-ibu-error" @endif
+                                    class="w-full border-2 border-unmaris-blue rounded-lg px-3 py-2.5 text-sm font-mono tracking-wider focus:ring-unmaris-blue">
+                                @error('nik_ibu') <span id="nik-ibu-error" class="validation-error text-red-600 text-xs font-bold">{{ $message }}</span> @enderror
                             </div>
                             <div class="@error('pendidikan_ibu') has-error @enderror">
-                                <label class="block text-xs font-bold text-gray-700 mb-1">Pendidikan Terakhir *</label>
-                                <select wire:model="pendidikan_ibu" class="w-full border-2 border-unmaris-blue rounded-lg px-3 py-2 text-sm">
+                                <label for="pendidikan_ibu" class="block text-xs font-bold text-gray-700 mb-1">Pendidikan Terakhir *</label>
+                                <select id="pendidikan_ibu" wire:model="pendidikan_ibu"
+                                    @if ($errors->has('pendidikan_ibu')) aria-invalid="true" aria-describedby="pendidikan-ibu-error" @endif
+                                    class="w-full border-2 border-unmaris-blue rounded-lg px-3 py-2.5 text-sm">
                                     <option value="">-- Pilih --</option>
                                     <option value="Tidak Sekolah">Tidak Sekolah</option>
                                     <option value="SD">SD Sederajat</option>
@@ -521,12 +616,14 @@
                                     <option value="S1/D4">S1/D4</option>
                                     <option value="S2/S3">S2 / S3</option>
                                 </select>
-                                @error('pendidikan_ibu') <span class="validation-error text-red-600 text-xs font-bold">{{ $message }}</span> @enderror
+                                @error('pendidikan_ibu') <span id="pendidikan-ibu-error" class="validation-error text-red-600 text-xs font-bold">{{ $message }}</span> @enderror
                             </div>
                             <div class="@error('pekerjaan_ibu') has-error @enderror">
-                                <label class="block text-xs font-bold text-gray-700 mb-1">Pekerjaan Utama *</label>
-                                <input type="text" wire:model="pekerjaan_ibu" placeholder="Cth: Ibu Rumah Tangga, PNS" class="w-full border-2 border-unmaris-blue rounded-lg px-3 py-2 text-sm">
-                                @error('pekerjaan_ibu') <span class="validation-error text-red-600 text-xs font-bold">{{ $message }}</span> @enderror
+                                <label for="pekerjaan_ibu" class="block text-xs font-bold text-gray-700 mb-1">Pekerjaan Utama *</label>
+                                <input id="pekerjaan_ibu" type="text" wire:model="pekerjaan_ibu" placeholder="Contoh: Ibu Rumah Tangga, PNS"
+                                    @if ($errors->has('pekerjaan_ibu')) aria-invalid="true" aria-describedby="pekerjaan-ibu-error" @endif
+                                    class="w-full border-2 border-unmaris-blue rounded-lg px-3 py-2.5 text-sm">
+                                @error('pekerjaan_ibu') <span id="pekerjaan-ibu-error" class="validation-error text-red-600 text-xs font-bold">{{ $message }}</span> @enderror
                             </div>
                         </div>
                     </div>
@@ -534,13 +631,12 @@
             </div>
 
             <div class="mt-8 flex flex-col-reverse md:flex-row justify-between gap-3">
-                <button wire:click="back(2)"
-                    class="w-full md:w-auto bg-white border-2 border-unmaris-blue font-bold py-3 px-6 rounded-lg">👈
-                    Kembali</button>
+                <button wire:click="back(2)" wire:loading.attr="disabled"
+                    class="w-full md:w-auto bg-white border-2 border-unmaris-blue font-bold py-3 px-6 rounded-lg hover:bg-slate-50 transition">Kembali</button>
                 <button wire:click="validateStep3" wire:loading.attr="disabled"
-                    class="w-full md:w-auto bg-unmaris-yellow text-unmaris-blue font-black py-3 px-8 rounded-lg border-2 border-unmaris-blue shadow-neo hover:shadow-none transition-all flex items-center justify-center gap-2">
-                    <span wire:loading.remove wire:target="validateStep3">Lanjut ke Berkas 👉</span>
-                    <span wire:loading wire:target="validateStep3">Memproses... ⏳</span>
+                    class="w-full md:w-auto bg-unmaris-yellow text-unmaris-blue font-black py-3 px-8 rounded-lg border-2 border-unmaris-blue shadow-neo hover:shadow-neo-hover transition-all flex items-center justify-center gap-2 disabled:opacity-70">
+                    <span wire:loading.remove wire:target="validateStep3">Lanjut ke Berkas</span>
+                    <span wire:loading wire:target="validateStep3">Memproses...</span>
                 </button>
             </div>
         </div>
@@ -548,10 +644,10 @@
 
         <!-- ==================== STEP 4: UNGGAH BERKAS ==================== -->
         @if ($currentStep == 4)
-        <div x-data="{ agreed: false, uploading: false, progress: 0 }"
-            x-on:livewire-upload-start="uploading = true; progress = 0"
+        <div x-data="{ uploading: false, progress: 0, uploadError: '' }"
+            x-on:livewire-upload-start="uploading = true; progress = 0; uploadError = ''"
             x-on:livewire-upload-finish="uploading = false; progress = 100"
-            x-on:livewire-upload-error="uploading = false; alert('Gagal mengunggah. Coba simpan file ke memori internal HP terlebih dahulu, pastikan sinyal stabil, atau gunakan Laptop.')"
+            x-on:livewire-upload-error="uploading = false; uploadError = 'Gagal mengunggah file. Simpan file ke memori HP terlebih dahulu, pastikan sinyal stabil, lalu coba lagi.'"
             x-on:livewire-upload-progress="progress = $event.detail.progress"
             class="animate-fade-in-up space-y-6">
 
@@ -559,6 +655,20 @@
                 class="text-lg md:text-2xl font-black mb-6 text-white uppercase bg-unmaris-green inline-block px-3 md:px-4 py-2 border-2 border-unmaris-blue transform rotate-1 shadow-neo">
                 Langkah 4: Unggah Berkas
             </h2>
+
+            <div x-show="uploadError" x-cloak
+                class="flex items-start gap-3 rounded-xl border-2 border-red-300 bg-red-50 px-4 py-3"
+                role="alert" aria-live="assertive">
+                <svg class="mt-0.5 h-5 w-5 shrink-0 text-red-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"
+                    aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M12 8v4m0 4h.01M12 3l9 18H3L12 3z" />
+                </svg>
+                <div>
+                    <p class="text-sm font-black text-red-800">Upload gagal</p>
+                    <p class="mt-1 text-sm leading-relaxed text-red-700" x-text="uploadError"></p>
+                </div>
+            </div>
 
             <div x-show="uploading"
                 class="fixed top-0 left-0 w-full z-50 bg-black/80 flex items-center justify-center h-full">
@@ -609,7 +719,8 @@
                         @endif
                     </div>
                     <input type="file" wire:model="foto" wire:key="foto_input"
-                        class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" accept="image/*">
+                        class="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                        accept=".jpg,.jpeg,.png,image/jpeg,image/png">
                     @error('foto')
                     <span
                         class="validation-error text-red-600 font-bold text-xs block mt-2 bg-red-50 p-1 border border-red-200 rounded">{{ $message }}</span>
@@ -633,8 +744,7 @@
                     </span>
                     @endif
 
-                    <p class="text-[10px] text-gray-500 mt-2">Format: JPG/PNG. Max: 1MB. Wajah harus terlihat
-                        jelas.</p>
+                    <p class="text-[11px] text-gray-500 mt-2">Format: JPG/PNG. Maks 5 MB. Wajah harus terlihat jelas.</p>
                 </div>
 
                 <div
@@ -668,7 +778,7 @@
                     <span
                         class="validation-error text-red-600 font-bold text-xs block mt-2 bg-red-50 p-1 border border-red-200 rounded">{{ $message }}</span>
                     @enderror
-                    <p class="text-[10px] text-gray-500 mt-2">Format: PDF/JPG. Max: 1MB.</p>
+                    <p class="text-[11px] text-gray-500 mt-2">Format: PDF/JPG/PNG. Maks 5 MB.</p>
                 </div>
 
                 <div
@@ -698,22 +808,22 @@
                     <span
                         class="validation-error text-red-600 font-bold text-xs block mt-2">{{ $message }}</span>
                     @enderror
-                    <p class="text-[10px] text-gray-500 mt-2">Format: PDF/JPG/PNG. Max: 1MB.</p>
+                    <p class="text-[11px] text-gray-500 mt-2">Format: PDF/JPG/PNG. Maks 5 MB.</p>
                 </div>
 
                 <!-- Dokumen Kelulusan -->
                 <div class="md:col-span-2 bg-blue-50 border-4 border-unmaris-blue rounded-xl p-6 relative">
                     <div class="mb-4 @error('jenis_dokumen') has-error @enderror">
                         <label class="block text-sm font-bold text-gray-700 mb-2">Dokumen Kelulusan: *</label>
-                        <div class="flex gap-4">
+                        <div class="flex flex-col gap-3 sm:flex-row sm:gap-4">
                             <label
-                                class="flex items-center gap-2 bg-white px-4 py-2 rounded border hover:border-unmaris-blue"><input
+                                class="flex w-full cursor-pointer items-center gap-2 rounded border bg-white px-4 py-2 hover:border-unmaris-blue sm:w-auto"><input
                                     type="radio" wire:model.live="jenis_dokumen" value="ijazah"><span
                                     class="font-bold text-sm">Ijazah Asli</span></label>
                             <label
-                                class="flex items-center gap-2 bg-white px-4 py-2 rounded border hover:border-unmaris-blue"><input
+                                class="flex w-full cursor-pointer items-center gap-2 rounded border bg-white px-4 py-2 hover:border-unmaris-blue sm:w-auto"><input
                                     type="radio" wire:model.live="jenis_dokumen" value="skl"><span
-                                    class="font-bold text-sm">📄 SKL (Surat Keterangan Lulus)</span></label>
+                                    class="font-bold text-sm">SKL (Surat Keterangan Lulus)</span></label>
                         </div>
                         @error('jenis_dokumen')
                         <span
@@ -735,13 +845,14 @@
                             <div class="text-xs text-blue-600 font-bold my-2">File Tersimpan</div>
                             @endif
                             <input type="file" wire:model="ijazah" wire:key="ijazah_input"
-                                class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" />
+                                class="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                                accept=".pdf,.jpg,.jpeg,.png" />
                             <div class="mt-8 text-gray-400 text-xs">Klik untuk upload (PDF/JPG)</div>
                             @error('ijazah')
                             <span
                                 class="validation-error text-red-600 font-bold text-xs block mt-1 bg-red-50 p-1 border border-red-200 rounded relative z-10">{{ $message }}</span>
                             @enderror
-                            <p class="text-[10px] text-gray-500 mt-2">Format: PDF/JPG/PNG. Max: 1MB.</p>
+                            <p class="text-[11px] text-gray-500 mt-2">Format: PDF/JPG/PNG. Maks 5 MB.</p>
                         </div>
 
                         @if ($jenis_dokumen == 'ijazah')
@@ -759,55 +870,181 @@
                             <div class="text-xs text-blue-600 font-bold my-2">File Tersimpan</div>
                             @endif
                             <input type="file" wire:model="transkrip" wire:key="transkrip_input"
-                                class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" />
+                                class="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                                accept=".pdf,.jpg,.jpeg,.png" />
                             <div class="mt-8 text-gray-400 text-xs">Klik untuk upload (PDF/JPG)</div>
                             @error('transkrip')
                             <span
                                 class="validation-error text-red-600 font-bold text-xs block mt-1 bg-red-100 p-1 border border-red-300 rounded relative z-10">{{ $message }}</span>
                             @enderror
-                            <p class="text-[10px] text-gray-500 mt-2">Format: PDF/JPG/PNG. Max: 1MB.</p>
+                            <p class="text-[11px] text-gray-500 mt-2">Format: PDF/JPG/PNG. Maks 5 MB.</p>
                         </div>
                         @endif
                     </div>
                 </div>
             </div>
 
-            <!-- Checkbox Persetujuan -->
-            <div class="mt-8 p-5 rounded-xl border-4 transition-colors duration-300 shadow-neo"
-                :class="agreed ? 'bg-green-100 border-green-600' : 'bg-yellow-100 border-unmaris-blue'">
-                <label class="flex items-start gap-4 cursor-pointer group">
-                    <div class="relative flex-shrink-0 mt-1">
-                        <input type="checkbox" x-model="agreed"
-                            class="w-8 h-8 text-unmaris-blue border-4 border-black rounded focus:ring-0 cursor-pointer">
-                        <span x-show="!agreed"
-                            class="animate-ping absolute inset-0 rounded-md bg-yellow-600 opacity-75"></span>
-                    </div>
-                    <div>
-                        <div class="font-black text-xs uppercase tracking-widest mb-1"
-                            :class="agreed ? 'text-green-800' : 'text-red-500'">
-                            <span x-show="!agreed">⚠️ WAJIB DICENTANG</span>
-                            <span x-show="agreed" style="display: none;">✅ TERIMA KASIH</span>
-                        </div>
-                        <span class="text-sm md:text-base font-bold text-gray-900 leading-tight">Saya menyatakan
-                            bahwa data ini benar.</span>
-                    </div>
+            <div class="mt-8 flex flex-col-reverse md:flex-row justify-between items-center gap-3">
+                <button wire:click="back(3)" wire:loading.attr="disabled"
+                    class="w-full md:w-auto bg-white border-2 border-unmaris-blue font-bold py-3 px-6 rounded-lg hover:bg-slate-50 transition">Kembali</button>
+                <button wire:click="validateStep4" wire:loading.attr="disabled"
+                    class="w-full md:w-auto bg-unmaris-yellow text-unmaris-blue font-black py-3 px-8 rounded-lg border-2 border-unmaris-blue shadow-neo hover:shadow-neo-hover transition-all flex items-center justify-center gap-2 disabled:opacity-70">
+                    <span wire:loading.remove wire:target="validateStep4">Lanjut ke Review</span>
+                    <span wire:loading wire:target="validateStep4">Memeriksa berkas...</span>
+                </button>
+            </div>
+        </div>
+        @endif
+
+        <!-- ==================== STEP 5: REVIEW & KIRIM ==================== -->
+        @if ($currentStep == 5)
+        <div class="animate-fade-in-up space-y-6">
+            <h2
+                class="text-lg md:text-2xl font-black mb-2 text-white uppercase bg-unmaris-blue inline-block px-3 md:px-4 py-2 border-2 border-unmaris-blue transform rotate-1 shadow-neo">
+                Langkah 5: Periksa &amp; Kirim
+            </h2>
+            <p class="text-sm text-slate-600">
+                Periksa kembali data Anda. Gunakan tombol <strong>Ubah</strong> jika ada yang perlu diperbaiki.
+            </p>
+
+            @if ($errors->has('agreed'))
+                <div class="flex items-start gap-3 rounded-xl border-2 border-red-300 bg-red-50 px-4 py-3 validation-error"
+                    role="alert">
+                    <span class="text-lg" aria-hidden="true">⚠️</span>
+                    <p class="text-sm font-bold text-red-700">{{ $errors->first('agreed') }}</p>
+                </div>
+            @endif
+
+            <!-- Ringkasan Biodata -->
+            <section class="rounded-xl border-2 border-unmaris-blue bg-white p-4 md:p-5" aria-labelledby="review-biodata">
+                <div class="mb-3 flex items-center justify-between gap-3 border-b-2 border-slate-100 pb-2">
+                    <h3 id="review-biodata" class="text-sm font-black uppercase text-unmaris-blue">Biodata</h3>
+                    <button wire:click="back(1)" class="rounded-lg border-2 border-unmaris-blue bg-unmaris-yellow px-3 py-1 text-xs font-black text-unmaris-blue">
+                        Ubah
+                    </button>
+                </div>
+                <dl class="grid grid-cols-1 gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
+                    <div><dt class="text-xs font-bold uppercase text-slate-500">Nama</dt><dd class="font-bold text-slate-900">{{ auth()->user()->name }}</dd></div>
+                    <div><dt class="text-xs font-bold uppercase text-slate-500">Jalur Pendaftaran</dt><dd class="font-bold text-slate-900">{{ ucfirst($jalur_pendaftaran) }}</dd></div>
+                    <div><dt class="text-xs font-bold uppercase text-slate-500">NISN</dt><dd class="font-bold text-slate-900">{{ $nisn ?: '-' }}</dd></div>
+                    <div><dt class="text-xs font-bold uppercase text-slate-500">NIK</dt><dd class="font-bold text-slate-900">{{ $nik }}</dd></div>
+                    <div><dt class="text-xs font-bold uppercase text-slate-500">Tempat, Tanggal Lahir</dt><dd class="font-bold text-slate-900">{{ $tempat_lahir }}, {{ $tgl_lahir ? \Illuminate\Support\Carbon::parse($tgl_lahir)->format('d/m/Y') : '-' }}</dd></div>
+                    <div><dt class="text-xs font-bold uppercase text-slate-500">Jenis Kelamin</dt><dd class="font-bold text-slate-900">{{ $jenis_kelamin === 'L' ? 'Laki-laki' : ($jenis_kelamin === 'P' ? 'Perempuan' : '-') }}</dd></div>
+                    <div><dt class="text-xs font-bold uppercase text-slate-500">Agama</dt><dd class="font-bold text-slate-900">{{ $agama ?: '-' }}</dd></div>
+                    <div><dt class="text-xs font-bold uppercase text-slate-500">No. HP / WA</dt><dd class="font-bold text-slate-900">{{ $nomor_hp }}</dd></div>
+                    <div class="sm:col-span-2"><dt class="text-xs font-bold uppercase text-slate-500">Alamat</dt><dd class="font-bold text-slate-900">{{ $alamat }}</dd></div>
+                    <div><dt class="text-xs font-bold uppercase text-slate-500">Sumber Informasi</dt><dd class="font-bold text-slate-900">{{ $sumber_informasi ?: '-' }}</dd></div>
+                    @if ($nama_referensi || $nomor_hp_referensi)
+                        <div><dt class="text-xs font-bold uppercase text-slate-500">Pemberi Rekomendasi</dt><dd class="font-bold text-slate-900">{{ $nama_referensi ?: '-' }} @if($nomor_hp_referensi) &middot; {{ $nomor_hp_referensi }} @endif</dd></div>
+                    @endif
+                </dl>
+            </section>
+
+            <!-- Ringkasan Akademik -->
+            <section class="rounded-xl border-2 border-unmaris-blue bg-white p-4 md:p-5" aria-labelledby="review-akademik">
+                <div class="mb-3 flex items-center justify-between gap-3 border-b-2 border-slate-100 pb-2">
+                    <h3 id="review-akademik" class="text-sm font-black uppercase text-unmaris-blue">Data Akademik</h3>
+                    <button wire:click="back(2)" class="rounded-lg border-2 border-unmaris-blue bg-unmaris-yellow px-3 py-1 text-xs font-black text-unmaris-blue">
+                        Ubah
+                    </button>
+                </div>
+                <dl class="grid grid-cols-1 gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
+                    <div class="sm:col-span-2"><dt class="text-xs font-bold uppercase text-slate-500">Asal Sekolah</dt><dd class="font-bold text-slate-900">{{ $asal_sekolah }}</dd></div>
+                    <div><dt class="text-xs font-bold uppercase text-slate-500">Tahun Lulus</dt><dd class="font-bold text-slate-900">{{ $tahun_lulus }}</dd></div>
+                    <div><dt class="text-xs font-bold uppercase text-slate-500">Pilihan 1</dt><dd class="font-bold text-slate-900">{{ $pilihan_prodi_1 }}</dd></div>
+                    <div><dt class="text-xs font-bold uppercase text-slate-500">Pilihan 2</dt><dd class="font-bold text-slate-900">{{ $pilihan_prodi_2 ?: '-' }}</dd></div>
+                </dl>
+            </section>
+
+            <!-- Ringkasan Orang Tua -->
+            <section class="rounded-xl border-2 border-unmaris-blue bg-white p-4 md:p-5" aria-labelledby="review-ortu">
+                <div class="mb-3 flex items-center justify-between gap-3 border-b-2 border-slate-100 pb-2">
+                    <h3 id="review-ortu" class="text-sm font-black uppercase text-unmaris-blue">Data Orang Tua</h3>
+                    <button wire:click="back(3)" class="rounded-lg border-2 border-unmaris-blue bg-unmaris-yellow px-3 py-1 text-xs font-black text-unmaris-blue">
+                        Ubah
+                    </button>
+                </div>
+                <div class="grid grid-cols-1 gap-4 text-sm sm:grid-cols-2">
+                    <dl class="space-y-1">
+                        <dt class="text-xs font-black uppercase text-slate-500">Ayah</dt>
+                        <dd class="font-bold text-slate-900">{{ $nama_ayah ?: '-' }} ({{ $status_ayah }})</dd>
+                        <dd class="text-slate-700">NIK: {{ $nik_ayah ?: '-' }}</dd>
+                        <dd class="text-slate-700">Pendidikan: {{ $pendidikan_ayah ?: '-' }}</dd>
+                        <dd class="text-slate-700">Pekerjaan: {{ $pekerjaan_ayah ?: '-' }}</dd>
+                    </dl>
+                    <dl class="space-y-1">
+                        <dt class="text-xs font-black uppercase text-slate-500">Ibu</dt>
+                        <dd class="font-bold text-slate-900">{{ $nama_ibu ?: '-' }} ({{ $status_ibu }})</dd>
+                        <dd class="text-slate-700">NIK: {{ $nik_ibu ?: '-' }}</dd>
+                        <dd class="text-slate-700">Pendidikan: {{ $pendidikan_ibu ?: '-' }}</dd>
+                        <dd class="text-slate-700">Pekerjaan: {{ $pekerjaan_ibu ?: '-' }}</dd>
+                    </dl>
+                </div>
+            </section>
+
+            <!-- Ringkasan Berkas -->
+            <section class="rounded-xl border-2 border-unmaris-blue bg-white p-4 md:p-5" aria-labelledby="review-berkas">
+                <div class="mb-3 flex items-center justify-between gap-3 border-b-2 border-slate-100 pb-2">
+                    <h3 id="review-berkas" class="text-sm font-black uppercase text-unmaris-blue">Berkas</h3>
+                    <button wire:click="back(4)" class="rounded-lg border-2 border-unmaris-blue bg-unmaris-yellow px-3 py-1 text-xs font-black text-unmaris-blue">
+                        Ubah
+                    </button>
+                </div>
+                <ul class="space-y-2 text-sm">
+                    @php
+                        $documents = [
+                            'Pas Foto' => $foto || $existingFotoPath,
+                            'KTP / KK' => $file_ktp || $existingKtpPath,
+                            'Akta Kelahiran' => $file_akta || $existingAktaPath,
+                            ($jenis_dokumen === 'skl' ? 'SKL' : 'Ijazah') => $ijazah || $existingIjazahPath,
+                        ];
+                        if ($jenis_dokumen === 'ijazah') {
+                            $documents['Transkrip Nilai'] = $transkrip || $existingTranskripPath;
+                        }
+                        if ($jalur_pendaftaran === 'beasiswa') {
+                            $documents['Dokumen Beasiswa'] = $file_beasiswa || $existingFileBeasiswaPath;
+                        }
+                    @endphp
+                    @foreach ($documents as $label => $uploaded)
+                        <li class="flex items-center justify-between gap-3 rounded-lg bg-slate-50 px-3 py-2">
+                            <span class="font-bold text-slate-700">{{ $label }}</span>
+                            @if ($uploaded)
+                                <span class="rounded-full border border-green-300 bg-green-100 px-2 py-0.5 text-xs font-black text-green-700">Sudah diunggah</span>
+                            @else
+                                <span class="rounded-full border border-red-300 bg-red-100 px-2 py-0.5 text-xs font-black text-red-700">Belum ada</span>
+                            @endif
+                        </li>
+                    @endforeach
+                </ul>
+            </section>
+
+            <!-- Persetujuan -->
+            <div class="rounded-xl border-2 border-unmaris-blue bg-yellow-50 p-4 md:p-5">
+                <label for="agreed" class="flex cursor-pointer items-start gap-3">
+                    <input id="agreed" type="checkbox" wire:model.live="agreed"
+                        @if ($errors->has('agreed')) aria-invalid="true" aria-describedby="agreed-error" @endif
+                        class="mt-0.5 h-6 w-6 shrink-0 cursor-pointer rounded border-2 border-unmaris-blue text-unmaris-blue focus:ring-unmaris-blue">
+                    <span class="text-sm font-bold leading-relaxed text-slate-800">
+                        Saya menyatakan bahwa seluruh data dan berkas yang saya isi adalah benar dan dapat
+                        dipertanggungjawabkan.
+                    </span>
                 </label>
+                @error('agreed')
+                    <p id="agreed-error" class="mt-2 text-xs font-bold text-red-600">{{ $message }}</p>
+                @enderror
             </div>
 
             <div class="mt-8 flex flex-col-reverse md:flex-row justify-between items-center gap-3">
-                <button wire:click="back(3)"
-                    class="w-full md:w-auto bg-white border-2 border-unmaris-blue font-bold py-3 px-6 rounded-lg">👈
-                    Kembali</button>
-                <!-- Trigger Modal Confirmation -->
-                <button @click="if(agreed) showConfirmModal = true" :disabled="!agreed"
-                    :class="{
-                            'opacity-50 cursor-not-allowed': !agreed,
-                            'bg-unmaris-green hover:bg-green-600 hover:shadow-none': agreed
-                        }"
-                    class="w-full md:w-auto bg-gray-300 text-white font-black py-3 px-8 rounded-lg border-2 border-unmaris-blue shadow-neo transition-all transform uppercase tracking-wider flex justify-center items-center">
-                    KIRIM PENDAFTARAN 🚀
+                <button wire:click="back(4)" wire:loading.attr="disabled"
+                    class="w-full md:w-auto bg-white border-2 border-unmaris-blue font-bold py-3 px-6 rounded-lg hover:bg-slate-50 transition">Kembali</button>
+                <button type="button" @click="showConfirmModal = true" @if (! $agreed) disabled @endif
+                    class="w-full md:w-auto {{ $agreed ? 'bg-unmaris-green hover:bg-green-600' : 'cursor-not-allowed bg-gray-300 opacity-60' }} text-white font-black py-3 px-8 rounded-lg border-2 border-unmaris-blue shadow-neo hover:shadow-neo-hover transition-all transform uppercase tracking-wider flex justify-center items-center gap-2 disabled:opacity-60">
+                    Kirim Pendaftaran
                 </button>
             </div>
+            <p class="text-center text-xs text-slate-500">
+                Setelah dikirim, data tidak dapat diubah. Pastikan Anda sudah memeriksa semuanya.
+            </p>
         </div>
         @endif
     </div>
@@ -815,27 +1052,33 @@
     <!-- MODAL KONFIRMASI -->
     <div x-show="showConfirmModal" x-cloak
         class="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+        role="dialog" aria-modal="true" aria-labelledby="confirm-title"
         x-transition:enter="transition ease-out duration-300" x-transition:enter-start="opacity-0 scale-90"
         x-transition:enter-end="opacity-100 scale-100" x-transition:leave="transition ease-in duration-200"
         x-transition:leave-start="opacity-100 scale-100" x-transition:leave-end="opacity-0 scale-90">
         <div
             class="bg-white border-4 border-unmaris-blue rounded-3xl p-6 max-w-md w-full shadow-2xl text-center relative">
             <div
-                class="absolute -top-10 left-1/2 transform -translate-x-1/2 bg-yellow-400 border-4 border-black rounded-full p-4 shadow-neo text-4xl">
-                🤔</div>
+                class="absolute -top-10 left-1/2 transform -translate-x-1/2 flex h-20 w-20 items-center justify-center rounded-full border-4 border-black bg-yellow-400 shadow-neo"
+                aria-hidden="true">
+                <svg class="h-10 w-10 text-unmaris-blue" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+            </div>
             <div class="mt-8">
-                <h3 class="text-2xl font-black text-unmaris-blue uppercase mb-2">Yakin Data Benar?</h3>
-                <p class="text-gray-600 text-sm mb-6 font-medium">Data tidak bisa diubah setelah dikirim.</p>
+                <h3 id="confirm-title" class="text-2xl font-black text-unmaris-blue uppercase mb-2">Kirim Pendaftaran?</h3>
+                <p class="text-gray-600 text-sm mb-6 font-medium">Pastikan data sudah benar. Data tidak bisa diubah
+                    setelah dikirim.</p>
                 <div class="flex flex-col gap-3">
                     <!-- Button Submit: Tidak menutup modal manual, biarkan Livewire handle redirect/error -->
-                    <button wire:click="submit" wire:loading.attr="disabled"
-                        class="w-full bg-green-500 hover:bg-green-600 text-white font-black py-3 rounded-xl border-2 border-black shadow-neo hover:shadow-none transition-all uppercase flex justify-center items-center gap-2">
-                        <span wire:loading.remove>✅ Ya, Kirim!</span>
-                        <span wire:loading>Menyimpan... ⏳</span>
+                    <button wire:click="submit" wire:loading.attr="disabled" wire:target="submit"
+                        class="w-full bg-green-500 hover:bg-green-600 text-white font-black py-3 rounded-xl border-2 border-black shadow-neo hover:shadow-none transition-all uppercase flex justify-center items-center gap-2 disabled:opacity-70">
+                        <span wire:loading.remove wire:target="submit">Ya, Kirim!</span>
+                        <span wire:loading wire:target="submit">Menyimpan...</span>
                     </button>
-                    <button @click="showConfirmModal = false"
-                        class="w-full bg-white hover:bg-gray-100 text-gray-700 font-bold py-3 rounded-xl border-2 border-gray-300 transition-all uppercase">🔍
-                        Cek Lagi</button>
+                    <button type="button" @click="showConfirmModal = false"
+                        class="w-full bg-white hover:bg-gray-100 text-gray-700 font-bold py-3 rounded-xl border-2 border-gray-300 transition-all uppercase">Cek Lagi</button>
                 </div>
             </div>
         </div>

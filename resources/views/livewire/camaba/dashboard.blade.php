@@ -1,6 +1,32 @@
 <div class="py-4 font-sans">
     <div class="max-w-7xl mx-auto">
         
+        <!-- FLASH ALERTS -->
+        @if (session('message'))
+            <div class="mb-4 rounded-xl border-4 border-green-600 bg-green-50 p-4 shadow-neo text-green-800 animate-fade-in-up">
+                <p class="font-black text-sm">✅ {{ session('message') }}</p>
+            </div>
+        @endif
+        
+        @if (session('error'))
+            <div class="mb-4 rounded-xl border-4 border-red-600 bg-red-50 p-4 shadow-neo text-red-800 animate-fade-in-up">
+                <p class="font-black text-sm">❌ {{ session('error') }}</p>
+            </div>
+        @endif
+        
+        @if (session('warning'))
+            <div class="mb-4 rounded-xl border-4 border-amber-600 bg-amber-50 p-4 shadow-neo text-amber-800 animate-fade-in-up">
+                <p class="font-black text-sm">⚠️ {{ session('warning') }}</p>
+            </div>
+        @endif
+        
+        @if (session('success'))
+            <div class="mb-4 rounded-xl border-4 border-blue-600 bg-blue-50 p-4 shadow-neo text-blue-800 animate-fade-in-up">
+                <p class="font-black text-sm">💡 {{ session('success') }}</p>
+            </div>
+        @endif
+        <!-- END FLASH ALERTS -->
+        
         <!-- LOGIKA PENUNTUN (NEXT STEP INTELLIGENCE) -->
         @php
             $nextStepTitle = '';
