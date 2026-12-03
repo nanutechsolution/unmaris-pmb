@@ -1,7 +1,10 @@
 <?php
 
 use App\Livewire\Admin\UserManager;
+use App\Models\Gelombang;
+use App\Models\Pendaftar;
 use App\Models\User;
+use App\Services\AcademicYearContext;
 use Livewire\Livewire;
 
 beforeEach(function () {
@@ -114,4 +117,128 @@ test('admin cannot demote their own account', function () {
 
     expect($admin->name)->toBe('Admin Diperbarui')
         ->and($admin->role)->toBe('admin');
+});
+
+function pmbUserManagerRegistration(User $user, ?Gelombang $gelombang = null): Pendaftar
+{
+    $pendaftar = Pendaftar::create([
+        'user_id' => $user->id,
+        'gelombang_id' => $gelombang?->id,
+        'tempat_lahir' => 'Sumba',
+        'tgl_lahir' => '2005-01-01',
+        'jenis_kelamin' => 'L',
+        'alamat' => 'Jl. Test',
+        'agama' => 'islam',
+        'asal_sekolah' => 'SMA Test',
+        'tahun_lulus' => 2025,
+        'nama_ayah' => 'Ayah Test',
+        'nama_ibu' => 'Ibu Test',
+        'pilihan_prodi_1' => 'Informatika',
+    ]);
+
+    $pendaftar->status_pendaftaran = 'draft';
+    $pendaftar->status_pembayaran = 'belum_bayar';
+    $pendaftar->save();
+
+    return $pendaftar;
+}
+
+test('camaba user list follows the selected academic year', function () {
+    $admin = User::factory()->create(['role' => 'admin', 'nomor_hp' => '081200000007']);
+
+    $taA = Gelombang::create([
+        'nama_gelombang' => 'Gelombang A',
+        'tahun_akademik' => '2026/2027',
+        'tgl_mulai' => '2026-01-01',
+        'tgl_selesai' => '2026-12-31',
+        'is_active' => false,
+    ]);
+
+    $taB = Gelombang::create([
+        'nama_gelombang' => 'Gelombang B',
+        'tahun_akademik' => '2027/2028',
+        'tgl_mulai' => '2027-01-01',
+        'tgl_selesai' => '2027-12-31',
+        'is_active' => false,
+    ]);
+
+    $camabaA = User::factory()->create([
+        'role' => 'camaba',
+        'name' => 'Camaba Tahun A',
+        'nomor_hp' => '081200000008',
+    ]);
+    $camabaB = User::factory()->create([
+        'role' => 'camaba',
+        'name' => 'Camaba Tahun B',
+        'nomor_hp' => '081200000009',
+    ]);
+    $camabaBaru = User::factory()->create([
+        'role' => 'camaba',
+        'name' => 'Camaba Belum Isi',
+        'nomor_hp' => '081200000010',
+    ]);
+    User::factory()->create([
+        'role' => 'keuangan',
+        'name' => 'Petugas Keuangan',
+        'nomor_hp' => '081200000011',
+    ]);
+
+    pmbUserManagerRegistration($camabaA, $taA);
+    pmbUserManagerRegistration($camabaB, $taB);
+
+    $this->actingAs($admin);
+    $this->withSession([AcademicYearContext::SESSION_KEY => '2026/2027']);
+
+    $component = Livewire::test(UserManager::class)
+        ->assertSee('Camaba Tahun A')
+        ->assertSee('Camaba Belum Isi')
+        ->assertDontSee('Camaba Tahun B');
+
+    $selected = $component->set('selectAll', true)->get('selectedUsers');
+
+    expect($selected)->toContain((string) $camabaA->id)
+        ->not->toContain((string) $camabaB->id);
+
+    $component->set('activeTab', 'petugas')
+        ->assertSee('Petugas Keuangan')
+        ->assertDontSee('Camaba Tahun A');
+
+    $this->withSession([AcademicYearContext::SESSION_KEY => '2027/2028']);
+
+    Livewire::test(UserManager::class)
+        ->assertSee('Camaba Tahun B')
+        ->assertDontSee('Camaba Tahun A');
+});
+
+test('camaba user list shows all years when the context is all academic years', function () {
+    $admin = User::factory()->create(['role' => 'admin', 'nomor_hp' => '081200000012']);
+
+    $taA = Gelombang::create([
+        'nama_gelombang' => 'Gelombang A',
+        'tahun_akademik' => '2026/2027',
+        'tgl_mulai' => '2026-01-01',
+        'tgl_selesai' => '2026-12-31',
+        'is_active' => false,
+    ]);
+
+    $taB = Gelombang::create([
+        'nama_gelombang' => 'Gelombang B',
+        'tahun_akademik' => '2027/2028',
+        'tgl_mulai' => '2027-01-01',
+        'tgl_selesai' => '2027-12-31',
+        'is_active' => false,
+    ]);
+
+    $camabaA = User::factory()->create(['role' => 'camaba', 'name' => 'Camaba A', 'nomor_hp' => '081200000013']);
+    $camabaB = User::factory()->create(['role' => 'camaba', 'name' => 'Camaba B', 'nomor_hp' => '081200000014']);
+
+    pmbUserManagerRegistration($camabaA, $taA);
+    pmbUserManagerRegistration($camabaB, $taB);
+
+    $this->actingAs($admin);
+    $this->withSession([AcademicYearContext::SESSION_KEY => AcademicYearContext::ALL]);
+
+    Livewire::test(UserManager::class)
+        ->assertSee('Camaba A')
+        ->assertSee('Camaba B');
 });

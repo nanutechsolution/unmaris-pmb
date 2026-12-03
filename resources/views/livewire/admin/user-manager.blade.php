@@ -14,6 +14,10 @@
                     Manajemen Akun
                 </h2>
                 <p class="text-sm text-gray-500 mt-1">Kelola data pengguna, petugas, dan calon mahasiswa.</p>
+                <p class="text-xs text-gray-500 mt-1">
+                    Data camaba difilter menurut
+                    <span class="font-semibold text-gray-700">{{ $academicYearLabel ?? 'Semua Tahun Akademik' }}</span>.
+                </p>
             </div>
 
             <!-- Segemented Control Tabs -->

@@ -5,11 +5,13 @@ namespace App\Livewire\Admin;
 use Livewire\Component;
 use Livewire\WithPagination;
 use App\Models\User;
+use App\Services\AcademicYearContext;
+use App\Services\Logger;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Hash;
 use Maatwebsite\Excel\Facades\Excel;
 use App\Exports\UserFilterExport;
 use Illuminate\Validation\Rule;
-use App\Services\Logger;
 
 class UserManager extends Component
 {
@@ -77,14 +79,16 @@ class UserManager extends Component
     public function updatedSelectAll($value)
     {
         if ($value) {
-            $this->selectedUsers = User::query()
-                ->where(function ($q) {
-                    if ($this->activeTab === 'camaba') {
-                        $q->where('role', 'camaba');
-                    } else {
-                        $q->whereIn('role', ['admin', 'keuangan', 'akademik']);
-                    }
-                })
+            $query = User::query();
+
+            if ($this->activeTab === 'camaba') {
+                $query->where('role', 'camaba');
+                $this->scopeToAcademicYear($query);
+            } else {
+                $query->whereIn('role', ['admin', 'keuangan', 'akademik']);
+            }
+
+            $this->selectedUsers = $query
                 ->where(function ($q) {
                     $q->where('name', 'like', '%' . $this->search . '%')
                         ->orWhere('email', 'like', '%' . $this->search . '%');
@@ -97,12 +101,38 @@ class UserManager extends Component
         }
     }
 
+    /**
+     * Batasi daftar camaba ke tahun akademik yang sedang dipilih pada
+     * context selector. Akun yang belum punya data pendaftaran tetap
+     * ditampilkan karena belum bisa dipetakan ke tahun mana pun.
+     */
+    private function scopeToAcademicYear(Builder $query): Builder
+    {
+        $current = app(AcademicYearContext::class)->current();
+
+        if ($current === AcademicYearContext::ALL) {
+            return $query;
+        }
+
+        return $query->where(function ($q) use ($current) {
+            $q->whereDoesntHave('pendaftar');
+
+            if ($current === AcademicYearContext::UNMAPPED) {
+                $q->orWhereHas('pendaftar', fn ($pendaftar) => $pendaftar->tanpaTahunAkademik());
+            } else {
+                $q->orWhereHas('pendaftar', fn ($pendaftar) => $pendaftar->forTahunAkademik($current));
+            }
+        });
+    }
+
     public function render()
     {
         $query = User::query();
 
         if ($this->activeTab === 'camaba') {
             $query->where('role', 'camaba');
+            $this->scopeToAcademicYear($query);
+
             if ($this->filterStatus === 'sudah_isi') {
                 $query->has('pendaftar');
             } elseif ($this->filterStatus === 'belum_isi') {
@@ -121,7 +151,8 @@ class UserManager extends Component
         });
 
         return view('livewire.admin.user-manager', [
-            'users' => $query->with('pendaftar')->latest()->paginate(10)
+            'users' => $query->with('pendaftar')->latest()->paginate(10),
+            'academicYearLabel' => app(AcademicYearContext::class)->label(),
         ])->layout('layouts.admin');
     }
 
