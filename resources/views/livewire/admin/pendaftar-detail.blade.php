@@ -29,13 +29,16 @@
 
     $uploadedDocs = array_filter($documents, fn($d) => !empty($d['file']));
     $uploadedDocsCount = count($uploadedDocs);
+    // Dokumen wajib PMB (4 dokumen): KTP/KK, Akta Kelahiran, Ijazah/SKL, Transkrip Nilai
+    $requiredDocs = ['ktp', 'akta', 'ijazah', 'transkrip'];
+    $requiredDocsCount = count($requiredDocs);
     $isVerified = in_array($pendaftar->status_pendaftaran, ['verifikasi', 'lulus']);
     $initialChecked = $isVerified ? array_column($uploadedDocs, 'id') : [];
     @endphp
 
     <div x-data='{ 
             checkedDocs: @json($initialChecked), 
-            totalDocs: {{ $uploadedDocsCount }},
+            totalDocs: {{ $requiredDocsCount }},
             activeTab: "berkas",
             
             showRejectModal: false,
@@ -48,7 +51,7 @@
             previewType: "",
 
             isComplete() {
-                if (this.totalDocs === 0) return true;
+                if (this.totalDocs === 0) return false;
                 return this.checkedDocs.length >= this.totalDocs;
             },
             openRejectModal(id, label) {
@@ -188,11 +191,11 @@
                         </div>
                         <div>
                             <h3 class="text-base lg:text-lg font-black text-gray-900">Validasi Dokumen Kelengkapan</h3>
-                            <div class="mt-0.5 text-sm font-medium text-gray-600">Dokumen Tervalidasi: <span class="font-black text-lg ml-1" :class="isComplete() ? 'text-green-600' : 'text-red-500'" x-text="checkedDocs.length"></span> <span class="text-gray-400">/ {{ $uploadedDocsCount }}</span></div>
+                            <div class="mt-0.5 text-sm font-medium text-gray-600">Dokumen Tervalidasi: <span class="font-black text-lg ml-1" :class="isComplete() ? 'text-green-600' : 'text-red-500'" x-text="checkedDocs.length"></span> <span class="text-gray-400">/ {{ $requiredDocsCount }}</span></div>
                             <p class="text-xs text-gray-500 mt-1" x-show="!isComplete()">Centang kotak "Valid" pada setiap dokumen di tab <b>Dokumen Berkas</b> bawah.</p>
                         </div>
                     </div>
-                    <button type="button" wire:click="updateStatus('verifikasi')" :disabled="!isComplete()"
+                    <button type="button" wire:click="updateStatus('verifikasi', checkedDocs)" :disabled="!isComplete()"
                         :class="isComplete() ? 'bg-green-600 hover:bg-green-700 shadow-md shadow-green-200 cursor-pointer text-white' : 'bg-gray-200 text-gray-500 cursor-not-allowed'"
                         class="w-full md:w-auto inline-flex justify-center items-center gap-2 rounded-xl px-6 py-3.5 text-sm font-black transition-all duration-300">
                         <span x-text="isComplete() ? 'Nyatakan Valid & Lanjutkan' : 'Lengkapi Checklist Dahulu'"></span>
@@ -432,7 +435,7 @@
 
                             <!-- TAB BERKAS -->
                             <div x-show="activeTab === 'berkas'" x-transition.opacity>
-                                @if($uploadedDocsCount > 0 && $currentStep == 2)
+                                @if($currentStep == 2)
                                 <div class="mb-5 p-4 bg-blue-50 text-blue-800 rounded-xl border border-blue-100 text-sm font-medium shadow-sm flex items-start gap-3">
                                     <span class="text-xl leading-none">💡</span>
                                     <p>Centang kotak <b class="text-blue-900">"Valid"</b> setelah memastikan dokumen asli terbaca jelas dan asli.</p>

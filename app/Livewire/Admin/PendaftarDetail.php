@@ -372,7 +372,7 @@ class PendaftarDetail extends Component
     // ==========================================
     // 4. KEPUTUSAN KELULUSAN & STATUS
     // ==========================================
-    public function updateStatus($status)
+    public function updateStatus($status, array $checkedDocs = [])
     {
         $pendaftar = $this->pendaftar;
         $oldStatus = $pendaftar->status_pendaftaran;
@@ -385,6 +385,28 @@ class PendaftarDetail extends Component
         if ($status == 'lulus' && $pendaftar->nilai_ujian <= 0) {
             session()->flash('error', 'Validasi Gagal: Nilai ujian pendaftar belum diinput atau 0.');
             return;
+        }
+
+        // Validasi dokumen untuk melanjutkan ke tahap verifikasi
+        if ($status == 'verifikasi') {
+            $requiredDocs = ['ktp', 'akta', 'ijazah', 'transkrip'];
+            $missingDocs = [];
+            foreach ($requiredDocs as $docId) {
+                $path = match ($docId) {
+                    'ktp' => $pendaftar->ktp_path,
+                    'akta' => $pendaftar->akta_path,
+                    'ijazah' => $pendaftar->ijazah_path,
+                    'transkrip' => $pendaftar->transkrip_path,
+                    default => null,
+                };
+                if (empty($path) || !in_array($docId, $checkedDocs)) {
+                    $missingDocs[] = $docId;
+                }
+            }
+            if (!empty($missingDocs)) {
+                session()->flash('error', 'Validasi Gagal: Dokumen wajib belum lengkap. Unggah dan tandai valid semua dokumen (KTP/KK, Akta, Ijazah/SKL, Transkrip) sebelum melanjutkan.');
+                return;
+            }
         }
 
         $pendaftar->status_pendaftaran = $status;
