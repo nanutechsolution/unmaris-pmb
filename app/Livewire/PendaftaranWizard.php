@@ -129,13 +129,28 @@ class PendaftaranWizard extends Component
 
     /**
      * Resolve the admission period (gelombang) for this registration.
+     *
+     * The open period wins; only when nothing is open today do we fall back
+     * to the nearest published upcoming period, then to the newest row.
      */
     protected function resolveGelombangId(): ?int
     {
+        $today = now()->toDateString();
+
         $id = Gelombang::query()
             ->where('is_active', true)
+            ->whereDate('tgl_mulai', '<=', $today)
+            ->whereDate('tgl_selesai', '>=', $today)
             ->orderByDesc('tgl_mulai')
             ->value('id');
+
+        if (!$id) {
+            $id = Gelombang::query()
+                ->where('is_active', true)
+                ->whereDate('tgl_mulai', '>', $today)
+                ->orderBy('tgl_mulai')
+                ->value('id');
+        }
 
         if (!$id) {
             $id = Gelombang::query()->orderByDesc('tgl_mulai')->value('id');

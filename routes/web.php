@@ -24,15 +24,23 @@ use Illuminate\Support\Facades\Auth;
 */
 
 Route::get('/', function () {
-    $gelombangs = Gelombang::orderBy('tgl_mulai', 'asc')->get();
+    // Public schedule: backend-filtered to the relevant academic year only.
+    $gelombangs = Gelombang::jadwalPublik()->get();
     $gelombangAktif = Gelombang::aktifSaatIni();
+    $tahunAkademikPublik = Gelombang::tahunAkademikPublik();
     $settings = SiteSetting::first();
 
     $facilitySlides = FacilitySlide::where('is_active', true)
         ->orderBy('sort_order', 'asc')
         ->get();
 
-    return view('welcome', compact('gelombangs', 'gelombangAktif', 'settings', 'facilitySlides'));
+    return view('welcome', compact(
+        'gelombangs',
+        'gelombangAktif',
+        'tahunAkademikPublik',
+        'settings',
+        'facilitySlides'
+    ));
 });
 
 // Verifikasi Surat Kelulusan (Public)

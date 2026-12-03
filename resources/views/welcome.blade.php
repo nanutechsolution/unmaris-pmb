@@ -121,8 +121,8 @@
                 <div
                     class="relative bg-unmaris-blue text-white px-6 py-2 font-black text-sm md:text-base uppercase tracking-widest border-2 border-black rounded-lg transform -rotate-2 group-hover:rotate-0 transition-transform duration-300">
                     Penerimaan Mahasiswa Baru
-                    @if ($gelombangAktif?->tahun_akademik)
-                    T.A. {{ $gelombangAktif->tahun_akademik }}
+                    @if ($tahunAkademikPublik ?? null)
+                    T.A. {{ $tahunAkademikPublik }}
                     @endif
                 </div>
             </div>
@@ -315,7 +315,7 @@
             UNMARIS</div>
         <div
             class="absolute bottom-0 left-0 p-10 opacity-10 text-9xl font-black text-white select-none pointer-events-none">
-            {{ $gelombangAktif?->tahun_akademik ? substr($gelombangAktif->tahun_akademik, 0, 4) : date('Y') }}
+            {{ ($tahunAkademikPublik ?? null) ? substr($tahunAkademikPublik, 0, 4) : date('Y') }}
         </div>
 
         <div class="max-w-7xl mx-auto px-6 relative z-10" x-data="{
@@ -519,10 +519,10 @@
 
     <!-- JADWAL & BIAYA -->
     <section class="py-20 px-6 max-w-7xl mx-auto bg-gray-50 border-y-4 border-black">
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-12 items-center">
+        <div class="grid grid-cols-1 lg:grid-cols-5 gap-10 items-start">
 
             <!-- BIAYA PENDAFTARAN -->
-            <div class="bg-white border-4 border-black shadow-neo-lg rounded-3xl p-8 relative overflow-hidden">
+            <div class="lg:col-span-2 bg-white border-4 border-black shadow-neo-lg rounded-3xl p-8 relative overflow-hidden">
                 <div
                     class="absolute top-0 right-0 bg-green-500 text-white px-4 py-2 font-black text-sm border-b-4 border-l-4 border-black rounded-bl-xl">
                     TERMURAH!
@@ -560,68 +560,144 @@
             </div>
 
             <!-- JADWAL GELOMBANG (DINAMIS DARI DB) -->
-            <div>
-                <h2 class="text-3xl font-black text-unmaris-blue mb-6 uppercase">📅 Jadwal Gelombang</h2>
+            <div class="lg:col-span-3">
+                <div class="flex items-start justify-between gap-4 mb-5">
+                    <div>
+                        <p class="text-[11px] font-black uppercase tracking-[0.2em] text-unmaris-blue/70">
+                            Jadwal PMB
+                        </p>
+                        <h2 class="text-2xl md:text-3xl font-black text-unmaris-blue tracking-tight uppercase">
+                            Jadwal Gelombang
+                        </h2>
+                        <p class="mt-1 text-sm font-medium text-gray-500">
+                            Pilih gelombang yang sedang dibuka untuk memulai pendaftaran.
+                        </p>
+                    </div>
+                    @if ($tahunAkademikPublik ?? null)
+                    <span
+                        class="hidden sm:inline-flex shrink-0 items-center rounded-full border border-unmaris-blue/20 bg-white px-3 py-1.5 text-[11px] font-black uppercase tracking-wide text-unmaris-blue">
+                        T.A. {{ $tahunAkademikPublik }}
+                    </span>
+                    @endif
+                </div>
 
-                <div class="space-y-4">
-                    @forelse($gelombangs as $g)
-                    @php
-                    $isActive = $g->isOpenNow();
-                    $hasStarted = $g->tgl_mulai && $g->tgl_mulai->copy()->startOfDay()->lte(now());
-                    $isPast = $g->tgl_selesai && $g->tgl_selesai->copy()->endOfDay()->lt(now());
-                    // Style Logic
-                    $borderColor = $isActive ? 'border-unmaris-blue' : 'border-gray-400';
-                    $bgColor = $isActive ? 'bg-white' : 'bg-gray-100 opacity-75';
-                    $scale = $isActive ? 'transform scale-105 border-l-8 border-l-unmaris-yellow' : '';
-                    @endphp
+                @php
+                $gelombangGroups = $gelombangs->groupBy(
+                fn ($g) => $g->tahun_akademik ?: 'Tahun Akademik Belum Ditentukan'
+                );
+                @endphp
 
-                    <div
-                        class="{{ $bgColor }} border-4 {{ $borderColor }} shadow-neo rounded-xl p-6 flex justify-between items-center {{ $scale }}">
-                        <div>
-                            <h4
-                                class="font-black text-xl {{ $isActive ? 'text-unmaris-blue' : 'text-gray-600' }}">
-                                {{ $g->nama_gelombang }}
-                            </h4>
-                            @if ($g->tahun_akademik)
-                            <p class="text-xs font-black text-unmaris-blue uppercase tracking-wide">
-                                Tahun Akademik {{ $g->tahun_akademik }}
-                            </p>
-                            @endif
-                            <p class="text-sm font-bold text-gray-500">
-                                {{ \Carbon\Carbon::parse($g->tgl_mulai)->format('d M') }} -
-                                {{ \Carbon\Carbon::parse($g->tgl_selesai)->format('d M Y') }}
-                            </p>
+                <div class="space-y-5">
+                    @forelse ($gelombangGroups as $tahun => $items)
+                    <div>
+                        <div class="flex items-center gap-3 mb-2">
+                            <span class="h-px flex-1 bg-gray-200"></span>
+                            <span class="text-[11px] font-black uppercase tracking-[0.18em] text-gray-500">
+                                {{ $tahun }}
+                            </span>
+                            <span class="h-px flex-1 bg-gray-200"></span>
                         </div>
 
-                        @if ($isActive)
-                        <span
-                            class="bg-green-500 text-white px-3 py-1 rounded border-2 border-black font-black text-xs uppercase shadow-sm animate-pulse">
-                            BUKA SEKARANG
-                        </span>
-                        @elseif($isPast || $hasStarted)
-                        <span
-                            class="bg-red-500 text-white px-3 py-1 rounded border-2 border-black font-black text-xs uppercase">
-                            TUTUP
-                        </span>
-                        @else
-                        <span
-                            class="bg-gray-300 text-gray-600 px-3 py-1 rounded border-2 border-gray-500 font-black text-xs uppercase">
-                            SEGERA
-                        </span>
-                        @endif
+                        <div class="space-y-3">
+                            @foreach ($items as $g)
+                            @php
+                            $status = $g->status();
+                            $isOpen = $status === \App\Models\Gelombang::STATUS_DIBUKA;
+                            $isUpcoming = $status === \App\Models\Gelombang::STATUS_AKAN_DATANG;
+                            @endphp
+
+                            <article
+                                class="relative overflow-hidden rounded-2xl border bg-white p-5 transition-shadow {{ $isOpen ? 'border-unmaris-blue shadow-[0_10px_30px_-16px_rgba(30,58,138,0.55)] ring-1 ring-unmaris-blue/15' : 'border-gray-200 hover:shadow-sm' }}">
+                                @if ($isOpen)
+                                <span class="absolute inset-y-0 left-0 w-1.5 bg-unmaris-yellow"></span>
+                                @endif
+
+                                <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                                    <div class="min-w-0">
+                                        <div class="flex flex-wrap items-center gap-2">
+                                            <h4 class="truncate text-lg font-black text-unmaris-blue">
+                                                {{ $g->nama_gelombang }}
+                                            </h4>
+                                            <span
+                                                class="inline-flex items-center rounded-full border px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wide {{ $g->statusBadgeClasses() }}">
+                                                {{ $g->statusLabel() }}
+                                            </span>
+                                        </div>
+
+                                        <p class="mt-2 flex items-center gap-2 text-sm font-semibold text-gray-600">
+                                            <svg class="h-4 w-4 shrink-0 text-unmaris-blue/60" fill="none"
+                                                stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"
+                                                aria-hidden="true">
+                                                <path stroke-linecap="round" stroke-linejoin="round"
+                                                    d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                                            </svg>
+                                            <span>
+                                                {{ \Carbon\Carbon::parse($g->tgl_mulai)->locale('id')->translatedFormat('d M Y') }}
+                                                <span class="text-gray-400">&ndash;</span>
+                                                {{ \Carbon\Carbon::parse($g->tgl_selesai)->locale('id')->translatedFormat('d M Y') }}
+                                            </span>
+                                        </p>
+
+                                        @if (!$isOpen)
+                                        <p class="mt-1 text-xs font-medium text-gray-400">
+                                            {{ $isUpcoming ? 'Pendaftaran dibuka sesuai jadwal di atas.' : 'Pendaftaran untuk gelombang ini sudah tidak tersedia.' }}
+                                        </p>
+                                        @endif
+                                    </div>
+
+                                    @if ($isOpen)
+                                    <a href="{{ route('register') }}" data-gelombang-cta="{{ $g->id }}"
+                                        class="inline-flex w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-unmaris-blue px-5 py-3 text-sm font-black uppercase tracking-wide text-white shadow-sm transition hover:bg-blue-900 focus:outline-none focus:ring-2 focus:ring-unmaris-blue focus:ring-offset-2 sm:w-auto">
+                                        Daftar Sekarang
+                                        <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.5"
+                                            viewBox="0 0 24 24" aria-hidden="true">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+                                        </svg>
+                                    </a>
+                                    @endif
+                                </div>
+                            </article>
+                            @endforeach
+                        </div>
                     </div>
                     @empty
-                    <div
-                        class="p-6 bg-yellow-100 border-2 border-yellow-400 rounded-lg text-yellow-800 text-center font-bold">
-                        Belum ada jadwal gelombang yang dirilis. Pantau terus ya!
+                    <div class="rounded-2xl border border-dashed border-gray-300 bg-white/70 p-8 text-center">
+                        <div
+                            class="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-blue-50 text-unmaris-blue">
+                            <svg class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="2"
+                                viewBox="0 0 24 24" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round"
+                                    d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2zM9 15l6 0" />
+                            </svg>
+                        </div>
+                        <h4 class="text-base font-black text-unmaris-blue">Belum ada jadwal gelombang</h4>
+                        <p class="mx-auto mt-1 max-w-sm text-sm font-medium text-gray-500">
+                            Jadwal PMB untuk periode ini belum dirilis. Silakan pantau halaman ini secara berkala.
+                        </p>
+                        @if (!empty($kontakPanitia) && !empty($kontakPanitia[0]['phone'] ?? null))
+                        <a href="https://wa.me/{{ preg_replace('/^0/', '62', $kontakPanitia[0]['phone']) }}"
+                            target="_blank" rel="noopener"
+                            class="mt-4 inline-flex items-center justify-center rounded-xl border border-unmaris-blue/20 bg-white px-4 py-2 text-xs font-black uppercase tracking-wide text-unmaris-blue transition hover:bg-blue-50">
+                            Hubungi Panitia
+                        </a>
+                        @endif
                     </div>
                     @endforelse
                 </div>
 
-                <div
-                    class="mt-6 p-4 bg-yellow-100 border-2 border-yellow-400 rounded-lg text-yellow-800 text-sm font-bold">
-                    💡 Tips: Daftar di Gelombang awal untuk peluang diterima lebih besar!
+                @if ($gelombangGroups->isNotEmpty())
+                <div class="mt-5 flex items-start gap-3 rounded-xl border border-unmaris-yellow/50 bg-unmaris-yellow/10 px-4 py-3">
+                    <svg class="mt-0.5 h-4 w-4 shrink-0 text-unmaris-blue" fill="none" stroke="currentColor"
+                        stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round"
+                            d="M12 9v4m0 4h.01M10.29 3.86l-8.1 14.02A1.5 1.5 0 003.48 20h17.04a1.5 1.5 0 001.29-2.12l-8.1-14.02a1.5 1.5 0 00-2.58 0z" />
+                    </svg>
+                    <p class="text-xs font-semibold leading-relaxed text-unmaris-blue/80">
+                        Tips: daftar pada gelombang awal untuk peluang diterima lebih besar. Pastikan data dan dokumen
+                        sudah lengkap sebelum mendaftar.
+                    </p>
                 </div>
+                @endif
             </div>
 
         </div>

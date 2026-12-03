@@ -41,7 +41,9 @@ class PendaftarCreate extends Component
 
     public function mount()
     {
-        $activeGelombang = Gelombang::where('is_active', true)->first();
+        $activeGelombang = Gelombang::aktifSaatIni()
+            ?? Gelombang::orderByDesc('tgl_mulai')->first();
+
         if ($activeGelombang) {
             $this->gelombang_id = $activeGelombang->id;
         }
