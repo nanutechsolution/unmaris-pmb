@@ -314,13 +314,28 @@
                     </div>
                     <div>
                         <label class="block text-xs font-semibold text-gray-600 mb-1.5 uppercase tracking-wide">Role</label>
-                        <select wire:model="role" class="w-full border border-gray-300 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 bg-white outline-none transition-all">
-                            <option value="camaba">🎓 Camaba</option>
-                            @if (Auth::user()->role === 'admin')
-                            <option value="keuangan">💸 Keuangan</option>
-                            <option value="akademik">🏫 Akademik</option>
-                            @endif
-                        </select>
+
+                        @php
+                            $bisaAturRole = auth()->user()?->role === 'admin'
+                                && ! ($isEditModalOpen && (int) $userIdBeingEdited === (int) auth()->id());
+                        @endphp
+
+                        @if ($bisaAturRole)
+                            <select wire:model="role" class="w-full border border-gray-300 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 bg-white outline-none transition-all">
+                                <option value="camaba">Camaba</option>
+                                <option value="keuangan">Keuangan</option>
+                                <option value="akademik">Akademik</option>
+                                @if ($role === 'admin')
+                                    <option value="admin">Admin</option>
+                                @endif
+                            </select>
+                        @else
+                            <input type="text" readonly
+                                value="{{ $role === 'admin' ? 'Admin' : ucfirst($role ?: 'camaba') }}"
+                                class="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm bg-gray-100 text-gray-600 cursor-not-allowed outline-none">
+                            <p class="mt-1 text-[11px] text-gray-500">Role tidak dapat diubah di sini.</p>
+                        @endif
+
                         @error('role') <span class="text-red-500 text-xs mt-1 block">{{ $message }}</span> @enderror
                     </div>
                 </div>

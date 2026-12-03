@@ -162,33 +162,65 @@ class UserManager extends Component
 
     // --- STANDARD CRUD ---
 
+    /**
+     * Role yang boleh diberikan oleh pengguna yang sedang login.
+     * Hanya admin yang boleh membuat/mengubah akun petugas.
+     */
+    private function assignableRoles(): array
+    {
+        return auth()->user()?->role === 'admin'
+            ? ['camaba', 'keuangan', 'akademik']
+            : ['camaba'];
+    }
+
     public function create()
     {
         $this->resetInputFields();
-        $this->role = 'camaba'; // Default role saat buat baru
+
+        // Default role mengikuti tab aktif. Sebelumnya selalu 'camaba',
+        // sehingga akun petugas yang dibuat dari tab Petugas ikut
+        // tersimpan sebagai camaba.
+        $defaultRole = $this->activeTab === 'petugas' ? 'keuangan' : 'camaba';
+
+        // Petugas non-admin hanya boleh membuat akun camaba.
+        if (! in_array($defaultRole, $this->assignableRoles(), true)) {
+            $defaultRole = 'camaba';
+        }
+
+        $this->role = $defaultRole;
+
         $this->isCreateModalOpen = true;
     }
 
     public function store()
     {
+        $roles = $this->assignableRoles();
+
         $this->validate([
             'name' => 'required|string|max:255',
             'email' => 'required|email|unique:users,email',
             'nomor_hp' => 'required|numeric',
-            'role' => 'required|in:keuangan,akademik,camaba',
+            'role' => ['required', Rule::in($roles)],
             'password' => 'required|min:8',
         ]);
 
-        User::create([
+        // Simpan role yang benar-benar dipilih, bukan hardcode 'camaba'.
+        $role = $this->role;
+
+        $user = User::create([
             'name' => $this->name,
             'email' => $this->email,
             'nomor_hp' => $this->nomor_hp,
-            'role' => 'camaba',
+            'role' => $role,
             'password' => Hash::make($this->password),
             'email_verified_at' => now(), // Admin create auto-verified
         ]);
 
-        Logger::record('CREATE', 'Manajemen User', "Tambah akun: {$this->name} sebagai {$this->role}");
+        Logger::record('CREATE', 'Manajemen User', "Tambah akun: {$user->name} sebagai {$role}");
+
+        // Pindahkan ke tab yang sesuai agar akun baru langsung terlihat.
+        $this->activeTab = $role === 'camaba' ? 'camaba' : 'petugas';
+
         $this->closeModal();
         session()->flash('message', 'Akun berhasil ditambahkan.');
     }
@@ -206,22 +238,50 @@ class UserManager extends Component
 
     public function update()
     {
+        $user = User::findOrFail($this->userIdBeingEdited);
+
+        $roles = $this->assignableRoles();
+
+        // Role lama tetap valid agar akun admin/petugas tidak turun
+        // menjadi camaba hanya karena opsinya tidak tampil di form.
+        if (! in_array($user->role, $roles, true)) {
+            $roles[] = $user->role;
+        }
+
         $this->validate([
             'name' => 'required|string|max:255',
-            'email' => ['required', 'email', Rule::unique('users')->ignore($this->userIdBeingEdited)],
+            'email' => ['required', 'email', Rule::unique('users')->ignore($user->id)],
             'nomor_hp' => 'required|numeric',
-            'role' => 'required|in:admin,keuangan,akademik,camaba',
+            'role' => ['required', Rule::in($roles)],
         ]);
 
-        $user = User::findOrFail($this->userIdBeingEdited);
+        // Hanya admin yang boleh mengubah role. Petugas lain tetap
+        // mempertahankan role akun yang sedang diedit.
+        $role = auth()->user()?->role === 'admin'
+            ? $this->role
+            : $user->role;
+
+        // Cegah admin menurunkan role akunnya sendiri.
+        if ($user->id === auth()->id()) {
+            $role = $user->role;
+        }
+
         $user->update([
             'name' => $this->name,
             'email' => $this->email,
             'nomor_hp' => $this->nomor_hp,
-            'role' => 'camaba', // Role tetap camaba saat update
+            'role' => $role,
         ]);
 
-        Logger::record('UPDATE', 'Manajemen User', "Update user #{$user->id}");
+        Logger::record('UPDATE', 'Manajemen User', "Update user #{$user->id} ({$user->name}) sebagai {$role}");
+
+        // Pindahkan ke tab yang sesuai dengan role hasil penyimpanan.
+        if ($role === 'camaba') {
+            $this->activeTab = 'camaba';
+        } elseif ($role !== 'admin') {
+            $this->activeTab = 'petugas';
+        }
+
         $this->closeModal();
         session()->flash('message', 'Data berhasil diperbarui.');
     }
@@ -263,7 +323,7 @@ class UserManager extends Component
             'newPassword' => 'required|min:8'
         ]);
 
-        $user = User::find($this->userToResetId);
+        $user = User::findOrFail($this->userToResetId);
         $user->update(['password' => Hash::make($this->newPassword)]);
 
         Logger::record('SECURITY', 'Manajemen User', "Reset password: {$user->name}");
