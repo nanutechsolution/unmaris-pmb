@@ -19,65 +19,130 @@
     <link rel="icon" type="image/png" href="{{ asset('images/logo.png') }}">
 </head>
 
-<body class="font-sans antialiased bg-yellow-50">
-    <!-- Root Alpine State -->
-    <div x-data="{ sidebarOpen: false }" class="min-h-screen flex relative">
+<body class="font-sans antialiased bg-white">
 
-        <!-- Mobile Overlay -->
+    <!-- Root Alpine State -->
+    <div x-data="{ sidebarOpen: false }" class="min-h-screen relative">
+
+        <!-- Mobile Menu / Sidebar (hanya muncul di mobile) -->
         <div x-show="sidebarOpen"
             @click="sidebarOpen = false"
-            x-transition:enter="transition-opacity ease-linear duration-300"
-            x-transition:enter-start="opacity-0"
-            x-transition:enter-end="opacity-100"
-            x-transition:leave="transition-opacity ease-linear duration-300"
-            x-transition:leave-start="opacity-100"
-            x-transition:leave-end="opacity-0"
-            class="fixed inset-0 bg-black/50 z-40 md:hidden"
+            class="fixed top-0 left-0 right-0 bottom-0 z-40 bg-white border-r border-black/10 overflow-y-auto transition-transform duration-300 transform @if(sidebarOpen)translate-x-0@else -translate-full[0.5]md:translate-x-full[0.5]@endif"
             style="display: none;">
+            
+            <!-- Close button -->
+            <button @click="sidebarOpen = false"
+                class="absolute top-4 right-4 p-2 text-unmaris-blue hover:text-red-500">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                </svg>
+            </button>
+
+            <!-- Menu links -->
+            <nav class="p-6 pt-12 space-y-6">
+                <a href="{{ route('camaba.dashboard') }}"
+                    class="font-black text-unmaris-blue text-lg block mb-3 hover:text-unmaris-blue-dark transition">
+                    🏠 Beranda
+                </a>
+                <a href="{{ route('camaba.formulir') }}"
+                    class="font-black text-unmaris-blue text-lg block mb-3 hover:text-unmaris-blue-dark transition">
+                    📝 Formulir
+                </a>
+                <a href="{{ route('camaba.pembayaran') }}"
+                    class="font-black text-unmaris-blue text-lg block mb-3 hover:text-unmaris-blue-dark transition">
+                    💸 Pembayaran
+                </a>
+                <a href="{{ route('camaba.pengumuman') }}"
+                    class="font-black text-unmaris-blue text-lg block mb-3 hover:text-unmaris-blue-dark transition">
+                    📢 Pengumuman
+                </a>
+                <a href="{{ route('camaba.helpdesk') }}"
+                    class="font-black text-unmaris-blue text-lg block mb-3 hover:text-unmaris-blue-dark transition">
+                    💬 Bantuan
+                </a>
+
+                <!-- Separator -->
+                <div class="border-t-2 border-black/10 my-6"></div>
+
+                <!-- Logout -->
+                <form method="POST" action="{{ url('/logout') }}">
+                    @csrf
+                    <button type="submit"
+                        class="w-full flex items-center px-4 py-3 font-black border-2 border-black rounded-lg bg-red-500 text-white hover:bg-red-600 transition">
+                        <span class="text-xl mr-3">🚪</span>
+                        Keluar
+                    </button>
+                </form>
+            </nav>
         </div>
 
-        <!-- SIDEBAR CAMABA -->
-        <x-camaba-sidebar />
+        <!-- Top Navbar -->
+        <header class="bg-white border-b border-black/10 sticky top-0 z-30">
 
-        <!-- Main Content -->
-        <div class="flex-1 w-full ml-0 md:ml-64 transition-all duration-300">
+            <!-- Mobile Hamburger -->
+            <button @click="sidebarOpen = !sidebarOpen"
+                class="md:hidden flex items-center px-4 py-2 text-unmaris-blue">
+                <svg class="w-5 h-5 fill-none stroke-current" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M4 6h16M4 12h16M4 18h16"></path>
+                </svg>
+            </button>
 
-            <!-- Topbar -->
-            <header class="bg-white border-b-4 border-black shadow-sm h-16 flex items-center justify-between px-4 md:px-8 sticky top-0 z-30">
+            <!-- Logo + Title -->
+            <div class="flex items-center">
+                <img src="{{ asset('images/logo.png') }}"
+                    alt="UNMARIS"
+                    class="h-8 w-8 mr-3 rounded-full object-cover">
+                <h1 class="font-black text-unmaris-blue text-sm uppercase tracking-tight">Portal Camaba UNMARIS</h1>
+            </div>
 
-                <!-- Hamburger (Mobile) -->
-                <button @click="sidebarOpen = !sidebarOpen" class="md:hidden text-unmaris-blue focus:outline-none hover:text-yellow-500 transition">
-                    <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M4 6h16M4 12h16M4 18h16"></path>
+            <!-- User Profile (right) -->
+            <div class="flex items-center gap-2 md:hidden">
+                <button @click="sidebarOpen = true"
+                    class="p-2 text-unmaris-blue hover:text-unmaris-blue-dark focus:outline-none">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
                     </svg>
                 </button>
+            </div>
 
-                <h2 class="font-black text-lg md:text-xl text-unmaris-blue uppercase tracking-tight ml-2 md:ml-0">
-                    {{ $header ?? 'Portal Camaba UNMARIS' }}
-                </h2>
+            <div class="hidden md:block text-right">
+                <div class="font-black text-sm text-unmaris-blue truncate max-w-[150px]">{{ Auth::user()->name }}</div>
+                <div class="text-xs font-bold text-gray-500 uppercase">Calon Mahasiswa</div>
+            </div>
 
-                <!-- User Profile -->
-                <div class="flex items-center gap-2 md:gap-4">
-                    <div class="text-right hidden md:block">
-                        <div class="font-black text-sm text-unmaris-blue truncate max-w-[150px]">{{ Auth::user()->name }}</div>
-                        <div class="text-xs font-bold text-gray-500 uppercase">Calon Mahasiswa</div>
-                    </div>
-                    <div class="h-8 w-8 md:h-10 md:w-10 rounded-full bg-blue-100 border-2 border-black shadow-neo-sm overflow-hidden">
-                        @if(Auth::user()->pendaftar && Auth::user()->pendaftar->foto_path)
-                        <img src="{{ asset('storage/'.Auth::user()->pendaftar->foto_path) }}" class="w-full h-full object-cover">
-                        @else
-                        <img src="https://ui-avatars.com/api/?name={{ Auth::user()->name }}&background=1e3a8a&color=facc15" alt="Camaba">
-                        @endif
-                    </div>
+            <div class="h-8 w-8 rounded-full bg-gray-100 border-2 border-black shadow overflow-hidden md:hidden">
+                @if(Auth::user()->pendaftar && Auth::user()->pendaftar->foto_path)
+                    <img src="{{ asset('storage/'.Auth::user()->pendaftar->foto_path) }}"
+                        class="w-full h-full object-cover">
+                @else
+                    <img src="https://ui-avatars.com/api/?name={{ urlencode(Auth::user()->name) }}&background=1e3a8a&color=facc15&size=48"
+                        alt="Camaba">
+                @endif
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="p-4 md:p-6 max-w-xl mx-auto">
+
+            <!-- Flash Alerts -->
+            @if (session('message'))
+                <div class="bg-green-50 border-l-4 border-green-400 text-green-800 p-4 mb-6 rounded-tl-lg shadow-sm animate-fade-in-up">
+                    <p class="font-black text-sm">✅ {{ session('message') }}</p>
                 </div>
-            </header>
+            @endif
 
-            <!-- Page Content -->
-            <main class="p-4 md:p-8">
-                {{ $slot }}
-            </main>
-        </div>
+            @if (session('error'))
+                <div class="bg-red-50 border-l-4 border-red-400 text-red-800 p-4 mb-6 rounded-tl-lg shadow-sm animate-fade-in-up">
+                    <p class="font-black text-sm">❌ {{ session('error') }}</p>
+                </div>
+            @endif
+
+            <!-- Page Slot -->
+            @stack('content')
+
+        </main>
     </div>
+
 </body>
 
 </html>

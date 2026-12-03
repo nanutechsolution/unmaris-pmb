@@ -1,12 +1,5 @@
-<x-camaba-layout>
-    <x-slot name="header">
-        Formulir Pendaftaran
-    </x-slot>
+<!-- Formulir Pendaftaran - ditangani oleh Livewire dengan layout secara otomatis -->
+<!-- Hapus <x-camaba-layout> karena Livewire component sudah punya @layout -->
 
-    <div class="py-8">
-        <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
-            <!-- Panggil Component Livewire -->
-            @livewire('pendaftaran-wizard')
-        </div>
-    </div>
-</x-camaba-layout>
+<!-- Langsung menampilkan Livewire component -->
+@livewire('pendaftaran-wizard')
