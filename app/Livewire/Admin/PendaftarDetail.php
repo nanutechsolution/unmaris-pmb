@@ -388,10 +388,10 @@ class PendaftarDetail extends Component
         }
 
         // Validasi dokumen untuk melanjutkan ke tahap verifikasi
-        // Minimal 2 dokumen wajib harus valid: Ijazah/SKL dan Transkrip Nilai
-        // (KTP/KK dan Akta Kelahiran tidak wajib diisi/diunggah)
+        // Minimal 2 dokumen wajib harus valid: KTP/KK dan Ijazah/SKL
+        // (Akta Kelahiran dan Transkrip Nilai tidak wajib diisi/diunggah)
         if ($status == 'verifikasi') {
-            $requiredDocs = ['ijazah', 'transkrip'];
+            $requiredDocs = ['ktp', 'ijazah'];
             $missingDocs = [];
             foreach ($requiredDocs as $docId) {
                 $path = match ($docId) {
@@ -406,7 +406,7 @@ class PendaftarDetail extends Component
                 }
             }
             if (!empty($missingDocs)) {
-                session()->flash('error', 'Validasi Gagal: Dokumen wajib belum lengkap. Unggah dan tandai valid Ijazah/SKL serta Transkrip sebelum melanjutkan.');
+                session()->flash('error', 'Validasi Gagal: Dokumen wajib belum lengkap. Unggah dan tandai valid KTP serta Ijazah/SKL sebelum melanjutkan.');
                 return;
             }
         }

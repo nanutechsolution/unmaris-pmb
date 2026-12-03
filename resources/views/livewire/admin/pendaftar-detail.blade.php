@@ -29,9 +29,9 @@
 
     $uploadedDocs = array_filter($documents, fn($d) => !empty($d['file']));
     $uploadedDocsCount = count($uploadedDocs);
-    // Dokumen wajib PMB (2 dokumen): Ijazah/SKL dan Transkrip Nilai
-    // (KTP/KK dan Akta Kelahiran tidak wajib diisi/diunggah)
-    $requiredDocs = ['ijazah', 'transkrip'];
+    // Dokumen wajib PMB (2 dokumen): KTP/KK dan Ijazah/SKL
+    // (Akta Kelahiran dan Transkrip Nilai tidak wajib diisi/diunggah)
+    $requiredDocs = ['ktp', 'ijazah'];
     $requiredDocsCount = count($requiredDocs);
     $isVerified = in_array($pendaftar->status_pendaftaran, ['verifikasi', 'lulus']);
     $initialChecked = $isVerified ? array_column($uploadedDocs, 'id') : [];
