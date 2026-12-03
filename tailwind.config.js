@@ -1,7 +1,6 @@
 import defaultTheme from 'tailwindcss/defaultTheme';
 import forms from '@tailwindcss/forms';
 
-
 /** @type {import('tailwindcss').Config} */
 export default {
     content: [
@@ -14,55 +13,63 @@ export default {
     theme: {
         dark: 'class',
         extend: {
-            // 🎨 PALET WARNA KHUSUS UNMARIS - REFAKTOR TAHAP 1
-            // Satu warna aksen: Indigo Tua (calem, kontras baik di atas putih)
-            // Kuning HANYA untuk status "Menuggu", tidak untuk asek general
             colors: {
+                /**
+                 * Satu-satunya warna aksen portal camaba.
+                 * 600/700 dipakai untuk tombol & link agar kontras >= 4.5:1 di atas putih.
+                 */
+                brand: {
+                    50: '#eef2ff',
+                    100: '#e0e7ff',
+                    200: '#c7d2fe',
+                    300: '#a5b4fc',
+                    400: '#818cf8',
+                    500: '#6366f1',
+                    600: '#4f46e5',
+                    700: '#4338ca',
+                    800: '#3730a3',
+                    900: '#312e81',
+                },
+
+                /**
+                 * Nama lama dipertahankan agar view admin, landing, dan auth
+                 * yang belum disentuh tidak kehilangan warna.
+                 */
                 unmaris: {
-                    // Indigo Tua sebagai warna aksen utama - kalem & profesional
-                    indigo: '#1e3a8a', // Base (serupa Blue-900 tapi namanya indigo)
-                    'indigo-light': '#3b82f6', // Aksen terang (huntun untuk hover/focus)
-                    'indigo-dark': '#1e40af', // Aksen gelap (untuk aktif/active)
-                    
-                    // Kuning hanya untuk status Menunggu/pending
-                    yellow: '#facc15', // HANYA untuk status "Menunggu"
-                    'yellow-light': '#fef08a', // Untuk background status Menunggu
-                    'yellow-dark': '#eab308', // Untuk hover state status Menunggu
-                    
-                    // Hijau untuk status Valid/Lulus
+                    blue: '#1e3a8a',
+                    'blue-light': '#3b82f6',
+                    'blue-dark': '#172554',
+                    indigo: '#1e3a8a',
+                    'indigo-light': '#3b82f6',
+                    'indigo-dark': '#1e40af',
+                    yellow: '#facc15',
+                    'yellow-light': '#fef08a',
+                    'yellow-dark': '#eab308',
                     green: '#16a34a',
-                    
-                    // Abu-abu netral
                     gray: '#6b7280',
                     'gray-light': '#f3f4f6',
-                    
-                    // Putih & Hitam Mutlak
                     white: '#FFFFFF',
                     black: '#111827',
-                }
+                },
             },
 
-            // 🌑 SHADOW STYLE: HANYA border tipis, tidak ada shadow neo-brutalist
-            // Semua bayangan dihapus, hanya border tipis yang digunakan
-            boxShadow: {
-                // Semua neo-shadow DIBUANG - gunakan border tipis saja
-                'none': 'none',
-                'inner': 'inset 0 2px 4px rgba(0, 0, 0, 0.05)',
-                'focus': '0 0 0 2px var(--unmaris-indigo-light)',
-            },
-
-            // 🔠 TYPOGRAPHY
             fontFamily: {
-                // Figtree tetap digunakan tapi tanpa animasi ekstrem
                 sans: ['Figtree', ...defaultTheme.fontFamily.sans],
-                display: ['Figtree', 'sans-serif'], 
+                display: ['Figtree', 'sans-serif'],
             },
 
-            // ✨ ANIMASI: HANYA fade-in, tidak ada bounce
+            boxShadow: {
+                // Bayangan tipis untuk kartu portal camaba.
+                card: '0 1px 2px 0 rgb(15 23 42 / 0.06)',
+                // Dipertahankan agar view lama (admin/landing) tidak berubah.
+                neo: '4px 4px 0px 0px rgba(0, 0, 0, 1)',
+                'neo-sm': '2px 2px 0px 0px rgba(0, 0, 0, 1)',
+                'neo-lg': '6px 6px 0px 0px rgba(0, 0, 0, 1)',
+            },
+
             animation: {
                 'fade-in-down': 'fadeInDown 0.5s ease-out',
                 'fade-in-up': 'fadeInUp 0.5s ease-out',
-                // 'bounce-slight' DIBUANG - tidak digunakan lagi
             },
             keyframes: {
                 fadeInDown: {
@@ -73,10 +80,9 @@ export default {
                     '0%': { opacity: '0', transform: 'translateY(20px)' },
                     '100%': { opacity: '1', transform: 'translateY(0)' },
                 },
-                // keyframes bounceSlight DIBUANG
             },
         },
     },
 
-    plugins: [require('@tailwindcss/forms')],
+    plugins: [forms],
 };

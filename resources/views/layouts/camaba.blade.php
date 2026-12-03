@@ -1,148 +1,90 @@
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="h-full">
 
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
-    <title>{{ config('app.name', 'Portal Camaba UNMARIS') }}</title>
+    <title>{{ $title ?? 'Portal Camaba' }} &middot; {{ config('app.name', 'UNMARIS') }}</title>
 
-    <!-- Fonts -->
     <link rel="preconnect" href="https://fonts.bunny.net">
-    <link href="https://fonts.bunny.net/css?family=figtree:400,500,600,700,800,900&display=swap" rel="stylesheet" />
-
-    <!-- Scripts -->
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
-
-    {{-- icon --}}
+    <link href="https://fonts.bunny.net/css?family=figtree:400,500,600,700&display=swap" rel="stylesheet" />
     <link rel="icon" type="image/png" href="{{ asset('images/logo.png') }}">
+
+    @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 
-<body class="font-sans antialiased bg-white">
+<body class="h-full bg-slate-50 font-sans text-slate-900 antialiased">
+    <div x-data="{ sidebarOpen: false }" @keydown.escape.window="sidebarOpen = false" class="min-h-full">
 
-    <!-- Root Alpine State -->
-    <div x-data="{ sidebarOpen: false }" class="min-h-screen relative">
-
-        <!-- Mobile Menu / Sidebar (hanya muncul di mobile) -->
-        <div x-show="sidebarOpen"
+        {{-- Overlay untuk drawer mobile --}}
+        <div x-cloak x-show="sidebarOpen" x-transition.opacity
             @click="sidebarOpen = false"
-            class="fixed top-0 left-0 right-0 bottom-0 z-40 bg-white border-r border-black/10 overflow-y-auto transition-transform duration-300 transform @if(sidebarOpen)translate-x-0@else -translate-full[0.5]md:translate-x-full[0.5]@endif"
-            style="display: none;">
-            
-            <!-- Close button -->
-            <button @click="sidebarOpen = false"
-                class="absolute top-4 right-4 p-2 text-unmaris-blue hover:text-red-500">
-                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
-                </svg>
-            </button>
+            class="fixed inset-0 z-40 bg-slate-900/50 lg:hidden"
+            aria-hidden="true"></div>
 
-            <!-- Menu links -->
-            <nav class="p-6 pt-12 space-y-6">
-                <a href="{{ route('camaba.dashboard') }}"
-                    class="font-black text-unmaris-blue text-lg block mb-3 hover:text-unmaris-blue-dark transition">
-                    🏠 Beranda
-                </a>
-                <a href="{{ route('camaba.formulir') }}"
-                    class="font-black text-unmaris-blue text-lg block mb-3 hover:text-unmaris-blue-dark transition">
-                    📝 Formulir
-                </a>
-                <a href="{{ route('camaba.pembayaran') }}"
-                    class="font-black text-unmaris-blue text-lg block mb-3 hover:text-unmaris-blue-dark transition">
-                    💸 Pembayaran
-                </a>
-                <a href="{{ route('camaba.pengumuman') }}"
-                    class="font-black text-unmaris-blue text-lg block mb-3 hover:text-unmaris-blue-dark transition">
-                    📢 Pengumuman
-                </a>
-                <a href="{{ route('camaba.helpdesk') }}"
-                    class="font-black text-unmaris-blue text-lg block mb-3 hover:text-unmaris-blue-dark transition">
-                    💬 Bantuan
-                </a>
+        <x-camaba-sidebar />
 
-                <!-- Separator -->
-                <div class="border-t-2 border-black/10 my-6"></div>
-
-                <!-- Logout -->
-                <form method="POST" action="{{ url('/logout') }}">
-                    @csrf
-                    <button type="submit"
-                        class="w-full flex items-center px-4 py-3 font-black border-2 border-black rounded-lg bg-red-500 text-white hover:bg-red-600 transition">
-                        <span class="text-xl mr-3">🚪</span>
-                        Keluar
+        <div class="flex min-h-screen flex-col lg:pl-72">
+            <header class="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
+                <div class="flex h-16 items-center gap-3 px-4 sm:px-6 lg:px-8">
+                    <button type="button" @click="sidebarOpen = true"
+                        class="inline-flex h-11 w-11 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 lg:hidden"
+                        aria-label="Buka menu navigasi">
+                        <x-camaba.icon name="bars" size="lg" />
                     </button>
-                </form>
-            </nav>
+
+                    <div class="min-w-0 flex-1">
+                        <p class="truncate text-sm font-semibold text-slate-900">{{ $title ?? 'Portal Camaba' }}</p>
+                        <p class="hidden truncate text-xs text-slate-500 sm:block">Penerimaan Mahasiswa Baru UNMARIS</p>
+                    </div>
+
+                    <div class="flex items-center gap-3">
+                        <div class="hidden text-right sm:block">
+                            <p class="max-w-[16rem] truncate text-sm font-medium text-slate-900">{{ auth()->user()?->name }}</p>
+                            <p class="text-xs text-slate-500">Calon Mahasiswa</p>
+                        </div>
+
+                        <span class="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-slate-100 text-slate-600 ring-1 ring-slate-200">
+                            @if (auth()->user()?->pendaftar?->foto_path)
+                                <img src="{{ asset('storage/' . auth()->user()->pendaftar->foto_path) }}"
+                                    alt="Foto {{ auth()->user()->name }}" class="h-full w-full object-cover">
+                            @else
+                                <x-camaba.icon name="user" />
+                            @endif
+                        </span>
+                    </div>
+                </div>
+            </header>
+
+            <main class="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-6 lg:px-8">
+                <div class="space-y-4">
+                    @if (session('message'))
+                        <x-camaba.alert tone="info">{{ session('message') }}</x-camaba.alert>
+                    @endif
+
+                    @if (session('success'))
+                        <x-camaba.alert tone="success">{{ session('success') }}</x-camaba.alert>
+                    @endif
+
+                    @if (session('warning'))
+                        <x-camaba.alert tone="warning">{{ session('warning') }}</x-camaba.alert>
+                    @endif
+
+                    @if (session('error'))
+                        <x-camaba.alert tone="danger">{{ session('error') }}</x-camaba.alert>
+                    @endif
+                </div>
+
+                {{ $slot }}
+            </main>
+
+            <footer class="mx-auto w-full max-w-5xl px-4 pb-8 pt-2 text-xs text-slate-500 sm:px-6 lg:px-8">
+                &copy; {{ date('Y') }} Panitia PMB Universitas Stella Maris Sumba
+            </footer>
         </div>
-
-        <!-- Top Navbar -->
-        <header class="bg-white border-b border-black/10 sticky top-0 z-30">
-
-            <!-- Mobile Hamburger -->
-            <button @click="sidebarOpen = !sidebarOpen"
-                class="md:hidden flex items-center px-4 py-2 text-unmaris-blue">
-                <svg class="w-5 h-5 fill-none stroke-current" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M4 6h16M4 12h16M4 18h16"></path>
-                </svg>
-            </button>
-
-            <!-- Logo + Title -->
-            <div class="flex items-center">
-                <img src="{{ asset('images/logo.png') }}"
-                    alt="UNMARIS"
-                    class="h-8 w-8 mr-3 rounded-full object-cover">
-                <h1 class="font-black text-unmaris-blue text-sm uppercase tracking-tight">Portal Camaba UNMARIS</h1>
-            </div>
-
-            <!-- User Profile (right) -->
-            <div class="flex items-center gap-2 md:hidden">
-                <button @click="sidebarOpen = true"
-                    class="p-2 text-unmaris-blue hover:text-unmaris-blue-dark focus:outline-none">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
-                    </svg>
-                </button>
-            </div>
-
-            <div class="hidden md:block text-right">
-                <div class="font-black text-sm text-unmaris-blue truncate max-w-[150px]">{{ Auth::user()->name }}</div>
-                <div class="text-xs font-bold text-gray-500 uppercase">Calon Mahasiswa</div>
-            </div>
-
-            <div class="h-8 w-8 rounded-full bg-gray-100 border-2 border-black shadow overflow-hidden md:hidden">
-                @if(Auth::user()->pendaftar && Auth::user()->pendaftar->foto_path)
-                    <img src="{{ asset('storage/'.Auth::user()->pendaftar->foto_path) }}"
-                        class="w-full h-full object-cover">
-                @else
-                    <img src="https://ui-avatars.com/api/?name={{ urlencode(Auth::user()->name) }}&background=1e3a8a&color=facc15&size=48"
-                        alt="Camaba">
-                @endif
-            </div>
-        </header>
-
-        <!-- Main Content -->
-        <main class="p-4 md:p-6 max-w-xl mx-auto">
-
-            <!-- Flash Alerts -->
-            @if (session('message'))
-                <div class="bg-green-50 border-l-4 border-green-400 text-green-800 p-4 mb-6 rounded-tl-lg shadow-sm animate-fade-in-up">
-                    <p class="font-black text-sm">✅ {{ session('message') }}</p>
-                </div>
-            @endif
-
-            @if (session('error'))
-                <div class="bg-red-50 border-l-4 border-red-400 text-red-800 p-4 mb-6 rounded-tl-lg shadow-sm animate-fade-in-up">
-                    <p class="font-black text-sm">❌ {{ session('error') }}</p>
-                </div>
-            @endif
-
-            <!-- Page Slot -->
-            @stack('content')
-
-        </main>
     </div>
-
 </body>
 
 </html>

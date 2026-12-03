@@ -1,113 +1,95 @@
-<!-- Sidebar Camaba: Menggunakan tema Putih-Kuning agar beda dengan Admin (Biru) -->
-<div :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full'"
-    class="fixed left-0 top-0 h-screen w-64 bg-white text-unmaris-blue border-r-4 border-black overflow-y-auto z-50 flex flex-col shadow-[4px_0px_0px_0px_rgba(0,0,0,1)] transition-transform duration-300 ease-in-out transform md:translate-x-0">
+<aside x-cloak
+    :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full'"
+    class="fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col border-r border-slate-200 bg-white transition-transform duration-200 ease-out lg:translate-x-0"
+    aria-label="Navigasi portal camaba">
 
-    <!-- Tombol Close (Mobile Only) -->
-    <button @click="sidebarOpen = false"
-        class="md:hidden absolute top-2 right-2 text-unmaris-blue hover:text-red-500 p-2">
-        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
-        </svg>
-    </button>
+    {{-- Identitas portal --}}
+    <div class="flex h-16 items-center justify-between gap-3 border-b border-slate-200 px-4">
+        <a href="{{ route('camaba.dashboard') }}" class="flex min-w-0 items-center gap-3">
+            <img src="{{ asset('images/logo.png') }}" alt="Logo UNMARIS"
+                class="h-9 w-9 shrink-0 rounded-full object-cover ring-1 ring-slate-200">
+            <span class="min-w-0">
+                <span class="block truncate text-sm font-semibold text-slate-900">Portal Camaba</span>
+                <span class="block truncate text-xs text-slate-500">UNMARIS</span>
+            </span>
+        </a>
 
-    <!-- Logo Area -->
-    <div class="p-6 text-center border-b-4 border-black bg-unmaris-blue relative">
-        <div class="inline-block relative transform hover:scale-110 transition duration-300">
-            <img src="{{ asset('images/logo.png') }}"
-                onerror="this.src='https://ui-avatars.com/api/?name=UNMARIS&background=1e3a8a&color=facc15&size=128'"
-                class="h-16 w-16 mx-auto drop-shadow-[2px_2px_0px_rgba(0,0,0,1)] rounded-full border-2  bg-white">
-        </div>
-        <h2 class="mt-3 font-black text-unmaris-yellow text-xl tracking-tighter uppercase leading-none drop-shadow-sm">
-            PORTAL<br>CAMABA
-        </h2>
+        <button type="button" @click="sidebarOpen = false"
+            class="inline-flex h-11 w-11 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 lg:hidden"
+            aria-label="Tutup menu navigasi">
+            <x-camaba.icon name="x-mark" size="lg" />
+        </button>
     </div>
 
-    <!-- Menu Items -->
-    <nav class="flex-1 px-4 py-6 space-y-4">
-
-        <!-- Dashboard -->
-        <a href="{{ route('camaba.dashboard') }}"
-            class="flex items-center px-4 py-3 font-black border-2 border-black rounded-lg transition-all transform hover:-translate-y-1 hover:shadow-neo 
-           {{ request()->routeIs('camaba.dashboard')
-               ? 'bg-unmaris-yellow text-unmaris-blue shadow-neo translate-x-1'
-               : 'bg-white text-unmaris-blue hover:bg-blue-50' }}">
-            <span class="text-xl mr-3">🏠</span>
-            Beranda
-        </a>
-
-        <!-- Formulir -->
-        <a href="{{ route('camaba.formulir') }}"
-            @click="sidebarOpen = false"
-            class="flex items-center px-4 py-3 font-black border-2 border-black rounded-lg transition-all transform hover:-translate-y-1 hover:shadow-neo
-           {{ request()->routeIs('camaba.formulir')
-               ? 'bg-unmaris-yellow text-unmaris-blue shadow-neo translate-x-1'
-               : 'bg-white text-unmaris-blue hover:bg-blue-50' }}">
-            <span class="text-xl mr-3">📝</span>
-            Isi Formulir
-        </a>
-
-        <!-- Pembayaran -->
-        <a href="{{ route('camaba.pembayaran') }}"
-            @click="sidebarOpen = false"
-            class="flex items-center px-4 py-3 font-black border-2 border-black rounded-lg transition-all transform hover:-translate-y-1 hover:shadow-neo
-           {{ request()->routeIs('camaba.pembayaran')
-               ? 'bg-unmaris-yellow text-unmaris-blue shadow-neo translate-x-1'
-               : 'bg-white text-unmaris-blue hover:bg-blue-50' }}">
-            <span class="text-xl mr-3">💸</span>
-            Pembayaran
-        </a>
-
-        <!-- Cetak Kartu -->
+    {{-- Menu --}}
+    <nav class="flex-1 overflow-y-auto px-3 py-4">
         @php
-        // Cek sederhana apakah user bisa cetak kartu (sudah bayar & jadwal ada)
-        $p = auth()->user()->pendaftar;
-        $bisaCetak = $p && $p->status_pembayaran == 'lunas' && $p->jadwal_ujian;
+            $pendaftarSidebar = auth()->user()?->pendaftar;
+            $canPrintCard = $pendaftarSidebar
+                && $pendaftarSidebar->status_pembayaran === 'lunas'
+                && $pendaftarSidebar->jadwal_ujian;
+
+            $menu = [
+                ['route' => 'camaba.dashboard', 'label' => 'Beranda', 'icon' => 'home', 'enabled' => true],
+                ['route' => 'camaba.formulir', 'label' => 'Formulir', 'icon' => 'document', 'enabled' => true],
+                ['route' => 'camaba.pembayaran', 'label' => 'Pembayaran', 'icon' => 'banknotes', 'enabled' => true],
+                ['route' => 'camaba.cetak-kartu', 'label' => 'Kartu Ujian', 'icon' => 'ticket', 'enabled' => (bool) $canPrintCard],
+                ['route' => 'camaba.pengumuman', 'label' => 'Pengumuman', 'icon' => 'megaphone', 'enabled' => true],
+                ['route' => 'camaba.helpdesk', 'label' => 'Bantuan', 'icon' => 'chat', 'enabled' => true],
+            ];
         @endphp
-        <a href="{{ $bisaCetak ? route('camaba.cetak-kartu') : '#' }}" target="{{ $bisaCetak ? '_blank' : '_self' }}"
-            @click="sidebarOpen = false"
-            class="flex items-center px-4 py-3 font-black border-2 border-black rounded-lg transition-all transform hover:-translate-y-1 hover:shadow-neo
-           {{ $bisaCetak ? 'bg-white text-unmaris-blue hover:bg-blue-50' : 'bg-gray-200 text-gray-400 cursor-not-allowed border-gray-400' }}">
-            <span class="text-xl mr-3">🎫</span>
-            Kartu Ujian
-        </a>
 
-        <!-- Pengumuman -->
-        <a href="{{ route('camaba.pengumuman') }}"
-            @click="sidebarOpen = false"
-            class="flex items-center px-4 py-3 font-black border-2 border-black rounded-lg transition-all transform hover:-translate-y-1 hover:shadow-neo
-           {{ request()->routeIs('camaba.pengumuman')
-               ? 'bg-unmaris-yellow text-unmaris-blue shadow-neo translate-x-1'
-               : 'bg-white text-unmaris-blue hover:bg-blue-50' }}">
-            <span class="text-xl mr-3">📢</span>
-            Pengumuman
-        </a>
+        <ul class="space-y-1">
+            @foreach ($menu as $item)
+                @php $isActive = request()->routeIs($item['route']); @endphp
 
+                <li>
+                    @if ($item['enabled'])
+                        <a href="{{ route($item['route']) }}" @click="sidebarOpen = false"
+                            @if ($isActive) aria-current="page" @endif
+                            @class([
+                                'flex min-h-[44px] items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500',
+                                'bg-brand-50 text-brand-700' => $isActive,
+                                'text-slate-600 hover:bg-slate-50 hover:text-slate-900' => ! $isActive,
+                            ])>
+                            <x-camaba.icon :name="$item['icon']" />
+                            <span>{{ $item['label'] }}</span>
+                        </a>
+                    @else
+                        <span aria-disabled="true"
+                            class="flex min-h-[44px] cursor-not-allowed items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-500"
+                            title="Kartu ujian tersedia setelah pembayaran lunas dan jadwal ujian terbit.">
+                            <x-camaba.icon :name="$item['icon']" />
+                            <span>{{ $item['label'] }}</span>
+                            <x-camaba.icon name="lock-closed" size="sm" class="ml-auto" />
+                        </span>
+                    @endif
+                </li>
+            @endforeach
+        </ul>
+    </nav>
 
-        <a href="{{ route('camaba.helpdesk') }}"
-            @click="sidebarOpen = false"
-            class="flex items-center px-4 py-3 font-black border-2 border-black rounded-lg transition-all transform hover:-translate-y-1 hover:shadow-neo
-   {{ request()->routeIs('camaba.helpdesk') ? 'bg-unmaris-yellow text-unmaris-blue shadow-neo translate-x-1' : 'bg-white text-unmaris-blue hover:bg-blue-50' }}">
-            <span class="text-xl mr-3">💬</span>
-            Bantuan
-        </a>
-        <!-- Separator -->
-        <div class="border-t-2 border-black/10 my-2"></div>
+    {{-- Akun --}}
+    <div class="border-t border-slate-200 p-3">
+        <div class="mb-2 flex items-center gap-3 rounded-lg px-3 py-2">
+            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-600">
+                <x-camaba.icon name="user" />
+            </span>
+            <span class="min-w-0">
+                <span class="block truncate text-sm font-medium text-slate-900">{{ auth()->user()?->name }}</span>
+                <span class="block text-xs text-slate-500">Calon Mahasiswa</span>
+            </span>
+        </div>
 
-        <!-- Logout -->
-        <form method="POST" action="{{ url('/logout') }}">
+        <form method="POST" action="{{ route('logout') }}">
             @csrf
             <button type="submit"
-                class="w-full flex items-center px-4 py-3 font-black border-2 border-black rounded-lg bg-red-500 text-white hover:bg-red-600 hover:shadow-neo transition-all transform hover:-translate-y-1">
-                <span class="text-xl mr-3">🚪</span>
-                Keluar
+                class="flex min-h-[44px] w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500">
+                <x-camaba.icon name="logout" />
+                <span>Keluar</span>
             </button>
         </form>
 
-    </nav>
-
-    <!-- Footer -->
-    <div
-        class="p-4 text-center text-[10px] font-bold text-gray-400 uppercase tracking-widest border-t-4 border-black bg-gray-50">
-        © 2025 Camaba
+        <p class="mt-2 px-3 text-[11px] text-slate-500">&copy; {{ date('Y') }} PMB UNMARIS</p>
     </div>
-</div>
+</aside>
