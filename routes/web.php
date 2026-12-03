@@ -157,6 +157,10 @@ Route::middleware(['auth', 'verified', 'role:admin,keuangan,akademik'])
             Route::get('/referral-scheme', \App\Livewire\Admin\ReferralScheme\Index::class)->name('referral-scheme');
             // Manajemen User (Petugas & Camaba)
             Route::get('/users', \App\Livewire\Admin\UserManager::class)->name('users.index');
+            // Pemetaan data lama ke tahun akademik (khusus admin)
+            Route::get('/pemetaan-tahun-akademik', \App\Livewire\Admin\AcademicYearMapper::class)
+                ->middleware('role:admin')
+                ->name('academic-year-mapper');
             // Pengaturan Website (CMS)
             Route::get('/settings', \App\Livewire\Admin\SiteSettings::class)->name('settings.index'); // Alias lama
             Route::get('/settings-panel', \App\Livewire\Admin\SiteSettings::class)->name('settings'); // Alias baru

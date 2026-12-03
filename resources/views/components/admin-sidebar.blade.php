@@ -225,6 +225,10 @@
 
                 <!-- Sub-menu ini HANYA KHUSUS Admin -->
                 @if (Auth::user()->role === 'admin')
+                <a href="{{ route('admin.academic-year-mapper') }}"
+                    class="block px-3 py-2 text-[10px] font-bold text-gray-300 hover:text-white hover:bg-white/10 rounded flex items-center gap-2 transition">
+                    <span>🗂️</span> Pemetaan Tahun Akademik
+                </a>
                 <a href="{{ route('admin.helpdesk.index') }}"
                     class="block px-3 py-2 text-[10px] font-bold text-gray-300 hover:text-white hover:bg-white/10 rounded flex items-center gap-2 transition">
                     <span>💬</span> Helpdesk
