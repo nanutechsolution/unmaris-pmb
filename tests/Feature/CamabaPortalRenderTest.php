@@ -5,6 +5,9 @@ use App\Livewire\Camaba\Pembayaran;
 use App\Livewire\PendaftaranWizard;
 use App\Models\Pendaftar;
 use App\Models\User;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 
 function tempCamabaPendaftar(): array
@@ -39,6 +42,7 @@ test('camaba portal pages render', function () {
 
     $this->get(route('camaba.dashboard'))->assertOk()->assertSee('Halo');
     $this->get(route('camaba.formulir'))->assertOk();
+    $this->get(route('camaba.documents'))->assertOk();
     $this->get(route('camaba.pembayaran'))->assertOk();
     $this->get(route('camaba.pengumuman'))->assertOk();
     $this->get(route('camaba.helpdesk'))->assertOk();
@@ -129,4 +133,93 @@ test('camaba registration wizard renders every step', function () {
             ->set('currentStep', $step)
             ->assertOk();
     }
+});
+
+test('camaba documents page shows verification status and locks valid files', function () {
+    [$user, $pendaftar] = tempCamabaPendaftar();
+
+    $pendaftar->ktp_path = 'uploads/pendaftar/ktp.pdf';
+    $pendaftar->ijazah_path = 'uploads/pendaftar/ijazah.pdf';
+    $pendaftar->doc_status = [
+        'ktp' => ['status' => 'approved', 'reason' => 'Diunggah dan divalidasi langsung oleh Admin'],
+        'ijazah' => ['status' => 'rejected', 'reason' => 'Hasil pindai tidak terbaca'],
+    ];
+    $pendaftar->save();
+
+    $this->actingAs($user);
+
+    $this->get(route('camaba.documents'))
+        ->assertOk()
+        ->assertSee('Dokumen pendaftaran')
+        ->assertSee('KTP / Kartu Keluarga')
+        ->assertSee('Sudah divalidasi dan terkunci.')
+        ->assertSee('Hasil pindai tidak terbaca')
+        ->assertSee('Perbaiki');
+});
+
+test('camaba documents page redirects when registration is missing', function () {
+    $user = User::factory()->create(['role' => 'camaba']);
+    $this->actingAs($user);
+
+    $this->get(route('camaba.documents'))->assertRedirect(route('camaba.formulir'));
+});
+
+test('payment proof is served from the private disk only to owner and staff', function () {
+    Storage::fake('local');
+    Storage::fake('public');
+
+    [$user, $pendaftar] = tempCamabaPendaftar();
+
+    Storage::disk('local')->put('uploads/pembayaran/bukti.jpg', 'fake-image');
+    $pendaftar->bukti_pembayaran = 'uploads/pembayaran/bukti.jpg';
+    $pendaftar->save();
+
+    $this->actingAs($user)->get(route('pembayaran.bukti', $pendaftar))->assertOk();
+
+    $otherCamaba = User::factory()->create(['role' => 'camaba']);
+    $this->actingAs($otherCamaba)->get(route('pembayaran.bukti', $pendaftar))->assertForbidden();
+
+    $admin = User::factory()->create(['role' => 'admin']);
+    $this->actingAs($admin)->get(route('pembayaran.bukti', $pendaftar))->assertOk();
+});
+
+test('camaba payment upload is stored on the private disk', function () {
+    Storage::fake('local');
+    Storage::fake('public');
+    Notification::fake();
+
+    [$user, $pendaftar] = tempCamabaPendaftar();
+    $pendaftar->status_pendaftaran = 'submit';
+    $pendaftar->save();
+
+    $this->actingAs($user);
+
+    Livewire::test(Pembayaran::class)
+        ->set('bukti_transfer', UploadedFile::fake()->image('bukti.jpg'))
+        ->call('save')
+        ->assertHasNoErrors();
+
+    $pendaftar->refresh();
+
+    expect($pendaftar->status_pembayaran)->toBe('menunggu_verifikasi')
+        ->and($pendaftar->bukti_pembayaran)->not->toBeNull();
+
+    Storage::disk('local')->assertExists($pendaftar->bukti_pembayaran);
+    Storage::disk('public')->assertMissing($pendaftar->bukti_pembayaran);
+});
+
+test('registration wizard locks documents that are already valid', function () {
+    [$user, $pendaftar] = tempCamabaPendaftar();
+
+    $pendaftar->status_pendaftaran = 'perbaikan';
+    $pendaftar->foto_path = 'uploads/pendaftar/foto.jpg';
+    $pendaftar->doc_status = ['foto' => ['status' => 'approved']];
+    $pendaftar->save();
+
+    $this->actingAs($user);
+
+    Livewire::test(PendaftaranWizard::class)
+        ->set('currentStep', 4)
+        ->assertSet('lockedDocs.foto', true)
+        ->assertSee('Sudah valid dan terkunci.');
 });
