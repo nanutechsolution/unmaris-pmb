@@ -72,6 +72,9 @@ class PendaftaranWizard extends Component
     // Flag Mode Revisi
     public $isRevision = false;
 
+    // Dokumen yang sudah Valid dan tidak boleh diubah lagi
+    public $lockedDocs = [];
+
     public function getWarnaLatarProperty()
     {
         return 'BIRU';
@@ -108,6 +111,17 @@ class PendaftaranWizard extends Component
             $this->existingKtpPath = $pendaftar->ktp_path;
             $this->existingAktaPath = $pendaftar->akta_path;
             $this->existingFileBeasiswaPath = $pendaftar->file_beasiswa;
+
+            // Kunci dokumen yang sudah divalidasi admin. Perubahan hanya
+            // diizinkan untuk dokumen berstatus belum unggah atau ditolak.
+            $docStatus = $pendaftar->doc_status ?? [];
+            $this->lockedDocs = [];
+
+            foreach (['foto', 'ktp', 'akta', 'ijazah', 'transkrip', 'beasiswa'] as $docKey) {
+                if (in_array($docStatus[$docKey]['status'] ?? null, ['approved', 'verified'], true)) {
+                    $this->lockedDocs[$docKey] = true;
+                }
+            }
 
             $this->jenis_dokumen = $pendaftar->jenis_dokumen ?? 'ijazah';
 
@@ -547,6 +561,23 @@ class PendaftaranWizard extends Component
     public function submit()
     {
         $this->normalizeContactFields();
+
+        // Jangan izinkan penimpaan dokumen yang sudah Valid, meskipun ada
+        // file baru yang dikirim lewat request.
+        $lockedProperties = [
+            'foto' => 'foto',
+            'ktp' => 'file_ktp',
+            'akta' => 'file_akta',
+            'ijazah' => 'ijazah',
+            'transkrip' => 'transkrip',
+            'beasiswa' => 'file_beasiswa',
+        ];
+
+        foreach (array_keys($this->lockedDocs) as $docKey) {
+            if (isset($lockedProperties[$docKey])) {
+                $this->{$lockedProperties[$docKey]} = null;
+            }
+        }
 
         // Validasi ulang seluruh data inti. Ini mencegah data tidak lengkap
         // terkirim jika pengguna membuka Langkah 5 lewat URL/refresh.

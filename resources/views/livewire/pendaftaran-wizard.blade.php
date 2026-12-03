@@ -334,13 +334,13 @@
                             <select wire:model.live="sumber_informasi"
                                 class="w-full bg-white border-2 border-slate-300 rounded-lg py-3 px-4 font-bold cursor-pointer text-brand-700 text-sm">
                                 <option value="">-- Pilih Sumber --</option>
-                                <option value="brosur">📄 Brosur / Baliho</option>
-                                <option value="medsos">📱 Media Sosial</option>
+                                <option value="brosur">Brosur / Baliho</option>
+                                <option value="medsos">Media Sosial</option>
                                 <option value="sekolah">Sosialisasi Sekolah</option>
-                                <option value="mahasiswa">🎓 Mahasiswa Aktif UNMARIS</option>
-                                <option value="alumni">🎓 Alumni</option>
+                                <option value="mahasiswa">Mahasiswa Aktif UNMARIS</option>
+                                <option value="alumni">Alumni</option>
                                 <option value="dosen">Dosen / Staf UNMARIS</option>
-                                <option value="kerabat">👥 Keluarga / Teman Lainnya</option>
+                                <option value="kerabat">Keluarga / Teman Lainnya</option>
                             </select>
                             @error('sumber_informasi')
                             <span
@@ -351,9 +351,10 @@
                         <!-- Input Nama & HP Perekomendasi (Muncul Dinamis) -->
                         @if (in_array($sumber_informasi, ['mahasiswa', 'alumni', 'dosen', 'kerabat']))
                         <div
-                            class="col-span-1 md:col-span-2 bg-green-50 p-4 rounded-lg border border-green-300 ">
-                            <h4 class="font-bold text-green-800 text-sm mb-3 flex items-center gap-2">
-                                <span>🤝</span> Data Pemberi Rekomendasi
+                            class="col-span-1 md:col-span-2 rounded-lg border border-brand-200 bg-brand-50 p-4">
+                            <h4 class="mb-3 flex items-center gap-2 text-sm font-semibold text-brand-800">
+                                <x-camaba.icon name="user" size="sm" />
+                                Data Pemberi Rekomendasi
                             </h4>
 
                             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -364,7 +365,7 @@
                                     <input id="nama_referensi" type="text" wire:model="nama_referensi"
                                         placeholder="Contoh: Pak Budi Santoso"
                                         @if ($errors->has('nama_referensi')) aria-invalid="true" aria-describedby="nama-referensi-error" @endif
-                                        class="w-full bg-white border-2 border-green-400 rounded-lg py-2 px-3 font-bold text-sm focus:ring-green-500 focus:border-green-600">
+                                        class="w-full bg-white border-2 border-brand-300 rounded-lg py-2 px-3 font-semibold text-sm text-slate-900 focus:ring-brand-500 focus:border-brand-500">
                                     @error('nama_referensi')
                                     <span id="nama-referensi-error"
                                         class="validation-error text-red-600 font-bold text-xs mt-1 block">{{ $message }}</span>
@@ -374,12 +375,12 @@
                                 <div class="@error('nomor_hp_referensi') has-error @enderror">
                                     <label for="nomor_hp_referensi" class="block text-xs font-bold text-green-700 mb-1">
                                         Nomor WA Pemberi Rekomendasi * <span
-                                            class="text-green-600 font-normal">(untuk verifikasi reward)</span>
+                                            class="text-slate-500 font-normal">(untuk verifikasi reward)</span>
                                     </label>
                                     <input id="nomor_hp_referensi" type="tel" inputmode="tel" maxlength="15"
                                         wire:model="nomor_hp_referensi" placeholder="08xxxxxxxxxx"
                                         @if ($errors->has('nomor_hp_referensi')) aria-invalid="true" aria-describedby="nomor-hp-referensi-error" @endif
-                                        class="w-full bg-white border-2 border-green-400 rounded-lg py-2 px-3 font-bold text-sm focus:ring-green-500 focus:border-green-600">
+                                        class="w-full bg-white border-2 border-brand-300 rounded-lg py-2 px-3 font-semibold text-sm text-slate-900 focus:ring-brand-500 focus:border-brand-500">
                                     @error('nomor_hp_referensi')
                                     <span id="nomor-hp-referensi-error"
                                         class="validation-error text-red-600 font-bold text-xs mt-1 block">{{ $message }}</span>
@@ -393,7 +394,7 @@
                     <div class="mt-8 flex justify-end">
                         <button wire:click="validateStep1" wire:loading.attr="disabled"
                             class="w-full md:w-auto bg-brand-600 hover:bg-brand-700 text-white font-semibold py-3 px-8 rounded-lg border-2 border-slate-300  transition-all transform uppercase tracking-wider flex items-center justify-center gap-2">
-                            <span wire:loading.remove wire:target="validateStep1">Lanjut ke Akademik 👉</span>
+                            <span wire:loading.remove wire:target="validateStep1">Lanjut ke Akademik</span>
                             <span wire:loading wire:target="validateStep1">Memproses...</span>
                         </button>
                     </div>
@@ -653,6 +654,29 @@
                 Langkah 4: Unggah Berkas
             </h2>
 
+            @if (! empty($lockedDocs))
+                @php
+                    $labelTerkunci = [
+                        'foto' => 'Pas Foto',
+                        'ktp' => 'KTP/KK',
+                        'akta' => 'Akta Kelahiran',
+                        'ijazah' => 'Ijazah/SKL',
+                        'transkrip' => 'Transkrip Nilai',
+                        'beasiswa' => 'Dokumen Beasiswa',
+                    ];
+                @endphp
+                <div class="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900" role="status">
+                    <p class="flex items-center gap-2 font-semibold">
+                        <x-camaba.icon name="lock-closed" size="sm" />
+                        Sebagian dokumen sudah Valid
+                    </p>
+                    <p class="mt-1">
+                        Dokumen berikut terkunci dan tidak dapat diubah:
+                        {{ collect(array_keys($lockedDocs))->map(fn ($key) => $labelTerkunci[$key] ?? $key)->implode(', ') }}.
+                    </p>
+                </div>
+            @endif
+
             <div x-show="uploadError" x-cloak
                 class="flex items-start gap-3 rounded-xl border-2 border-red-300 bg-red-50 px-4 py-3"
                 role="alert" aria-live="assertive">
@@ -686,8 +710,15 @@
                     class="md:col-span-2 bg-brand-50 p-6 border border-brand-200 rounded-xl relative shadow-sm @error('file_beasiswa') has-error @enderror">
                     <label class="block text-lg font-semibold text-brand-800 mb-1">Upload Berkas Beasiswa *</label>
                     <p class="text-xs font-bold text-brand-700 mb-4">Gabungan KIP/SKTM/Rapor (PDF, Max 5MB)</p>
-                    <input type="file" wire:model="file_beasiswa" wire:key="beasiswa_input"
-                        class="block w-full text-sm text-slate-600 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-brand-50 file:text-brand-700 hover:file:bg-brand-50 transition" />
+                    @if (empty($lockedDocs['beasiswa']))
+                        <input type="file" wire:model="file_beasiswa" wire:key="beasiswa_input"
+                            class="block w-full text-sm text-slate-600 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-brand-50 file:text-brand-700 hover:file:bg-brand-50 transition" />
+                    @else
+                        <p class="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-emerald-800">
+                            <x-camaba.icon name="lock-closed" size="sm" />
+                            Sudah valid dan terkunci.
+                        </p>
+                    @endif
                     @error('file_beasiswa')
                     <span class="validation-error text-red-600 font-bold text-xs mt-1 block bg-red-50 p-1 border border-red-200 rounded text-center">{{ $message }}</span>
                     @enderror
@@ -711,13 +742,21 @@
                             class="h-32 w-32 object-cover rounded-full border border-slate-300">
                         @else
                         <div
-                            class="w-32 h-32 bg-slate-200 rounded-full border border-slate-300 border-dashed flex items-center justify-center text-4xl">
-                            📸</div>
+                            class="w-32 h-32 bg-slate-200 rounded-full border border-slate-300 border-dashed flex items-center justify-center text-slate-500">
+                            <x-camaba.icon name="photo" size="lg" />
+                        </div>
                         @endif
                     </div>
-                    <input type="file" wire:model="foto" wire:key="foto_input"
-                        class="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                        accept=".jpg,.jpeg,.png,image/jpeg,image/png">
+                    @if (empty($lockedDocs['foto']))
+                        <input type="file" wire:model="foto" wire:key="foto_input"
+                            class="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                            accept=".jpg,.jpeg,.png,image/jpeg,image/png">
+                    @else
+                        <p class="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-emerald-800">
+                            <x-camaba.icon name="lock-closed" size="sm" />
+                            Sudah valid dan terkunci.
+                        </p>
+                    @endif
                     @error('foto')
                     <span
                         class="validation-error text-red-600 font-bold text-xs block mt-2 bg-red-50 p-1 border border-red-200 rounded">{{ $message }}</span>
@@ -768,9 +807,16 @@
                         </div>
                         @endif
                     </div>
-                    <input type="file" wire:model="file_ktp" wire:key="ktp_input"
-                        class="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                        accept=".pdf,.jpg,.jpeg,.png">
+                    @if (empty($lockedDocs['ktp']))
+                        <input type="file" wire:model="file_ktp" wire:key="ktp_input"
+                            class="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                            accept=".pdf,.jpg,.jpeg,.png">
+                    @else
+                        <p class="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-emerald-800">
+                            <x-camaba.icon name="lock-closed" size="sm" />
+                            Sudah valid dan terkunci.
+                        </p>
+                    @endif
                     @error('file_ktp')
                     <span
                         class="validation-error text-red-600 font-bold text-xs block mt-2 bg-red-50 p-1 border border-red-200 rounded">{{ $message }}</span>
@@ -798,9 +844,16 @@
                         <span class="text-xs text-slate-600">Klik area ini untuk upload</span>
                         @endif
                     </div>
-                    <input type="file" wire:model="file_akta" wire:key="akta_input"
-                        class="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                        accept=".pdf,.jpg,.jpeg,.png">
+                    @if (empty($lockedDocs['akta']))
+                        <input type="file" wire:model="file_akta" wire:key="akta_input"
+                            class="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                            accept=".pdf,.jpg,.jpeg,.png">
+                    @else
+                        <p class="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-emerald-800">
+                            <x-camaba.icon name="lock-closed" size="sm" />
+                            Sudah valid dan terkunci.
+                        </p>
+                    @endif
                     @error('file_akta')
                     <span
                         class="validation-error text-red-600 font-bold text-xs block mt-2">{{ $message }}</span>
@@ -841,10 +894,17 @@
                             @elseif($existingIjazahPath)
                             <div class="text-xs text-blue-600 font-bold my-2">File Tersimpan</div>
                             @endif
-                            <input type="file" wire:model="ijazah" wire:key="ijazah_input"
-                                class="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                                accept=".pdf,.jpg,.jpeg,.png" />
-                            <div class="mt-8 text-slate-500 text-xs">Klik untuk upload (PDF/JPG)</div>
+                            @if (empty($lockedDocs['ijazah']))
+                                <input type="file" wire:model="ijazah" wire:key="ijazah_input"
+                                    class="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                                    accept=".pdf,.jpg,.jpeg,.png" />
+                                <div class="mt-8 text-slate-500 text-xs">Klik untuk upload (PDF/JPG)</div>
+                            @else
+                                <p class="mt-4 inline-flex items-center gap-1.5 text-xs font-medium text-emerald-800">
+                                    <x-camaba.icon name="lock-closed" size="sm" />
+                                    Sudah valid dan terkunci.
+                                </p>
+                            @endif
                             @error('ijazah')
                             <span
                                 class="validation-error text-red-600 font-bold text-xs block mt-1 bg-red-50 p-1 border border-red-200 rounded relative z-10">{{ $message }}</span>
@@ -866,10 +926,17 @@
                             @elseif($existingTranskripPath)
                             <div class="text-xs text-blue-600 font-bold my-2">File Tersimpan</div>
                             @endif
-                            <input type="file" wire:model="transkrip" wire:key="transkrip_input"
-                                class="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                                accept=".pdf,.jpg,.jpeg,.png" />
-                            <div class="mt-8 text-slate-500 text-xs">Klik untuk upload (PDF/JPG)</div>
+                            @if (empty($lockedDocs['transkrip']))
+                                <input type="file" wire:model="transkrip" wire:key="transkrip_input"
+                                    class="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                                    accept=".pdf,.jpg,.jpeg,.png" />
+                                <div class="mt-8 text-slate-500 text-xs">Klik untuk upload (PDF/JPG)</div>
+                            @else
+                                <p class="mt-4 inline-flex items-center gap-1.5 text-xs font-medium text-emerald-800">
+                                    <x-camaba.icon name="lock-closed" size="sm" />
+                                    Sudah valid dan terkunci.
+                                </p>
+                            @endif
                             @error('transkrip')
                             <span
                                 class="validation-error text-red-600 font-bold text-xs block mt-1 bg-red-100 p-1 border border-red-300 rounded relative z-10">{{ $message }}</span>
