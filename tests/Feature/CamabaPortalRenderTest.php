@@ -223,3 +223,9 @@ test('registration wizard locks documents that are already valid', function () {
         ->assertSet('lockedDocs.foto', true)
         ->assertSee('Sudah valid dan terkunci.');
 });
+test('camaba announcement page redirects when registration is missing', function () {
+    $user = User::factory()->create(['role' => 'camaba']);
+    $this->actingAs($user);
+
+    $this->get(route('camaba.pengumuman'))->assertRedirect(route('camaba.formulir'));
+});
