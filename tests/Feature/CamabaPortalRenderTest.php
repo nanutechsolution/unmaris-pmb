@@ -229,3 +229,21 @@ test('camaba announcement page redirects when registration is missing', function
 
     $this->get(route('camaba.pengumuman'))->assertRedirect(route('camaba.formulir'));
 });
+test('registration wizard uses separate day month year fields for birth date', function () {
+    [$user] = tempCamabaPendaftar();
+
+    $this->actingAs($user);
+
+    Livewire::test(PendaftaranWizard::class)
+        ->assertSet('tanggal_lahir', '20')
+        ->assertSet('bulan_lahir', '5')
+        ->assertSet('tahun_lahir', '2005')
+        ->set('tanggal_lahir', '17')
+        ->set('bulan_lahir', '8')
+        ->set('tahun_lahir', '2004')
+        ->assertSet('tgl_lahir', '2004-08-17')
+        ->set('tanggal_lahir', '31')
+        ->set('bulan_lahir', '2')
+        ->assertSet('tgl_lahir', null)
+        ->assertHasErrors(['tgl_lahir']);
+});

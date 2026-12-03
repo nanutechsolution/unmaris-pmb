@@ -12,7 +12,9 @@
                 $wire.set('nisn', '0051234567');
                 $wire.set('nik', '5301012301050001');
                 $wire.set('tempat_lahir', 'Tambolaka');
-                $wire.set('tgl_lahir', '2005-05-20');
+                $wire.set('tanggal_lahir', '20');
+                $wire.set('bulan_lahir', '5');
+                $wire.set('tahun_lahir', '2005');
                 $wire.set('jenis_kelamin', 'L');
                 $wire.set('agama', 'Katolik');
                 $wire.set('nomor_hp', '081234567890');
@@ -229,42 +231,72 @@
                         @enderror
                     </div>
                     <div class="@error('tgl_lahir') has-error @enderror">
-                        <label for="tgl_lahir" class="block text-sm font-bold text-brand-700 mb-1">Tanggal Lahir *</label>
-                        <input id="tgl_lahir" type="date" wire:model="tgl_lahir"
-                            max="{{ now()->subYears(15)->toDateString() }}"
-                            @if ($errors->has('tgl_lahir')) aria-invalid="true" aria-describedby="tgl-lahir-error" @endif
-                            class="w-full bg-slate-50 border-2 border-slate-300 rounded-lg py-3 px-4 font-medium text-brand-700 text-sm focus:border-slate-300 focus:ring-2 focus:ring-brand-500 focus:outline-none">
-                        <p class="mt-1 text-xs text-slate-500">Calon mahasiswa minimal berusia 15 tahun.</p>
-                        <p class="mt-1 text-[10px] text-slate-500">Pilih tanggal lahir sesuai yang tercantum pada Kartu Keluarga (KK) atau ijazah.</p>
+                        <fieldset>
+                            <legend class="block text-sm font-bold text-brand-700 mb-1">Tanggal Lahir *</legend>
+
+                            <div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                                <div>
+                                    <label for="tanggal_lahir" class="sr-only">Tanggal</label>
+                                    <select id="tanggal_lahir" wire:model.live="tanggal_lahir"
+                                        aria-label="Tanggal lahir"
+                                        @if ($errors->has('tgl_lahir')) aria-invalid="true" aria-describedby="tgl-lahir-error" @endif
+                                        class="w-full bg-slate-50 border-2 border-slate-300 rounded-lg py-3 px-3 font-medium text-brand-700 text-sm focus:border-slate-300 focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                                        <option value="">Tanggal</option>
+                                        @for ($hari = 1; $hari <= 31; $hari++)
+                                            <option value="{{ $hari }}">{{ $hari }}</option>
+                                        @endfor
+                                    </select>
+                                </div>
+
+                                <div>
+                                    <label for="bulan_lahir" class="sr-only">Bulan</label>
+                                    <select id="bulan_lahir" wire:model.live="bulan_lahir"
+                                        aria-label="Bulan lahir"
+                                        @if ($errors->has('tgl_lahir')) aria-invalid="true" aria-describedby="tgl-lahir-error" @endif
+                                        class="w-full bg-slate-50 border-2 border-slate-300 rounded-lg py-3 px-3 font-medium text-brand-700 text-sm focus:border-slate-300 focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                                        <option value="">Bulan</option>
+                                        @foreach ([
+                                            1 => 'Januari',
+                                            2 => 'Februari',
+                                            3 => 'Maret',
+                                            4 => 'April',
+                                            5 => 'Mei',
+                                            6 => 'Juni',
+                                            7 => 'Juli',
+                                            8 => 'Agustus',
+                                            9 => 'September',
+                                            10 => 'Oktober',
+                                            11 => 'November',
+                                            12 => 'Desember',
+                                        ] as $nomorBulan => $namaBulan)
+                                            <option value="{{ $nomorBulan }}">{{ $namaBulan }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+
+                                <div class="col-span-2 sm:col-span-1">
+                                    <label for="tahun_lahir" class="sr-only">Tahun</label>
+                                    <select id="tahun_lahir" wire:model.live="tahun_lahir"
+                                        aria-label="Tahun lahir"
+                                        @if ($errors->has('tgl_lahir')) aria-invalid="true" aria-describedby="tgl-lahir-error" @endif
+                                        class="w-full bg-slate-50 border-2 border-slate-300 rounded-lg py-3 px-3 font-medium text-brand-700 text-sm focus:border-slate-300 focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                                        <option value="">Tahun</option>
+                                        @foreach (range((int) now()->year - 15, (int) now()->year - 80) as $tahun)
+                                            <option value="{{ $tahun }}">{{ $tahun }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                            </div>
+
+                            <p class="mt-1 text-xs text-slate-500">Calon mahasiswa minimal berusia 15 tahun.</p>
+                            <p class="mt-1 text-[10px] text-slate-500">Pilih tanggal lahir sesuai yang tercantum pada Kartu Keluarga (KK) atau ijazah.</p>
+
+                            @error('tgl_lahir')
+                            <span id="tgl-lahir-error"
+                                class="validation-error text-red-600 font-semibold text-xs mt-1 block">{{ $message }}</span>
+                            @enderror
+                        </fieldset>
                     </div>
-
-                    <!-- Preview Tanggal Lahir -->
-                    <div class="mt-3">
-                        <label class="block text-sm font-bold text-brand-700 mb-1">Preview Tanggal Lahir</label>
-                        <input type="text" readonly
-                            class="bg-white border border-slate-300 rounded-lg py-2 px-4 text-sm font-medium text-brand-700 bg-slate-50"
-                            id="tgl_lahir-preview"
-                            value="{{ $tgl_lahir ? \Illuminate\Support\Carbon::parse($tgl_lahir)->format('j F Y') : '-' }}">
-                    </div>
-
-                    @error('tgl_lahir')
-                    <span id="tgl-lahir-error"
-                        class="validation-error text-red-600 font-bold text-xs mt-1 block">{{ $message }}</span>
-                    @enderror
-
-                    <script>
-                        document.getElementById('tgl_lahir').addEventListener('change', function() {
-                            const preview = document.getElementById('tgl_lahir-preview');
-                            if (this.value) {
-                                const [y, m, d] = this.value.split('-');
-                                const months = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
-                                const monthName = months[parseInt(m, 10) - 1];
-                                preview.value = `${parseInt(d, 10)} ${monthName} ${y}`;
-                            } else {
-                                preview.value = '-';
-                            }
-                        });
-                    </script>
                     <div class="@error('jenis_kelamin') has-error @enderror">
                         <label for="jenis_kelamin" class="block text-sm font-bold text-brand-700 mb-1">Jenis Kelamin *</label>
                         <select id="jenis_kelamin" wire:model="jenis_kelamin"

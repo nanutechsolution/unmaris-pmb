@@ -47,6 +47,10 @@ class PendaftaranWizard extends Component
 
     public $nisn, $nik, $tempat_lahir, $tgl_lahir, $jenis_kelamin, $alamat, $agama, $nomor_hp;
 
+    // Komponen tanggal lahir terpisah (tanggal / bulan / tahun).
+    // Nilai akhir tetap disimpan pada $tgl_lahir (format Y-m-d).
+    public $tanggal_lahir, $bulan_lahir, $tahun_lahir;
+
     // STEP 2: Akademik
     public $asal_sekolah, $tahun_lulus;
     public $pilihan_prodi_1, $pilihan_prodi_2;
@@ -124,6 +128,14 @@ class PendaftaranWizard extends Component
             }
 
             $this->jenis_dokumen = $pendaftar->jenis_dokumen ?? 'ijazah';
+
+            // Normalisasi ke Y-m-d (hindari pergeseran zona waktu dari
+            // serialisasi toArray) lalu pecah menjadi tiga pilihan.
+            if ($pendaftar->tgl_lahir) {
+                $this->tgl_lahir = $pendaftar->tgl_lahir->format('Y-m-d');
+            }
+
+            $this->splitTanggalLahir();
 
             // FITUR SMART RESUME: Cek user sudah sampai tahap mana saat refresh
             if (!empty($pendaftar->nama_ayah) && $pendaftar->nama_ayah !== '-') {
@@ -489,6 +501,68 @@ class PendaftaranWizard extends Component
             $this->transkrip = null;
             $this->resetErrorBag('transkrip');
         }
+    }
+
+    public function updatedTanggalLahir()
+    {
+        $this->syncTanggalLahir();
+    }
+
+    public function updatedBulanLahir()
+    {
+        $this->syncTanggalLahir();
+    }
+
+    public function updatedTahunLahir()
+    {
+        $this->syncTanggalLahir();
+    }
+
+    /**
+     * Gabungkan tanggal/bulan/tahun menjadi $tgl_lahir.
+     */
+    protected function syncTanggalLahir(): void
+    {
+        $tanggal = (int) $this->tanggal_lahir;
+        $bulan = (int) $this->bulan_lahir;
+        $tahun = (int) $this->tahun_lahir;
+
+        if ($tanggal <= 0 || $bulan <= 0 || $tahun <= 0) {
+            $this->tgl_lahir = null;
+            $this->resetErrorBag('tgl_lahir');
+
+            return;
+        }
+
+        if (! checkdate($bulan, $tanggal, $tahun)) {
+            $this->tgl_lahir = null;
+            $this->addError('tgl_lahir', 'Tanggal lahir tidak valid. Periksa kembali tanggal, bulan, dan tahun.');
+
+            return;
+        }
+
+        $this->tgl_lahir = sprintf('%04d-%02d-%02d', $tahun, $bulan, $tanggal);
+        $this->resetErrorBag('tgl_lahir');
+    }
+
+    /**
+     * Pisahkan $tgl_lahir (Y-m-d) menjadi tiga pilihan saat form dibuka.
+     */
+    protected function splitTanggalLahir(): void
+    {
+        if (empty($this->tgl_lahir)) {
+            return;
+        }
+
+        try {
+            $tanggal = \Illuminate\Support\Carbon::parse($this->tgl_lahir);
+        } catch (\Throwable $e) {
+            return;
+        }
+
+        $this->tanggal_lahir = (string) $tanggal->day;
+        $this->bulan_lahir = (string) $tanggal->month;
+        $this->tahun_lahir = (string) $tanggal->year;
     }
 
     public function updatedStatusAyah($value)
