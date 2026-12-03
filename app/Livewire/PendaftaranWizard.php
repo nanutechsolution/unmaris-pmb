@@ -18,7 +18,9 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Exception;
 use Livewire\Attributes\Url;
+use Livewire\Attributes\Layout;
 
+#[Layout('layouts.camaba')]
 class PendaftaranWizard extends Component
 {
     use WithFileUploads;
