@@ -32,6 +32,7 @@
             $menu = [
                 ['route' => 'camaba.dashboard', 'label' => 'Beranda', 'icon' => 'home', 'enabled' => true],
                 ['route' => 'camaba.formulir', 'label' => 'Formulir', 'icon' => 'document', 'enabled' => true],
+                ['route' => 'camaba.documents', 'label' => 'Dokumen', 'icon' => 'photo', 'enabled' => true],
                 ['route' => 'camaba.pembayaran', 'label' => 'Pembayaran', 'icon' => 'banknotes', 'enabled' => true],
                 ['route' => 'camaba.cetak-kartu', 'label' => 'Kartu Ujian', 'icon' => 'ticket', 'enabled' => (bool) $canPrintCard],
                 ['route' => 'camaba.pengumuman', 'label' => 'Pengumuman', 'icon' => 'megaphone', 'enabled' => true],

@@ -61,13 +61,17 @@ class PaymentVerifier extends Component
             'new_proof.max' => 'Ukuran file maksimal 2 MB.',
         ]);
 
-        // Hapus file lama dari Storage jika ada, agar tidak menuhi disk server
-        if ($this->pendaftar->bukti_pembayaran && Storage::disk('public')->exists($this->pendaftar->bukti_pembayaran)) {
-            Storage::disk('public')->delete($this->pendaftar->bukti_pembayaran);
+        // Hapus file lama dari Storage jika ada, agar tidak memenuhi disk server
+        if ($this->pendaftar->bukti_pembayaran) {
+            foreach (['local', 'public'] as $disk) {
+                if (Storage::disk($disk)->exists($this->pendaftar->bukti_pembayaran)) {
+                    Storage::disk($disk)->delete($this->pendaftar->bukti_pembayaran);
+                }
+            }
         }
 
-        // Simpan file baru
-        $path = $this->new_proof->store('uploads/pembayaran', 'public');
+        // Simpan file baru di disk privat
+        $path = $this->new_proof->store('uploads/pembayaran', 'local');
 
         $this->pendaftar->bukti_pembayaran = $path;
         $this->pendaftar->save();

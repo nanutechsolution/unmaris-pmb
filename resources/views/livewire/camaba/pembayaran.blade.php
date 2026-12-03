@@ -72,14 +72,26 @@
                     </div>
 
                     @if ($pendaftar->bukti_pembayaran)
+                        @php
+                            $buktiUrl = route('pembayaran.bukti', $pendaftar);
+                            $buktiPdf = strtolower(pathinfo($pendaftar->bukti_pembayaran, PATHINFO_EXTENSION)) === 'pdf';
+                        @endphp
+
                         <div>
                             <p class="mb-2 text-xs font-medium uppercase tracking-wide text-slate-500">Bukti terkirim</p>
-                            <a href="{{ asset('storage/' . $pendaftar->bukti_pembayaran) }}" target="_blank" rel="noopener"
+                            <a href="{{ $buktiUrl }}" target="_blank" rel="noopener"
                                 class="block overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
-                                <img src="{{ asset('storage/' . $pendaftar->bukti_pembayaran) }}"
-                                    alt="Bukti transfer yang sudah dikirim"
-                                    class="h-40 w-full object-contain"
-                                    onerror="this.style.display='none'">
+                                @if ($buktiPdf)
+                                    <span class="flex h-40 w-full items-center justify-center gap-2 text-sm font-medium text-slate-700">
+                                        <x-camaba.icon name="document" size="sm" />
+                                        Lihat bukti transfer (PDF)
+                                    </span>
+                                @else
+                                    <img src="{{ $buktiUrl }}"
+                                        alt="Bukti transfer yang sudah dikirim"
+                                        class="h-40 w-full object-contain"
+                                        onerror="this.style.display='none'">
+                                @endif
                             </a>
                         </div>
                     @endif

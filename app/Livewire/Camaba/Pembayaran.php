@@ -57,13 +57,17 @@ class Pembayaran extends Component
             return;
         }
 
-        // Hapus file lama jika ada
-        if ($pendaftar->bukti_pembayaran && Storage::disk('public')->exists($pendaftar->bukti_pembayaran)) {
-            Storage::disk('public')->delete($pendaftar->bukti_pembayaran);
+        // Hapus file lama jika ada (disk privat maupun publik untuk data lama)
+        if ($pendaftar->bukti_pembayaran) {
+            foreach (['local', 'public'] as $disk) {
+                if (Storage::disk($disk)->exists($pendaftar->bukti_pembayaran)) {
+                    Storage::disk($disk)->delete($pendaftar->bukti_pembayaran);
+                }
+            }
         }
 
-        // Simpan file baru
-        $path = $this->bukti_transfer->store('uploads/pembayaran', 'public');
+        // Simpan file baru di disk privat (tidak dapat diakses langsung lewat URL publik)
+        $path = $this->bukti_transfer->store('uploads/pembayaran', 'local');
 
         // NOTE: Gunakan property assignment (bukan update() array),
         // karena 'status_pembayaran' ada di $guarded pada model Pendaftar

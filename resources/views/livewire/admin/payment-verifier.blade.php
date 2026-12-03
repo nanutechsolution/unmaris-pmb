@@ -150,7 +150,7 @@
                 <div class="bg-gray-50 px-4 py-3 sm:px-6 flex justify-between items-center border-b border-gray-200">
                     <h3 class="text-base font-semibold text-gray-900">Bukti Pembayaran</h3>
                     <div class="flex gap-2 items-center">
-                        <a href="{{ asset('storage/'.$pendaftar->bukti_pembayaran) }}" target="_blank" class="text-xs font-bold bg-white border border-gray-300 text-gray-700 px-3 py-1 rounded hover:bg-gray-100 hidden sm:inline-block">Buka Penuh ↗</a>
+                        <a href="{{ route('pembayaran.bukti', $pendaftar) }}" target="_blank" class="text-xs font-bold bg-white border border-gray-300 text-gray-700 px-3 py-1 rounded hover:bg-gray-100 hidden sm:inline-block">Buka Penuh ↗</a>
                         <button @click="showProof = false" class="text-gray-400 hover:text-gray-500 font-black text-lg leading-none ml-2">✕</button>
                     </div>
                 </div>
@@ -163,10 +163,10 @@
                         
                         @if($isPdf)
                             <!-- Menampilkan file PDF -->
-                            <iframe src="{{ asset('storage/'.$pendaftar->bukti_pembayaran) }}" class="w-full h-[65vh] rounded bg-white shadow-lg border border-gray-700"></iframe>
+                            <iframe src="{{ route('pembayaran.bukti', $pendaftar) }}" class="w-full h-[65vh] rounded bg-white shadow-lg border border-gray-700"></iframe>
                         @else
                             <!-- Menampilkan file Gambar -->
-                            <img src="{{ asset('storage/'.$pendaftar->bukti_pembayaran) }}" class="max-h-[70vh] max-w-full object-contain rounded shadow-lg">
+                            <img src="{{ route('pembayaran.bukti', $pendaftar) }}" class="max-h-[70vh] max-w-full object-contain rounded shadow-lg">
                         @endif
                     @endif
                 </div>

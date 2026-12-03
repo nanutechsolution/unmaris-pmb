@@ -4,6 +4,8 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\PengumumanController;
 use App\Http\Controllers\CetakKartuController;
 use App\Http\Controllers\Admin\PendaftarController;
+use App\Http\Controllers\BuktiPembayaranController;
+use App\Livewire\Camaba\Dokumen;
 use App\Livewire\Camaba\Pembayaran;
 
 // Import Livewire Components Baru
@@ -60,12 +62,18 @@ Route::middleware(['auth', 'verified', 'role:camaba'])
     ->group(function () {
         Route::get('/dashboard', CamabaDashboard::class)->name('dashboard');
         Route::get('/formulir', PendaftaranWizard::class)->name('formulir');
+        Route::get('/dokumen', Dokumen::class)->name('documents');
         Route::get('/pembayaran', Pembayaran::class)->name('pembayaran');
         Route::get('/cetak-kartu', [CetakKartuController::class, 'cetak'])->name('cetak-kartu');
         Route::get('/pengumuman', App\Livewire\Camaba\Pengumuman::class)->name('pengumuman');
         Route::get('/pengumuman/cetak', [PengumumanController::class, 'cetak'])->name('pengumuman.cetak');
         Route::get('/bantuan', App\Livewire\Camaba\Helpdesk::class)->name('helpdesk');
     });
+
+// Berkas privat: bukti pembayaran. Akses dibatasi pemilik dan petugas.
+Route::get('/berkas/bukti-pembayaran/{pendaftar}', BuktiPembayaranController::class)
+    ->middleware(['auth', 'verified'])
+    ->name('pembayaran.bukti');
 
 
 /*

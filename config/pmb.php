@@ -31,6 +31,7 @@ return [
     'document_statuses' => [
 
         'pending' => 'Belum Upload',
+        'waiting' => 'Menunggu Verifikasi',
         'verified' => 'Valid',
         'rejected' => 'Ditolak',
 

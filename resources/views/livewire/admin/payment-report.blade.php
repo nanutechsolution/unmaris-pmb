@@ -85,7 +85,7 @@
                             </td>
                             <td class="p-4 text-center">
                                 @if($trx->bukti_pembayaran)
-                                    <a href="{{ asset('storage/'.$trx->bukti_pembayaran) }}" target="_blank" class="text-blue-600 hover:underline text-xs font-bold">Lihat</a>
+                                    <a href="{{ route('pembayaran.bukti', $trx) }}" target="_blank" class="text-blue-600 hover:underline text-xs font-bold">Lihat</a>
                                 @else
                                     <span class="text-gray-400 text-xs">-</span>
                                 @endif
