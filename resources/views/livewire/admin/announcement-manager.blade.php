@@ -1,98 +1,98 @@
-<div class="space-y-6">
-    
-    <!-- HEADER -->
-    <div class="bg-unmaris-blue p-6 rounded-xl border-4 border-black shadow-neo">
-        <h2 class="text-white font-black text-2xl uppercase tracking-wider">
-            📢 Pusat Informasi (Broadcast)
-        </h2>
-        <p class="text-blue-200 font-bold mt-1">Buat pengumuman yang akan muncul di Dashboard Mahasiswa.</p>
-    </div>
+<div class="adm-page">
+    <x-admin.page-header eyebrow="Informasi" title="Pusat Informasi"
+        subtitle="Terbitkan pengumuman yang tampil di dashboard calon mahasiswa." />
 
     @if (session()->has('message'))
-        <div class="bg-green-100 border-l-4 border-green-500 text-green-700 p-4 font-bold shadow-sm animate-pulse">
-            {{ session('message') }}
-        </div>
+        <x-admin.alert type="success">{{ session('message') }}</x-admin.alert>
     @endif
 
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
-        
-        <!-- FORM INPUT (KIRI) -->
-        <div class="md:col-span-1">
-            <div class="bg-white border-4 border-unmaris-blue shadow-neo rounded-xl p-6">
-                <h3 class="font-black text-unmaris-blue text-lg mb-4 uppercase">✍️ Tulis Berita</h3>
-                
+    <div class="grid gap-6 lg:grid-cols-3">
+        <div class="lg:col-span-1">
+            <x-admin.card title="Tulis Pengumuman" subtitle="Pengumuman aktif langsung tampil di portal camaba.">
                 <form wire:submit.prevent="store" class="space-y-4">
                     <div>
-                        <label class="block text-sm font-bold text-gray-700 mb-1">Judul</label>
-                        <input type="text" wire:model="title" class="w-full border-2 border-black rounded px-3 py-2 font-bold focus:shadow-neo transition-all">
-                        @error('title') <span class="text-red-500 text-xs">{{ $message }}</span> @enderror
-                    </div>
-                    
-                    <div>
-                        <label class="block text-sm font-bold text-gray-700 mb-1">Isi Pesan</label>
-                        <textarea wire:model="content" rows="4" class="w-full border-2 border-black rounded px-3 py-2 font-medium focus:shadow-neo transition-all"></textarea>
-                        @error('content') <span class="text-red-500 text-xs">{{ $message }}</span> @enderror
+                        <label class="adm-label">Judul</label>
+                        <input type="text" wire:model="title" class="adm-input" placeholder="Judul pengumuman">
+                        @error('title') <span class="adm-error">{{ $message }}</span> @enderror
                     </div>
 
                     <div>
-                        <label class="block text-sm font-bold text-gray-700 mb-1">Tipe Info</label>
-                        <div class="flex gap-2">
+                        <label class="adm-label">Isi pesan</label>
+                        <textarea wire:model="content" rows="5" class="adm-textarea" placeholder="Tulis isi pengumuman..."></textarea>
+                        @error('content') <span class="adm-error">{{ $message }}</span> @enderror
+                    </div>
+
+                    <div>
+                        <span class="adm-label">Tipe informasi</span>
+                        <div class="grid grid-cols-3 gap-2">
                             <label class="cursor-pointer">
                                 <input type="radio" wire:model="type" value="info" class="peer sr-only">
-                                <div class="px-3 py-1 rounded border-2 border-blue-500 text-blue-600 font-bold peer-checked:bg-blue-500 peer-checked:text-white transition-all">ℹ️ Info</div>
+                                <span class="flex items-center justify-center gap-1 rounded-lg border border-slate-300 px-2 py-2 text-xs font-medium text-slate-600 transition peer-checked:border-blue-500 peer-checked:bg-blue-50 peer-checked:text-blue-700">
+                                    Info
+                                </span>
                             </label>
                             <label class="cursor-pointer">
                                 <input type="radio" wire:model="type" value="warning" class="peer sr-only">
-                                <div class="px-3 py-1 rounded border-2 border-yellow-500 text-yellow-600 font-bold peer-checked:bg-yellow-500 peer-checked:text-white transition-all">⚠️ Penting</div>
+                                <span class="flex items-center justify-center gap-1 rounded-lg border border-slate-300 px-2 py-2 text-xs font-medium text-slate-600 transition peer-checked:border-amber-500 peer-checked:bg-amber-50 peer-checked:text-amber-700">
+                                    Penting
+                                </span>
                             </label>
                             <label class="cursor-pointer">
                                 <input type="radio" wire:model="type" value="danger" class="peer sr-only">
-                                <div class="px-3 py-1 rounded border-2 border-red-500 text-red-600 font-bold peer-checked:bg-red-500 peer-checked:text-white transition-all">🚨 Darurat</div>
+                                <span class="flex items-center justify-center gap-1 rounded-lg border border-slate-300 px-2 py-2 text-xs font-medium text-slate-600 transition peer-checked:border-red-500 peer-checked:bg-red-50 peer-checked:text-red-700">
+                                    Darurat
+                                </span>
                             </label>
                         </div>
                     </div>
 
-                    <button type="submit" class="w-full bg-unmaris-yellow hover:bg-yellow-400 text-unmaris-blue font-black py-3 rounded-lg border-2 border-black shadow-neo hover:shadow-none transition-all uppercase tracking-wider">
-                        POSTING SEKARANG
+                    <button type="submit" class="adm-btn-primary w-full">
+                        <x-admin.icon name="megaphone" class="h-4 w-4" />
+                        Terbitkan pengumuman
                     </button>
                 </form>
-            </div>
+            </x-admin.card>
         </div>
 
-        <!-- LIST BERITA (KANAN) -->
-        <div class="md:col-span-2 space-y-4">
-            @foreach($announcements as $a)
-                <div class="bg-white border-2 border-black rounded-xl p-4 flex justify-between items-start shadow-sm hover:shadow-md transition-all">
-                    <div>
-                        <div class="flex items-center gap-2 mb-1">
-                            @if($a->type == 'info') <span class="bg-blue-100 text-blue-800 text-[10px] font-black px-2 py-0.5 rounded border border-blue-300">INFO</span>
-                            @elseif($a->type == 'warning') <span class="bg-yellow-100 text-yellow-800 text-[10px] font-black px-2 py-0.5 rounded border border-yellow-300">PENTING</span>
-                            @else <span class="bg-red-100 text-red-800 text-[10px] font-black px-2 py-0.5 rounded border border-red-300">DARURAT</span>
-                            @endif
-                            
-                            <span class="text-xs font-bold text-gray-400">{{ $a->created_at->diffForHumans() }}</span>
+        <div class="space-y-3 lg:col-span-2">
+            @forelse ($announcements as $a)
+                <article class="adm-card p-4">
+                    <div class="flex items-start justify-between gap-3">
+                        <div class="min-w-0">
+                            <div class="flex flex-wrap items-center gap-2">
+                                @if ($a->type === 'info')
+                                    <x-admin.badge tone="blue">Info</x-admin.badge>
+                                @elseif ($a->type === 'warning')
+                                    <x-admin.badge tone="yellow">Penting</x-admin.badge>
+                                @else
+                                    <x-admin.badge tone="red">Darurat</x-admin.badge>
+                                @endif
+                                <x-admin.badge :tone="$a->is_active ? 'green' : 'slate'" dot>
+                                    {{ $a->is_active ? 'Aktif' : 'Non-aktif' }}
+                                </x-admin.badge>
+                                <span class="text-xs text-slate-400">{{ $a->created_at->diffForHumans() }}</span>
+                            </div>
+                            <h3 class="mt-2 font-semibold text-slate-900">{{ $a->title }}</h3>
+                            <p class="mt-1 text-sm leading-relaxed text-slate-600">{{ Str::limit($a->content, 160) }}</p>
                         </div>
-                        <h4 class="font-black text-lg text-gray-800">{{ $a->title }}</h4>
-                        <p class="text-sm text-gray-600 mt-1">{{ Str::limit($a->content, 100) }}</p>
+                        <div class="flex shrink-0 flex-col gap-1.5">
+                            <button wire:click="toggleStatus({{ $a->id }})" class="adm-btn-secondary adm-btn-sm">
+                                {{ $a->is_active ? 'Nonaktifkan' : 'Aktifkan' }}
+                            </button>
+                            <button wire:click="delete({{ $a->id }})"
+                                wire:confirm="Hapus pengumuman ini?"
+                                class="adm-btn-ghost adm-btn-sm text-red-600 hover:bg-red-50">
+                                Hapus
+                            </button>
+                        </div>
                     </div>
-
-                    <div class="flex flex-col gap-2">
-                        <button wire:click="toggleStatus({{ $a->id }})" class="text-xs font-bold px-3 py-1 rounded border-2 {{ $a->is_active ? 'bg-green-100 text-green-700 border-green-500' : 'bg-gray-200 text-gray-500 border-gray-400' }}">
-                            {{ $a->is_active ? 'AKTIF' : 'NON-AKTIF' }}
-                        </button>
-                        <button wire:click="delete({{ $a->id }})" onclick="return confirm('Hapus pengumuman ini?')" class="text-xs font-bold px-3 py-1 rounded border-2 bg-red-100 text-red-700 border-red-500 hover:bg-red-200">
-                            HAPUS
-                        </button>
-                    </div>
-                </div>
-            @endforeach
-
-            @if($announcements->isEmpty())
-                <div class="text-center p-8 text-gray-400 font-bold italic border-2 border-dashed border-gray-300 rounded-xl">
-                    Belum ada pengumuman yang dibuat.
-                </div>
-            @endif
+                </article>
+            @empty
+                <x-admin.card>
+                    <x-admin.empty-state icon="megaphone" title="Belum ada pengumuman"
+                        description="Pengumuman yang Anda buat akan tampil di sini." />
+                </x-admin.card>
+            @endforelse
         </div>
-
     </div>
 </div>

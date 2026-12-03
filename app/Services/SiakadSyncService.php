@@ -4,14 +4,13 @@ namespace App\Services;
 
 use App\Models\Pendaftar;
 use App\Models\SiakadSyncLog;
+use Exception;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Str;
-use Exception;
 
 /**
  * Service for handling SIAKAD synchronization with transactional guarantees.
- * 
+ *
  * IMPORTANT: Local database transaction does not guarantee atomicity with external API.
  * This service implements a pattern to minimize inconsistency risk:
  * - Track sync status in DB before API call
@@ -42,26 +41,26 @@ class SiakadSyncService
 
     /**
      * Synchronize a pendaftar to SIAKAD with full transactional guarantees.
-     * 
+     *
      * Pattern:
      * 1. Create sync log entry (pending)
      * 2. Attempt API call with retries
      * 3. On success: update pendaftar.is_synced = true, mark log as success
      * 4. On failure after all retries: mark log as failed, keep is_synced = false
-     * 
-     * @param int $pendaftarId
-     * @param string|null $customSyncKey Override the auto-generated idempotency key
+     *
+     * @param  int  $pendaftarId
+     * @param  string|null  $customSyncKey  Override the auto-generated idempotency key
      * @return array ['success' => bool, 'nim' => string|null, 'log_id' => int]
      */
     public function syncPendaftar($pendaftarId, $customSyncKey = null)
     {
         // Validate API configuration
-        if (!$this->apiBaseUrl || !$this->secretKey) {
+        if (! $this->apiBaseUrl || ! $this->secretKey) {
             return [
                 'success' => false,
                 'nim' => null,
                 'log_id' => null,
-                'error' => 'SIAKAD API configuration missing (SIAKAD_API_URL or SIAKAD_API_SECRET)'
+                'error' => 'SIAKAD API configuration missing (SIAKAD_API_URL or SIAKAD_API_SECRET)',
             ];
         }
 
@@ -71,14 +70,14 @@ class SiakadSyncService
         if ($pendaftar->is_synced) {
             return [
                 'success' => true,
-                'nim' => $pendaftar->nisan_sementara ?? null,
+                'nim' => null,
                 'log_id' => null,
-                'message' => 'Data already synchronized with SIAKAD'
+                'message' => 'Data already synchronized with SIAKAD',
             ];
         }
 
         // Generate or use custom idempotency key
-        $syncKey = $customSyncKey ?? 'pmb-sync-' . $pendaftarId . '-' . date('YmdHis');
+        $syncKey = $customSyncKey ?? 'pmb-sync-'.$pendaftarId.'-'.date('YmdHis');
 
         // Step 1: Create sync log entry (pending) - this is the "transactional" anchor
         $log = SiakadSyncLog::create([
@@ -93,7 +92,7 @@ class SiakadSyncService
 
         $payload = [
             'secret_key' => $this->secretKey,
-            'registration_no' => 'PMB-' . $entryYear . '-' . sprintf('%04d', $pendaftar->id),
+            'registration_no' => 'PMB-'.$entryYear.'-'.sprintf('%04d', $pendaftar->id),
             'nik' => $pendaftar->nik,
             'name' => $pendaftar->user->name,
             'email' => $pendaftar->user->email,
@@ -101,7 +100,7 @@ class SiakadSyncService
             'entry_year' => $entryYear,
             'mother_name' => $pendaftar->nama_ibu,
             'school_name' => $pendaftar->asal_sekolah,
-            'nomor_hp_ortu' => $pendaftar->nomor_hp_ortu ?? '-',
+            'nomor_hp_ortu' => $pendaftar->nomor_hp ?? '-',
             'jalur_masuk' => $pendaftar->jalur_pendaftaran,
         ];
 
@@ -113,7 +112,7 @@ class SiakadSyncService
         for ($attempt = 1; $attempt <= $maxRetries; $attempt++) {
             try {
                 $response = Http::timeout(30)
-                    ->post(rtrim($this->apiBaseUrl, '/') . '/api/v1/pmb/sync', $payload);
+                    ->post(rtrim($this->apiBaseUrl, '/').'/api/v1/pmb/sync', $payload);
 
                 $result = $response->json();
 
@@ -121,12 +120,13 @@ class SiakadSyncService
                     $nimSementara = $result['data']['nim_sementara'] ?? null;
 
                     // Step 4: Success - update DB and log
-                    DB::transaction(function () use ($pendaftar, $log, $nimSementara) {
+                    DB::transaction(function () use ($pendaftar, $log) {
                         $pendaftar->update(['is_synced' => true]);
+                        // The sync log schema only stores status/error/retry data.
+                        // The NIM is returned to the caller and not persisted here.
                         $log->update([
                             'status' => 'success',
-                            'nim_sementara' => $nimSementara,
-                            'sync_completed_at' => now(),
+                            'error_message' => null,
                         ]);
                     });
 
@@ -134,14 +134,14 @@ class SiakadSyncService
                         'success' => true,
                         'nim' => $nimSementara,
                         'log_id' => $log->id,
-                        'message' => 'Berhasil! Data terkirim ke SIAKAD. NIM Sementara: ' . $nimSementara
+                        'message' => 'Berhasil! Data terkirim ke SIAKAD. NIM Sementara: '.$nimSementara,
                     ];
                 }
 
                 // API returned non-success response
                 $errorMessage = $result['message'] ?? 'Terjadi kesalahan tidak diketahui pada SIAKAD.';
                 if (isset($result['errors'])) {
-                    $errorMessage .= ' Detail: ' . json_encode($result['errors']);
+                    $errorMessage .= ' Detail: '.json_encode($result['errors']);
                 }
 
                 // If not the last attempt, wait before retry (exponential backoff)
@@ -150,7 +150,7 @@ class SiakadSyncService
                 }
 
             } catch (Exception $e) {
-                $errorMessage = 'Gagal menghubungi SIAKAD API: ' . $e->getMessage();
+                $errorMessage = 'Gagal menghubungi SIAKAD API: '.$e->getMessage();
 
                 // If not the last attempt, wait before retry
                 if ($attempt < $maxRetries) {
@@ -165,7 +165,6 @@ class SiakadSyncService
                 'status' => 'failed',
                 'error_message' => $errorMessage,
                 'retry_count' => $maxRetries,
-                'sync_failed_at' => now(),
             ]);
         });
 
@@ -173,7 +172,7 @@ class SiakadSyncService
             'success' => false,
             'nim' => null,
             'log_id' => $log->id,
-            'error' => 'Gagal sinkronisasi ke SIAKAD setelah ' . $maxRetries . ' percobaan: ' . $errorMessage
+            'error' => 'Gagal sinkronisasi ke SIAKAD setelah '.$maxRetries.' percobaan: '.$errorMessage,
         ];
     }
 
@@ -201,8 +200,8 @@ class SiakadSyncService
 
     /**
      * Check if a sync key is already in use (idempotency check).
-     * 
-     * @param string $syncKey
+     *
+     * @param  string  $syncKey
      * @return bool
      */
     public function isSyncKeyUsed($syncKey)
@@ -212,8 +211,8 @@ class SiakadSyncService
 
     /**
      * Retrieve a sync log by its ID.
-     * 
-     * @param int $logId
+     *
+     * @param  int  $logId
      * @return SiakadSyncLog|null
      */
     public function getLog($logId)
@@ -223,9 +222,9 @@ class SiakadSyncService
 
     /**
      * Reconcile all pending/failed syncs.
-     * 
+     *
      * This method can be run as a cron job to retry failed synchronizations.
-     * 
+     *
      * @return array Summary of reconciliation results
      */
     public function reconcileFailedSyncs()

@@ -2,14 +2,327 @@
 @tailwind components;
 @tailwind utilities;
 
+@layer base {
+    html {
+        -webkit-text-size-adjust: 100%;
+    }
 
+    body {
+        @apply bg-slate-50 text-slate-800 antialiased;
+    }
+
+    [x-cloak] {
+        display: none !important;
+    }
+
+    .adm-scrollbar {
+        scrollbar-width: thin;
+        scrollbar-color: rgba(148, 163, 184, 0.45) transparent;
+    }
+
+    .adm-scrollbar::-webkit-scrollbar {
+        width: 6px;
+        height: 6px;
+    }
+
+    .adm-scrollbar::-webkit-scrollbar-thumb {
+        background-color: rgba(148, 163, 184, 0.45);
+        border-radius: 9999px;
+    }
+}
+
+@layer components {
+    /* ------------------------------------------------------------------ */
+    /* Layout primitives                                                   */
+    /* ------------------------------------------------------------------ */
+    .adm-page {
+        @apply mx-auto w-full max-w-[1440px] space-y-6;
+    }
+
+    .adm-card {
+        @apply rounded-xl border border-slate-200 bg-white shadow-sm;
+    }
+
+    .adm-card-header {
+        @apply flex flex-col gap-2 border-b border-slate-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between;
+    }
+
+    .adm-card-body {
+        @apply p-5;
+    }
+
+    .adm-section-title {
+        @apply text-sm font-semibold text-slate-900;
+    }
+
+    .adm-section-subtitle {
+        @apply mt-0.5 text-xs text-slate-500;
+    }
+
+    .adm-eyebrow {
+        @apply text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400;
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Buttons                                                             */
+    /* ------------------------------------------------------------------ */
+    .adm-btn {
+        @apply inline-flex items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50;
+    }
+
+    .adm-btn-primary {
+        @apply inline-flex items-center justify-center gap-2 rounded-lg bg-unmaris-blue px-3.5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-unmaris-blue focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50;
+    }
+
+    .adm-btn-accent {
+        @apply inline-flex items-center justify-center gap-2 rounded-lg bg-unmaris-yellow px-3.5 py-2 text-sm font-semibold text-unmaris-blue shadow-sm transition hover:bg-yellow-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-yellow-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50;
+    }
+
+    .adm-btn-secondary {
+        @apply inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50;
+    }
+
+    .adm-btn-ghost {
+        @apply inline-flex items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50;
+    }
+
+    .adm-btn-danger {
+        @apply inline-flex items-center justify-center gap-2 rounded-lg bg-red-600 px-3.5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-red-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50;
+    }
+
+    .adm-btn-danger-soft {
+        @apply inline-flex items-center justify-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2 text-sm font-semibold text-red-700 transition hover:bg-red-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-400 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50;
+    }
+
+    .adm-btn-sm {
+        @apply px-2.5 py-1.5 text-xs;
+    }
+
+    .adm-btn-icon {
+        @apply inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-400;
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Forms                                                               */
+    /* ------------------------------------------------------------------ */
+    .adm-label {
+        @apply mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-slate-500;
+    }
+
+    .adm-input {
+        @apply block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm placeholder:text-slate-400 focus:border-unmaris-blue focus:outline-none focus:ring-1 focus:ring-unmaris-blue;
+    }
+
+    .adm-select {
+        @apply block w-full cursor-pointer rounded-lg border border-slate-300 bg-white px-3 py-2 pr-8 text-sm text-slate-900 shadow-sm placeholder:text-slate-400 focus:border-unmaris-blue focus:outline-none focus:ring-1 focus:ring-unmaris-blue;
+    }
+
+    .adm-textarea {
+        @apply block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm leading-relaxed text-slate-900 shadow-sm placeholder:text-slate-400 focus:border-unmaris-blue focus:outline-none focus:ring-1 focus:ring-unmaris-blue;
+    }
+
+    .adm-help {
+        @apply mt-1 text-xs text-slate-500;
+    }
+
+    .adm-error {
+        @apply mt-1 block text-xs font-medium text-red-600;
+    }
+
+    .adm-checkbox {
+        @apply h-4 w-4 rounded border-slate-300 text-unmaris-blue focus:ring-unmaris-blue;
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Tables                                                              */
+    /* ------------------------------------------------------------------ */
+    .adm-table {
+        @apply min-w-full divide-y divide-slate-200 text-sm;
+    }
+
+    .adm-thead {
+        @apply bg-slate-50;
+    }
+
+    .adm-th {
+        @apply whitespace-nowrap px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500;
+    }
+
+    .adm-td {
+        @apply px-4 py-3.5 align-middle text-sm text-slate-700;
+    }
+
+    .adm-tr {
+        @apply transition hover:bg-slate-50/80;
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Badges                                                              */
+    /* ------------------------------------------------------------------ */
+    .adm-badge {
+        @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold;
+    }
+
+    .adm-badge-dot {
+        @apply h-1.5 w-1.5 rounded-full bg-current;
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Stat cards                                                          */
+    /* ------------------------------------------------------------------ */
+    .adm-stat {
+        @apply relative overflow-hidden rounded-xl border border-slate-200 bg-white p-5 shadow-sm;
+    }
+
+    .adm-stat-label {
+        @apply text-xs font-medium text-slate-500;
+    }
+
+    .adm-stat-value {
+        @apply mt-2 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl;
+    }
+
+    .adm-stat-hint {
+        @apply mt-1 text-xs text-slate-500;
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Toolbar / filters                                                   */
+    /* ------------------------------------------------------------------ */
+    .adm-toolbar {
+        @apply flex flex-col gap-3 border-b border-slate-100 px-4 py-3 sm:flex-row sm:flex-wrap sm:items-center;
+    }
+
+    .adm-filter {
+        @apply w-full sm:w-auto;
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Modals                                                              */
+    /* ------------------------------------------------------------------ */
+    .adm-modal-backdrop {
+        @apply fixed inset-0 z-50 flex items-end justify-center bg-slate-900/60 p-0 backdrop-blur-sm sm:items-center sm:p-4;
+    }
+
+    .adm-modal {
+        @apply w-full max-w-lg overflow-hidden rounded-t-2xl bg-white shadow-2xl sm:rounded-2xl;
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Nav (sidebar)                                                       */
+    /* ------------------------------------------------------------------ */
+    .adm-nav-link {
+        @apply flex items-center gap-3 rounded-lg px-3 py-2 text-[13px] font-medium text-slate-300 transition hover:bg-white/10 hover:text-white;
+    }
+
+    .adm-nav-link-active {
+        @apply bg-white/10 text-white;
+    }
+
+    .adm-nav-group {
+        @apply px-3 pb-1 pt-5 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500;
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Application shell                                                   */
+    /* ------------------------------------------------------------------ */
+    .adm-shell {
+        @apply min-h-screen bg-slate-50;
+    }
+
+    .adm-sidebar {
+        @apply fixed inset-y-0 left-0 z-50 flex w-64 flex-col bg-[#0b1f3a] text-slate-300 shadow-xl transition-transform duration-300 ease-out lg:translate-x-0;
+    }
+
+    .adm-nav-item {
+        @apply flex items-center gap-3 rounded-lg px-3 py-2 text-[13px] font-medium text-slate-300/90 transition-colors duration-150 hover:bg-white/[0.07] hover:text-white;
+    }
+
+    .adm-nav-item-active {
+        @apply bg-white/[0.10] font-semibold text-white shadow-[inset_2px_0_0_0_#facc15];
+    }
+
+    .adm-nav-item-icon {
+        @apply h-[18px] w-[18px] shrink-0 text-slate-400 transition-colors group-hover:text-unmaris-yellow;
+    }
+
+    .adm-nav-item-active .adm-nav-item-icon {
+        @apply text-unmaris-yellow;
+    }
+
+    .adm-nav-section {
+        @apply px-3 pb-1 pt-6 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500;
+    }
+
+    .adm-topbar {
+        @apply sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-slate-200 bg-white/90 px-4 backdrop-blur-md sm:px-6 lg:px-8;
+    }
+
+    .adm-content {
+        @apply px-4 py-6 sm:px-6 lg:px-8 lg:py-8;
+    }
+
+    .adm-user-menu {
+        @apply absolute right-0 z-50 mt-2 w-56 origin-top-right overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg focus:outline-none;
+    }
+
+    .adm-user-menu-item {
+        @apply flex w-full items-center gap-2.5 px-4 py-2.5 text-left text-sm font-medium text-slate-600 transition hover:bg-slate-50 hover:text-slate-900;
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Small helpers                                                       */
+    /* ------------------------------------------------------------------ */
+    .adm-chip {
+        @apply inline-flex items-center gap-1.5 rounded-md bg-slate-100 px-2 py-1 text-[11px] font-semibold text-slate-600;
+    }
+
+    .adm-kbd {
+        @apply rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[10px] text-slate-500;
+    }
+
+    .adm-progress {
+        @apply h-1.5 w-full overflow-hidden rounded-full bg-slate-100;
+    }
+
+    .adm-progress-bar {
+        @apply h-full rounded-full bg-unmaris-blue transition-all duration-500;
+    }
+
+    .adm-tab {
+        @apply inline-flex items-center gap-2 whitespace-nowrap border-b-2 border-transparent px-3 py-2.5 text-sm font-medium text-slate-500 transition hover:text-slate-900;
+    }
+
+    .adm-tab-active {
+        @apply border-unmaris-blue text-unmaris-blue;
+    }
+
+    .adm-link {
+        @apply font-semibold text-unmaris-blue underline-offset-2 transition hover:text-blue-900 hover:underline;
+    }
+
+    .adm-list-row {
+        @apply flex items-center gap-3 border-b border-slate-100 px-5 py-3.5 last:border-0;
+    }
+}
 
 @keyframes scale-in {
-    0% { transform: scale(0.9); opacity: 0 }
-    100% { transform: scale(1); opacity: 1 }
+    0% {
+        transform: scale(0.96);
+        opacity: 0;
+    }
+    100% {
+        transform: scale(1);
+        opacity: 1;
+    }
 }
 
 .animate-scale-in {
-    animation: scale-in 0.2s ease-out;
+    animation: scale-in 0.18s ease-out;
 }
-[x-cloak] { display: none !important; }
+
+@media print {
+    .adm-no-print {
+        display: none !important;
+    }
+}

@@ -1,24 +1,23 @@
 <?php
 
-use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\PengumumanController;
-use App\Http\Controllers\CetakKartuController;
 use App\Http\Controllers\Admin\PendaftarController;
 use App\Http\Controllers\BuktiPembayaranController;
-use App\Livewire\Camaba\Dokumen;
-use App\Livewire\Camaba\Pembayaran;
-
-// Import Livewire Components Baru
-use App\Livewire\Camaba\Dashboard as CamabaDashboard;
+use App\Http\Controllers\CetakKartuController;
+use App\Http\Controllers\PengumumanController;
 use App\Livewire\Admin\Dashboard as AdminDashboard;
 use App\Livewire\Admin\PendaftarCreate;
 use App\Livewire\Admin\PendaftarDetail;
+// Import Livewire Components Baru
+use App\Livewire\Camaba\Dashboard as CamabaDashboard;
+use App\Livewire\Camaba\Dokumen;
 use App\Livewire\Camaba\Helpdesk;
+use App\Livewire\Camaba\Pembayaran;
 use App\Livewire\PendaftaranWizard;
 use App\Models\FacilitySlide;
 use App\Models\Gelombang;
 use App\Models\SiteSetting;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Route;
 
 /*
 |--------------------------------------------------------------------------
@@ -50,7 +49,6 @@ Route::get('/', function () {
 Route::get('/verifikasi/loa/{id}/{hash}', [PengumumanController::class, 'verifikasiSurat'])
     ->name('verifikasi.surat');
 
-
 /*
 |--------------------------------------------------------------------------
 | AREA CAMABA (Calon Mahasiswa)
@@ -74,7 +72,6 @@ Route::middleware(['auth', 'verified', 'role:camaba'])
 Route::get('/berkas/bukti-pembayaran/{pendaftar}', BuktiPembayaranController::class)
     ->middleware(['auth', 'verified'])
     ->name('pembayaran.bukti');
-
 
 /*
 |--------------------------------------------------------------------------
@@ -103,8 +100,6 @@ Route::middleware(['auth', 'verified', 'role:admin,keuangan,akademik'])
 
         // Route::get('/pendaftar/{id}', [PendaftarController::class, 'show'])->name('pendaftar.show');
         Route::get('/pendaftar/{id}', PendaftarDetail::class)->name('pendaftar.show');
-        Route::get('/users', \App\Livewire\Admin\UserManager::class)->name('users.index');
-
 
         // Update Status & Verifikasi Berkas (Bisa diakses Akademik/Admin)
         // Route::patch('/pendaftar/{id}/status', [PendaftarController::class, 'updateStatus'])->name('pendaftar.update-status');
@@ -112,7 +107,6 @@ Route::middleware(['auth', 'verified', 'role:admin,keuangan,akademik'])
 
         // Export Data (Semua Petugas Butuh)
         Route::get('/export', [PendaftarController::class, 'export'])->name('export');
-
 
         // --- 2. KHUSUS KEUANGAN ---
         Route::middleware(['role:keuangan,admin'])->group(function () {
@@ -125,7 +119,6 @@ Route::middleware(['auth', 'verified', 'role:admin,keuangan,akademik'])
             // Laporan Referral (Terkait Komisi)
             Route::get('/referral', \App\Livewire\Admin\ReferralReport::class)->name('referral');
         });
-
 
         // --- 3. KHUSUS AKADEMIK ---
         Route::middleware(['role:akademik,admin'])->group(function () {
@@ -150,7 +143,6 @@ Route::middleware(['auth', 'verified', 'role:admin,keuangan,akademik'])
             // Sync SIAKAD
             Route::post('/pendaftar/{id}/sync', [PendaftarController::class, 'pushToSiakad'])->name('pendaftar.sync');
         });
-
 
         // --- 4. KHUSUS SUPER ADMIN (SYSTEM OWNER) ---
         Route::middleware(['role:admin,akademik'])->group(function () {
@@ -192,7 +184,6 @@ Route::middleware(['auth', 'verified', 'role:admin,keuangan,akademik'])
         });
     });
 
-
 /*
 |--------------------------------------------------------------------------
 | AUTHENTICATION & REDIRECTS
@@ -204,10 +195,10 @@ Route::get('/dashboard', function () {
     if (auth()->user()->role === 'camaba') {
         return redirect()->route('camaba.dashboard');
     }
+
     // Semua role selain camaba (admin, keuangan, akademik) ke admin dashboard
     return redirect()->route('admin.dashboard');
 })->middleware(['auth', 'verified'])->name('dashboard');
-
 
 Route::view('profile', 'profile')
     ->middleware(['auth'])
@@ -217,7 +208,8 @@ Route::post('/logout', function () {
     Auth::guard('web')->logout();
     session()->invalidate();
     session()->regenerateToken();
+
     return redirect('/');
 })->name('logout');
 
-require __DIR__ . '/auth.php';
+require __DIR__.'/auth.php';

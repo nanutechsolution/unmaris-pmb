@@ -1,60 +1,78 @@
 <x-admin-layout>
-    <x-slot name="header">
-        Laporan Rekapitulasi
-    </x-slot>
+    <x-slot name="header">Laporan Rekapitulasi</x-slot>
 
-    <div class="max-w-4xl mx-auto">
-        <div class="bg-white border-4 border-unmaris-blue shadow-neo rounded-xl p-8">
-            <h2 class="text-2xl font-black text-unmaris-blue mb-6 uppercase border-b-4 border-unmaris-yellow inline-block">
-                🖨️ Cetak Laporan PDF
-            </h2>
+    <div class="adm-page max-w-4xl">
+        <x-admin.page-header eyebrow="Laporan &amp; Ekspor" title="Cetak Laporan PDF"
+            subtitle="Susun laporan rekapitulasi PMB berdasarkan program studi, status kelulusan, dan jalur masuk.">
+            <x-slot:actions>
+                <a href="{{ route('admin.export') }}" class="adm-btn-secondary">
+                    <x-admin.icon name="download" class="h-4 w-4" />
+                    Export Excel
+                </a>
+            </x-slot:actions>
+        </x-admin.page-header>
 
-            <form action="{{ route('admin.laporan.cetak') }}" method="GET" target="_blank">
-                
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
-                    <!-- Filter Prodi -->
+        @php
+            $prodiOptions = \App\Models\StudyProgram::query()->orderBy('name')->pluck('name');
+        @endphp
+
+        <x-admin.card>
+            <form action="{{ route('admin.laporan.cetak') }}" method="GET" target="_blank" class="space-y-6">
+                <div class="grid gap-5 sm:grid-cols-2">
                     <div>
-                        <label class="block font-bold text-gray-700 mb-2">Program Studi (Pilihan 1)</label>
-                        <select name="prodi" class="w-full border-2 border-black rounded-lg px-4 py-3 font-bold focus:shadow-neo cursor-pointer">
-                            <option value="">-- Semua Prodi --</option>
-                            <option value="Teknik Informatika">Teknik Informatika</option>
-                            <option value="Sistem Informasi">Sistem Informasi</option>
-                            <option value="Agroteknologi">Agroteknologi</option>
-                            <option value="Manajemen">Manajemen</option>
-                            <option value="Akuntansi">Akuntansi</option>
+                        <label class="adm-label" for="prodi">Program studi (pilihan 1)</label>
+                        <select id="prodi" name="prodi" class="adm-select">
+                            <option value="">Semua program studi</option>
+                            @foreach ($prodiOptions as $prodi)
+                                <option value="{{ $prodi }}">{{ $prodi }}</option>
+                            @endforeach
                         </select>
                     </div>
 
-                    <!-- Filter Status -->
                     <div>
-                        <label class="block font-bold text-gray-700 mb-2">Status Kelulusan</label>
-                        <select name="status" class="w-full border-2 border-black rounded-lg px-4 py-3 font-bold focus:shadow-neo cursor-pointer">
-                            <option value="">-- Semua Status --</option>
-                            <option value="lulus">✅ Lulus Seleksi</option>
-                            <option value="gagal">❌ Tidak Lulus</option>
-                            <option value="submit">⏳ Belum Diverifikasi</option>
+                        <label class="adm-label" for="status">Status kelulusan</label>
+                        <select id="status" name="status" class="adm-select">
+                            <option value="">Semua status</option>
+                            <option value="lulus">Lulus seleksi</option>
+                            <option value="gagal">Tidak lulus</option>
+                            <option value="submit">Belum diverifikasi</option>
+                            <option value="verifikasi">Terverifikasi</option>
+                            <option value="draft">Draft</option>
+                            <option value="perbaikan">Perlu perbaikan</option>
                         </select>
                     </div>
 
-                    <!-- Filter Jalur -->
                     <div>
-                        <label class="block font-bold text-gray-700 mb-2">Jalur Masuk</label>
-                        <select name="jalur" class="w-full border-2 border-black rounded-lg px-4 py-3 font-bold focus:shadow-neo cursor-pointer">
-                            <option value="">-- Semua Jalur --</option>
+                        <label class="adm-label" for="jalur">Jalur masuk</label>
+                        <select id="jalur" name="jalur" class="adm-select">
+                            <option value="">Semua jalur</option>
                             <option value="reguler">Reguler</option>
                             <option value="pindahan">Pindahan</option>
                         </select>
                     </div>
+
+                    <div class="flex items-end">
+                        <div class="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-3">
+                            <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Cakupan data</p>
+                            <p class="mt-0.5 text-sm font-medium text-slate-700">
+                                {{ app(\App\Services\AcademicYearContext::class)->label() }}
+                            </p>
+                        </div>
+                    </div>
                 </div>
 
-                <div class="flex justify-end pt-4 border-t-2 border-dashed border-gray-300">
-                    <button type="submit" class="bg-red-500 hover:bg-red-600 text-white font-black py-3 px-8 rounded-lg border-2 border-black shadow-neo hover:shadow-none transition-all uppercase tracking-wider flex items-center gap-2">
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path></svg>
-                        CETAK PDF
+                <div class="flex flex-col-reverse items-stretch gap-2 border-t border-slate-100 pt-5 sm:flex-row sm:items-center sm:justify-end">
+                    <button type="submit" class="adm-btn-primary">
+                        <x-admin.icon name="printer" class="h-4 w-4" />
+                        Cetak PDF
                     </button>
                 </div>
-
             </form>
-        </div>
+        </x-admin.card>
+
+        <x-admin.alert type="info" title="Tips">
+            Laporan mengikuti tahun akademik yang dipilih pada bilah atas. Untuk data seluruh periode,
+            pilih <span class="font-semibold">Semua Tahun</span> pada pemilih tahun akademik.
+        </x-admin.alert>
     </div>
 </x-admin-layout>

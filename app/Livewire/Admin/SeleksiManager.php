@@ -2,38 +2,48 @@
 
 namespace App\Livewire\Admin;
 
+use App\Models\Pendaftar;
+use App\Notifications\Admin\ExamNotification;
+use App\Services\Logger;
+use Illuminate\Support\Facades\DB;
+use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
-use App\Models\Pendaftar;
-use Illuminate\Support\Str;
-use Illuminate\Support\Facades\DB;
-use App\Services\Logger;
-use App\Notifications\Admin\ExamNotification;
 
 class SeleksiManager extends Component
 {
     use WithPagination;
 
+    #[Url(history: true)]
     public $search = '';
 
     // --- FITUR FILTER (AGAR TIDAK PUSING) ---
+    #[Url(history: true)]
     public $filterStatus = 'belum_jadwal'; // Default tampilkan yang perlu dikerjakan duluan
 
     // --- FITUR BULK ACTION ---
     public $selected = [];
+
     public $selectAll = false;
+
     public $bulk_jadwal_ujian;
+
     public $bulk_lokasi_ujian;
-    
+
     // Fitur Toggle WA (Default Aktif)
-    public $send_wa_notification = true; 
+    public $send_wa_notification = true;
 
     // --- FITUR SINGLE EDIT ---
     public $selectedPendaftarId;
+
     public $jadwal_ujian;
+
     public $lokasi_ujian;
+
     public $nilai_ujian;
+
     public $catatan_penguji;
+
     public $isModalOpen = false;
 
     // Hook: Reset seleksi & page jika filter berubah
@@ -41,10 +51,12 @@ class SeleksiManager extends Component
     {
         $this->resetSelection();
     }
+
     public function updatingSearch()
     {
         $this->resetSelection();
     }
+
     public function updatingFilterStatus()
     {
         $this->resetSelection();
@@ -57,11 +69,24 @@ class SeleksiManager extends Component
         $this->selectAll = false;
     }
 
+    /**
+     * Route middleware protects the page load; Livewire update requests need
+     * their own server-side role check.
+     */
+    private function authorizeAcademic(): void
+    {
+        abort_unless(
+            in_array(auth()->user()?->role, ['admin', 'akademik'], true),
+            403,
+            'Hanya admin atau staf akademik yang dapat mengelola seleksi.'
+        );
+    }
+
     public function updatedSelectAll($value)
     {
         if ($value) {
             // Ambil ID sesuai query filter saat ini (Smart Select)
-            $this->selected = $this->getPendaftarQuery()->pluck('id')->map(fn($id) => (string) $id)->toArray();
+            $this->selected = $this->getPendaftarQuery()->pluck('id')->map(fn ($id) => (string) $id)->toArray();
         } else {
             $this->selected = [];
         }
@@ -87,7 +112,7 @@ class SeleksiManager extends Component
         // Search Logic
         if ($this->search) {
             $query->whereHas('user', function ($q) {
-                $q->where('name', 'like', '%' . $this->search . '%');
+                $q->where('name', 'like', '%'.$this->search.'%');
             });
         }
 
@@ -98,17 +123,19 @@ class SeleksiManager extends Component
     public function render()
     {
         return view('livewire.admin.seleksi-manager', [
-            'peserta' => $this->getPendaftarQuery()->paginate(10)
+            'peserta' => $this->getPendaftarQuery()->paginate(10),
         ])->layout('layouts.admin');
     }
 
     // --- EKSEKUSI JADWAL MASSAL ---
     public function applyBulkSchedule()
     {
+        $this->authorizeAcademic();
+
         $this->validate([
             'bulk_jadwal_ujian' => 'required|date',
             'bulk_lokasi_ujian' => 'required|string',
-            'selected' => 'required|array|min:1'
+            'selected' => 'required|array|min:1',
         ]);
 
         try {
@@ -122,7 +149,7 @@ class SeleksiManager extends Component
                     // Update Database
                     $p->update([
                         'jadwal_ujian' => $this->bulk_jadwal_ujian,
-                        'lokasi_ujian' => $this->bulk_lokasi_ujian
+                        'lokasi_ujian' => $this->bulk_lokasi_ujian,
                     ]);
 
                     // Kirim Notifikasi WA & Email (Try-Catch agar tidak membatalkan DB Transaction jika server WA down)
@@ -130,7 +157,7 @@ class SeleksiManager extends Component
                         try {
                             $p->user->notify(new ExamNotification('schedule', $p));
                         } catch (\Exception $e) {
-                            Logger::record('ERROR', 'WA Gagal', "Gagal kirim jadwal ke {$p->user->name}: " . $e->getMessage());
+                            Logger::record('ERROR', 'WA Gagal', "Gagal kirim jadwal ke {$p->user->name}: ".$e->getMessage());
                         }
                     }
                 }
@@ -145,16 +172,18 @@ class SeleksiManager extends Component
             // Ubah filter ke 'sudah_jadwal' agar admin bisa lihat hasilnya
             $this->filterStatus = 'sudah_jadwal';
 
-            session()->flash('message', "Sukses! $count peserta berhasil dijadwalkan" . ($this->send_wa_notification ? " & dinotifikasi via WA." : "."));
+            session()->flash('message', "Sukses! $count peserta berhasil dijadwalkan".($this->send_wa_notification ? ' & dinotifikasi via WA.' : '.'));
 
         } catch (\Exception $e) {
-            session()->flash('error', 'Terjadi kesalahan sistem saat menjadwalkan: ' . $e->getMessage());
+            session()->flash('error', 'Terjadi kesalahan sistem saat menjadwalkan: '.$e->getMessage());
         }
     }
 
     // --- SINGLE EDIT ---
     public function edit($id)
     {
+        $this->authorizeAcademic();
+
         $p = app(\App\Services\AcademicYearContext::class)
             ->apply(Pendaftar::query())
             ->findOrFail($id);
@@ -168,6 +197,8 @@ class SeleksiManager extends Component
 
     public function update()
     {
+        $this->authorizeAcademic();
+
         $this->validate([
             'jadwal_ujian' => 'nullable|date',
             'lokasi_ujian' => 'nullable|string',
@@ -180,7 +211,7 @@ class SeleksiManager extends Component
                 ->findOrFail($this->selectedPendaftarId);
 
             // Deteksi Pintar: Apa yang diubah oleh admin?
-            $isScheduleChanged = ($p->jadwal_ujian != $this->jadwal_ujian || $p->lokasi_ujian != $this->lokasi_ujian) && !empty($this->jadwal_ujian);
+            $isScheduleChanged = ($p->jadwal_ujian != $this->jadwal_ujian || $p->lokasi_ujian != $this->lokasi_ujian) && ! empty($this->jadwal_ujian);
             $isScoreChanged = ($p->nilai_ujian != $this->nilai_ujian) && $this->nilai_ujian > 0;
 
             // Simpan Perubahan
@@ -207,10 +238,10 @@ class SeleksiManager extends Component
             // Logger::record('UPDATE', 'Data Seleksi', "Memperbarui data ujian {$p->user->name}");
 
             $this->isModalOpen = false;
-            session()->flash('message', 'Data seleksi berhasil diperbarui' . (($isScheduleChanged || $isScoreChanged) && $this->send_wa_notification ? ' & notifikasi terkirim.' : '.'));
+            session()->flash('message', 'Data seleksi berhasil diperbarui'.(($isScheduleChanged || $isScoreChanged) && $this->send_wa_notification ? ' & notifikasi terkirim.' : '.'));
 
         } catch (\Exception $e) {
-            session()->flash('error', 'Gagal memperbarui data: ' . $e->getMessage());
+            session()->flash('error', 'Gagal memperbarui data: '.$e->getMessage());
         }
     }
 

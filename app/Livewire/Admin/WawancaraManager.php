@@ -2,27 +2,32 @@
 
 namespace App\Livewire\Admin;
 
-use Livewire\Component;
-use Livewire\WithPagination;
 use App\Models\Pendaftar;
+use App\Notifications\Admin\InterviewNotification;
 use App\Services\Logger;
 use Illuminate\Support\Facades\DB;
-use App\Notifications\Admin\InterviewNotification;
+use Livewire\Attributes\Url;
+use Livewire\Component;
+use Livewire\WithPagination;
 
 class WawancaraManager extends Component
 {
     use WithPagination;
 
+    #[Url(history: true)]
     public $search = '';
 
     // --- FITUR FILTER (SMART FILTER) ---
+    #[Url(history: true)]
     public $filterStatus = 'belum_jadwal'; // Default: Tampilkan yang belum dijadwalkan
 
     // --- FITUR BULK ACTION (AKSI MASSAL) ---
     public $selected = [];
+
     public $selectAll = false;
 
     public $bulk_jadwal_wawancara;
+
     public $bulk_pewawancara;
 
     // Fitur Toggle WA (Default Aktif)
@@ -30,10 +35,15 @@ class WawancaraManager extends Component
 
     // --- FITUR SINGLE EDIT ---
     public $selectedId;
+
     public $jadwal_wawancara;
+
     public $pewawancara;
+
     public $nilai_wawancara;
+
     public $catatan_wawancara;
+
     public $isModalOpen = false;
 
     // Reset jika pindah halaman/search/filter
@@ -41,10 +51,12 @@ class WawancaraManager extends Component
     {
         $this->resetSelection();
     }
+
     public function updatingSearch()
     {
         $this->resetSelection();
     }
+
     public function updatingFilterStatus()
     {
         $this->resetSelection();
@@ -57,10 +69,23 @@ class WawancaraManager extends Component
         $this->selectAll = false;
     }
 
+    /**
+     * Route middleware protects the page load; Livewire update requests need
+     * their own server-side role check.
+     */
+    private function authorizeAcademic(): void
+    {
+        abort_unless(
+            in_array(auth()->user()?->role, ['admin', 'akademik'], true),
+            403,
+            'Hanya admin atau staf akademik yang dapat mengelola wawancara.'
+        );
+    }
+
     public function updatedSelectAll($value)
     {
         if ($value) {
-            $this->selected = $this->getPendaftarQuery()->pluck('id')->map(fn($id) => (string) $id)->toArray();
+            $this->selected = $this->getPendaftarQuery()->pluck('id')->map(fn ($id) => (string) $id)->toArray();
         } else {
             $this->selected = [];
         }
@@ -83,7 +108,7 @@ class WawancaraManager extends Component
 
         if ($this->search) {
             $query->whereHas('user', function ($q) {
-                $q->where('name', 'like', '%' . $this->search . '%');
+                $q->where('name', 'like', '%'.$this->search.'%');
             });
         }
 
@@ -94,17 +119,19 @@ class WawancaraManager extends Component
     public function render()
     {
         return view('livewire.admin.wawancara-manager', [
-            'peserta' => $this->getPendaftarQuery()->paginate(10)
+            'peserta' => $this->getPendaftarQuery()->paginate(10),
         ])->layout('layouts.admin');
     }
 
     // --- EKSEKUSI JADWAL MASSAL ---
     public function applyBulkSchedule()
     {
+        $this->authorizeAcademic();
+
         $this->validate([
             'bulk_jadwal_wawancara' => 'required|date',
             'bulk_pewawancara' => 'required|string',
-            'selected' => 'required|array|min:1'
+            'selected' => 'required|array|min:1',
         ]);
 
         try {
@@ -125,7 +152,7 @@ class WawancaraManager extends Component
                         try {
                             $p->user->notify(new InterviewNotification('schedule', $p));
                         } catch (\Exception $e) {
-                            Logger::record('ERROR', 'WA Gagal', "Gagal kirim jadwal wawancara ke {$p->user->name}: " . $e->getMessage());
+                            Logger::record('ERROR', 'WA Gagal', "Gagal kirim jadwal wawancara ke {$p->user->name}: ".$e->getMessage());
                         }
                     }
                 }
@@ -145,15 +172,17 @@ class WawancaraManager extends Component
             // Pindah filter ke 'sudah_jadwal' agar admin bisa lihat hasilnya
             $this->filterStatus = 'sudah_jadwal';
 
-            session()->flash('message', "Sukses! $count peserta berhasil dijadwalkan" . ($this->send_wa_notification ? " & dinotifikasi via WA." : "."));
+            session()->flash('message', "Sukses! $count peserta berhasil dijadwalkan".($this->send_wa_notification ? ' & dinotifikasi via WA.' : '.'));
         } catch (\Exception $e) {
-            session()->flash('error', 'Terjadi kesalahan sistem saat menjadwalkan: ' . $e->getMessage());
+            session()->flash('error', 'Terjadi kesalahan sistem saat menjadwalkan: '.$e->getMessage());
         }
     }
 
     // --- SINGLE EDIT ---
     public function edit($id)
     {
+        $this->authorizeAcademic();
+
         $p = app(\App\Services\AcademicYearContext::class)
             ->apply(Pendaftar::query())
             ->findOrFail($id);
@@ -167,6 +196,8 @@ class WawancaraManager extends Component
 
     public function update()
     {
+        $this->authorizeAcademic();
+
         $this->validate([
             'jadwal_wawancara' => 'nullable|date',
             'pewawancara' => 'nullable|string',
@@ -179,7 +210,7 @@ class WawancaraManager extends Component
                 ->findOrFail($this->selectedId);
 
             // Deteksi Pintar: Apa yang diubah oleh admin?
-            $isScheduleChanged = ($p->jadwal_wawancara != $this->jadwal_wawancara || $p->pewawancara != $this->pewawancara) && !empty($this->jadwal_wawancara);
+            $isScheduleChanged = ($p->jadwal_wawancara != $this->jadwal_wawancara || $p->pewawancara != $this->pewawancara) && ! empty($this->jadwal_wawancara);
             $isScoreChanged = ($p->nilai_wawancara != $this->nilai_wawancara) && $this->nilai_wawancara > 0;
 
             $p->update([
@@ -209,9 +240,9 @@ class WawancaraManager extends Component
             // );
 
             $this->isModalOpen = false;
-            session()->flash('message', 'Data wawancara berhasil disimpan' . (($isScheduleChanged || $isScoreChanged) && $this->send_wa_notification ? ' & notifikasi terkirim.' : '.'));
+            session()->flash('message', 'Data wawancara berhasil disimpan'.(($isScheduleChanged || $isScoreChanged) && $this->send_wa_notification ? ' & notifikasi terkirim.' : '.'));
         } catch (\Exception $e) {
-            session()->flash('error', 'Gagal memperbarui data: ' . $e->getMessage());
+            session()->flash('error', 'Gagal memperbarui data: '.$e->getMessage());
         }
     }
 

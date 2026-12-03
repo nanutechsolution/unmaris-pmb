@@ -1,163 +1,127 @@
-<div class="p-6">
-    <div class="flex flex-col md:flex-row gap-8">
+<div class="adm-page">
+    <x-admin.page-header eyebrow="Master PMB" title="Gelombang Pendaftaran"
+        subtitle="Atur periode pendaftaran, tahun akademik, dan status buka/tutup gelombang." />
 
-        <!-- FORM INPUT (KIRI) -->
-        <div class="w-full md:w-1/3">
-            <div class="bg-white border-4 border-unmaris-blue shadow-neo rounded-xl p-6">
-                <h3 class="text-xl font-black text-unmaris-blue mb-1 uppercase">
-                    Buat Gelombang
-                </h3>
-                <p class="text-xs font-medium text-gray-500 mb-4">
-                    Gelombang baru tersimpan sebagai belum dibuka. Buka manual saat jadwalnya tiba.
-                </p>
+    @if (session()->has('message'))
+        <x-admin.alert type="success">{{ session('message') }}</x-admin.alert>
+    @endif
+    @if (session()->has('error'))
+        <x-admin.alert type="error">{{ session('error') }}</x-admin.alert>
+    @endif
 
-                @if (session()->has('message'))
-                    <div class="bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded mb-4 text-sm font-bold">
-                        {{ session('message') }}
-                    </div>
-                @endif
-
-                @if (session()->has('error'))
-                    <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4 text-sm font-bold">
-                        {{ session('error') }}
-                    </div>
-                @endif
-
-                <form wire:submit.prevent="store">
-                    <div class="mb-4">
-                        <label class="block text-sm font-bold text-unmaris-blue mb-1">Nama Gelombang</label>
-                        <input type="text" wire:model="nama_gelombang" placeholder="Contoh: Gelombang 1" class="w-full border-2 border-unmaris-blue rounded px-3 py-2 font-bold focus:shadow-neo transition-all outline-none">
-                        @error('nama_gelombang') <span class="text-red-500 text-xs font-bold">{{ $message }}</span> @enderror
+    <div class="grid gap-6 lg:grid-cols-3">
+        {{-- Form --}}
+        <div class="lg:col-span-1">
+            <x-admin.card title="Buat Gelombang" subtitle="Gelombang baru tersimpan sebagai belum dibuka.">
+                <form wire:submit.prevent="store" class="space-y-4">
+                    <div>
+                        <label class="adm-label">Nama gelombang</label>
+                        <input type="text" wire:model="nama_gelombang" class="adm-input" placeholder="Contoh: Gelombang 1">
+                        @error('nama_gelombang') <span class="adm-error">{{ $message }}</span> @enderror
                     </div>
 
-                    <div class="mb-4">
-                        <label class="block text-sm font-bold text-unmaris-blue mb-1">Tahun Akademik</label>
-                        <input type="text" wire:model="tahun_akademik" placeholder="Contoh: 2026/2027" class="w-full border-2 border-unmaris-blue rounded px-3 py-2 font-bold focus:shadow-neo transition-all outline-none">
-                        @error('tahun_akademik') <span class="text-red-500 text-xs font-bold">{{ $message }}</span> @enderror
+                    <div>
+                        <label class="adm-label">Tahun akademik</label>
+                        <input type="text" wire:model="tahun_akademik" class="adm-input" placeholder="2026/2027">
+                        @error('tahun_akademik') <span class="adm-error">{{ $message }}</span> @enderror
                     </div>
 
-                    <div class="mb-4">
-                        <label class="block text-sm font-bold text-unmaris-blue mb-1">Tanggal Mulai</label>
-                        <input type="date" wire:model="tgl_mulai" class="w-full border-2 border-unmaris-blue rounded px-3 py-2 font-bold focus:shadow-neo transition-all outline-none">
-                        @error('tgl_mulai') <span class="text-red-500 text-xs font-bold">{{ $message }}</span> @enderror
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="adm-label">Tanggal mulai</label>
+                            <input type="date" wire:model="tgl_mulai" class="adm-input">
+                            @error('tgl_mulai') <span class="adm-error">{{ $message }}</span> @enderror
+                        </div>
+                        <div>
+                            <label class="adm-label">Tanggal selesai</label>
+                            <input type="date" wire:model="tgl_selesai" class="adm-input">
+                            @error('tgl_selesai') <span class="adm-error">{{ $message }}</span> @enderror
+                        </div>
                     </div>
 
-                    <div class="mb-6">
-                        <label class="block text-sm font-bold text-unmaris-blue mb-1">Tanggal Selesai</label>
-                        <input type="date" wire:model="tgl_selesai" class="w-full border-2 border-unmaris-blue rounded px-3 py-2 font-bold focus:shadow-neo transition-all outline-none">
-                        @error('tgl_selesai') <span class="text-red-500 text-xs font-bold">{{ $message }}</span> @enderror
-                    </div>
-
-                    <button type="submit" class="w-full bg-unmaris-yellow hover:bg-yellow-400 text-unmaris-blue font-black py-2 px-4 rounded border-2 border-unmaris-blue shadow-neo hover:shadow-neo-hover hover:translate-x-[2px] hover:translate-y-[2px] transition-all">
-                        SIMPAN JADWAL
+                    <button type="submit" class="adm-btn-primary w-full">
+                        <x-admin.icon name="plus" class="h-4 w-4" />
+                        Simpan gelombang
                     </button>
                 </form>
-            </div>
+            </x-admin.card>
         </div>
 
-        <!-- LIST GELOMBANG (KANAN) -->
-        <div class="w-full md:w-2/3">
-            <div class="bg-white border-4 border-unmaris-blue shadow-neo rounded-xl p-6">
-                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
-                    <div>
-                        <h3 class="text-xl font-black text-unmaris-blue uppercase">
-                            Daftar Jadwal PMB
-                        </h3>
-                        <p class="text-xs font-medium text-gray-500">
-                            Seluruh riwayat tetap tersimpan. Status dihitung dari tanggal dan tombol buka/tutup.
-                        </p>
-                    </div>
-                    <span class="inline-flex w-fit items-center rounded-full bg-blue-50 px-3 py-1 text-xs font-black text-unmaris-blue">
-                        {{ $gelombangs->count() }} gelombang
-                    </span>
-                </div>
+        {{-- List --}}
+        <div class="lg:col-span-2">
+            <x-admin.card title="Daftar Gelombang" :subtitle="'Total ' . $gelombangs->count() . ' gelombang pada seluruh tahun akademik.'">
+                <div class="mb-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                    <select wire:model.live="filterTahunAkademik" class="adm-select text-xs" aria-label="Filter tahun akademik">
+                        <option value="">Semua tahun</option>
+                        @foreach ($tahunAkademikOptions as $option)
+                            <option value="{{ $option }}">{{ $option }}</option>
+                        @endforeach
+                    </select>
 
-                <!-- FILTER (SERVER-SIDE) -->
-                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 mb-4">
-                    <div>
-                        <label class="block text-[10px] font-black uppercase tracking-wide text-gray-500 mb-1">Tahun Akademik</label>
-                        <select wire:model.live="filterTahunAkademik" class="w-full border-2 border-unmaris-blue rounded px-2 py-1.5 text-xs font-bold">
-                            <option value="">Semua Tahun</option>
-                            @foreach ($tahunAkademikOptions as $option)
-                                <option value="{{ $option }}">{{ $option }}</option>
-                            @endforeach
-                        </select>
-                    </div>
+                    <select wire:model.live="filterStatus" class="adm-select text-xs" aria-label="Filter status gelombang">
+                        <option value="">Semua status</option>
+                        @foreach ($statusOptions as $value => $label)
+                            <option value="{{ $value }}">{{ $label }}</option>
+                        @endforeach
+                    </select>
 
-                    <div>
-                        <label class="block text-[10px] font-black uppercase tracking-wide text-gray-500 mb-1">Status</label>
-                        <select wire:model.live="filterStatus" class="w-full border-2 border-unmaris-blue rounded px-2 py-1.5 text-xs font-bold">
-                            <option value="">Semua Status</option>
-                            @foreach ($statusOptions as $value => $label)
-                                <option value="{{ $value }}">{{ $label }}</option>
-                            @endforeach
-                        </select>
-                    </div>
+                    <input type="search" wire:model.live.debounce.400ms="search" placeholder="Cari gelombang..."
+                        class="adm-input text-xs" aria-label="Cari gelombang">
 
-                    <div>
-                        <label class="block text-[10px] font-black uppercase tracking-wide text-gray-500 mb-1">Cari Gelombang</label>
-                        <input type="text" wire:model.live.debounce.400ms="search" placeholder="Nama gelombang..."
-                            class="w-full border-2 border-unmaris-blue rounded px-2 py-1.5 text-xs font-bold">
-                    </div>
-
-                    <div class="flex items-end">
-                        <button type="button" wire:click="resetFilters"
-                            class="w-full rounded border-2 border-gray-300 bg-gray-100 px-2 py-1.5 text-xs font-black text-gray-600 hover:bg-gray-200 transition">
-                            Reset Filter
-                        </button>
-                    </div>
+                    <button type="button" wire:click="resetFilters" class="adm-btn-secondary adm-btn-sm">
+                        Reset filter
+                    </button>
                 </div>
 
                 <div class="overflow-x-auto">
-                    <table class="w-full min-w-[820px] text-left border-collapse">
-                        <thead>
-                            <tr class="bg-blue-50 border-b-2 border-unmaris-blue text-unmaris-blue">
-                                <th class="p-3 font-black uppercase text-sm">Gelombang</th>
-                                <th class="p-3 font-black uppercase text-sm">Tahun Akademik</th>
-                                <th class="p-3 font-black uppercase text-sm">Periode</th>
-                                <th class="p-3 font-black uppercase text-sm text-center">Status</th>
-                                <th class="p-3 font-black uppercase text-sm text-right">Aksi</th>
+                    <table class="adm-table">
+                        <thead class="adm-thead">
+                            <tr>
+                                <th class="adm-th">Gelombang</th>
+                                <th class="adm-th">Tahun Akademik</th>
+                                <th class="adm-th">Periode</th>
+                                <th class="adm-th text-center">Status</th>
+                                <th class="adm-th text-right">Aksi</th>
                             </tr>
                         </thead>
-                        <tbody>
-                            @forelse($gelombangs as $g)
-                                <tr class="border-b border-gray-200 hover:bg-yellow-50 transition align-top">
-                                    <td class="p-3 font-bold text-unmaris-blue">
-                                        {{ $g->nama_gelombang }}
+                        <tbody class="divide-y divide-slate-100 bg-white">
+                            @forelse ($gelombangs as $g)
+                                <tr class="adm-tr align-top">
+                                    <td class="adm-td">
+                                        <p class="font-semibold text-slate-900">{{ $g->nama_gelombang }}</p>
                                     </td>
-                                    <td class="p-3">
-                                        <div class="flex items-center gap-1">
-                                            <input type="text"
-                                                wire:model="tahunAkademikPerGelombang.{{ $g->id }}"
-                                                placeholder="2026/2027"
-                                                class="w-28 border-2 border-unmaris-blue rounded px-2 py-1 text-xs font-bold">
+                                    <td class="adm-td">
+                                        <div class="flex items-center gap-1.5">
+                                            <input type="text" wire:model="tahunAkademikPerGelombang.{{ $g->id }}"
+                                                placeholder="2026/2027" class="adm-input w-28 px-2 py-1 text-xs">
                                             <button wire:click="saveTahunAkademik({{ $g->id }})"
-                                                class="text-xs font-black text-unmaris-blue underline">
+                                                class="text-xs font-semibold text-unmaris-blue hover:underline">
                                                 Simpan
                                             </button>
                                         </div>
                                         @error("tahunAkademikPerGelombang.{$g->id}")
-                                            <span class="text-red-500 text-[10px] font-bold">{{ $message }}</span>
+                                            <span class="adm-error">{{ $message }}</span>
                                         @enderror
                                     </td>
-                                    <td class="p-3 text-sm font-medium text-gray-600">
-                                        {{ $g->tgl_mulai->format('d M Y') }} <span class="font-bold">-</span> {{ $g->tgl_selesai->format('d M Y') }}
+                                    <td class="adm-td whitespace-nowrap text-slate-600">
+                                        {{ $g->tgl_mulai->format('d M Y') }}
+                                        <span class="text-slate-300">&ndash;</span>
+                                        {{ $g->tgl_selesai->format('d M Y') }}
                                     </td>
-                                    <td class="p-3 text-center">
-                                        <span class="inline-flex items-center rounded-full border px-3 py-1 text-[10px] font-black uppercase tracking-wide {{ $g->statusBadgeClasses() }}">
+                                    <td class="adm-td text-center">
+                                        <span class="inline-flex items-center rounded-full border px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide {{ $g->statusBadgeClasses() }}">
                                             {{ $g->statusLabel() }}
                                         </span>
                                     </td>
-                                    <td class="p-3 text-right">
-                                        <div class="flex flex-col items-end gap-1">
+                                    <td class="adm-td text-right">
+                                        <div class="flex flex-col items-end gap-1.5">
                                             <button wire:click="toggleActive({{ $g->id }})"
-                                                class="text-xs font-black px-3 py-1 rounded-full border-2 transition-all transform hover:scale-105
-                                                {{ $g->is_active
-                                                    ? 'bg-unmaris-green text-white border-green-700 shadow-sm'
-                                                    : 'bg-gray-200 text-gray-600 border-gray-400' }}">
-                                                {{ $g->is_active ? 'TUTUP' : 'BUKA' }}
+                                                class="adm-btn-sm adm-btn {{ $g->is_active ? 'bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-200 hover:bg-emerald-100' : 'bg-slate-100 text-slate-600 ring-1 ring-inset ring-slate-200 hover:bg-slate-200' }}">
+                                                {{ $g->is_active ? 'Tutup' : 'Buka' }}
                                             </button>
-                                            <button wire:click="delete({{ $g->id }})" onclick="return confirm('Hapus gelombang ini?')" class="text-red-500 hover:text-red-700 font-bold text-xs underline">
+                                            <button wire:click="delete({{ $g->id }})"
+                                                wire:confirm="Hapus gelombang {{ $g->nama_gelombang }}? Tindakan ini tidak dapat dibatalkan."
+                                                class="text-xs font-medium text-red-600 hover:underline">
                                                 Hapus
                                             </button>
                                         </div>
@@ -165,21 +129,22 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="5" class="p-6 text-center text-gray-500 font-bold italic">
-                                        @if ($filterTahunAkademik !== '' || $filterStatus !== '' || $search !== '')
-                                            Tidak ada gelombang yang cocok dengan filter.
-                                            <button type="button" wire:click="resetFilters" class="text-unmaris-blue underline not-italic">Reset filter</button>
-                                        @else
-                                            Belum ada jadwal gelombang. Silakan buat baru.
-                                        @endif
+                                    <td colspan="5">
+                                        <x-admin.empty-state icon="calendar" title="Tidak ada gelombang"
+                                            description="Belum ada gelombang yang cocok dengan filter saat ini.">
+                                            <x-slot:action>
+                                                <button type="button" wire:click="resetFilters" class="adm-btn-secondary adm-btn-sm">
+                                                    Reset filter
+                                                </button>
+                                            </x-slot:action>
+                                        </x-admin.empty-state>
                                     </td>
                                 </tr>
                             @endforelse
                         </tbody>
                     </table>
                 </div>
-            </div>
+            </x-admin.card>
         </div>
-
     </div>
 </div>

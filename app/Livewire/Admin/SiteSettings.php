@@ -2,26 +2,33 @@
 
 namespace App\Livewire\Admin;
 
-use Livewire\Component;
 use App\Models\SiteSetting;
 use App\Models\StudyProgram;
 use Illuminate\Support\Facades\Http;
+use Livewire\Component;
 
 class SiteSettings extends Component
 {
-    public $nama_kampus, $singkatan_kampus, $alamat_kampus;
+    public $nama_kampus;
+
+    public $singkatan_kampus;
+
+    public $alamat_kampus;
+
     public $biaya_pendaftaran;
 
     // Ganti field bank single menjadi array
     public $bank_accounts = [];
 
-    public $no_wa_admin, $email_admin;
+    public $no_wa_admin;
+
+    public $email_admin;
 
     public $admin_contacts = [];
 
     public function mount()
     {
-        $setting = SiteSetting::first();
+        $setting = SiteSetting::first() ?? new SiteSetting;
 
         $this->nama_kampus = $setting->nama_kampus;
         $this->singkatan_kampus = $setting->singkatan_kampus;
@@ -37,20 +44,20 @@ class SiteSettings extends Component
                 [
                     'bank' => $setting->nama_bank ?? 'BRI',
                     'rekening' => $setting->nomor_rekening ?? '',
-                    'atas_nama' => $setting->atas_nama_rekening ?? ''
-                ]
+                    'atas_nama' => $setting->atas_nama_rekening ?? '',
+                ],
             ];
         }
 
-        if (!empty($setting->admin_contacts)) {
+        if (! empty($setting->admin_contacts)) {
             $this->admin_contacts = $setting->admin_contacts;
         } else {
             // Fallback: Ambil dari kolom lama jika JSON kosong
             $this->admin_contacts = [
                 [
                     'name' => 'Admin Utama',
-                    'phone' => $setting->no_wa_admin ?? '628...'
-                ]
+                    'phone' => $setting->no_wa_admin ?? '628...',
+                ],
             ];
         }
 
@@ -80,7 +87,7 @@ class SiteSettings extends Component
         $this->bank_accounts = array_values($this->bank_accounts); // Re-index array
     }
 
-   public function update()
+    public function update()
     {
         $this->validate([
             'nama_kampus' => 'required|string',
@@ -89,7 +96,7 @@ class SiteSettings extends Component
             'bank_accounts.*.rekening' => 'required|string',
             'bank_accounts.*.atas_nama' => 'required|string',
             'no_wa_admin' => 'required|string', // Validasi untuk data legacy
-            
+
             // Validasi array kontak
             'admin_contacts.*.name' => 'required',
             'admin_contacts.*.phone' => 'required|numeric',
@@ -109,10 +116,10 @@ class SiteSettings extends Component
             'singkatan_kampus' => $this->singkatan_kampus,
             'alamat_kampus' => $this->alamat_kampus,
             'biaya_pendaftaran' => $this->biaya_pendaftaran,
-            
-            'bank_accounts' => $this->bank_accounts, 
+
+            'bank_accounts' => $this->bank_accounts,
             'admin_contacts' => $this->admin_contacts, // <--- PINDAHKAN KE SINI
-            
+
             'no_wa_admin' => $this->no_wa_admin,
             'email_admin' => $this->email_admin,
         ]);
@@ -125,12 +132,11 @@ class SiteSettings extends Component
         return view('livewire.admin.site-settings')->layout('layouts.admin');
     }
 
-
     public function syncProdi()
     {
         try {
             // URL API SIAKAD (Sesuaikan port jika perlu)
-            $urlSiakad = config('services.siakad.url') . '/api/v1/ref/prodi';
+            $urlSiakad = config('services.siakad.url').'/api/v1/ref/prodi';
             // Panggil API
             $response = Http::get($urlSiakad);
 
@@ -152,10 +158,10 @@ class SiteSettings extends Component
 
                 session()->flash('message', "Sukses! $count Program Studi berhasil disinkronisasi dari SIAKAD.");
             } else {
-                session()->flash('error', 'Gagal menghubungi SIAKAD. Status: ' . $response->status());
+                session()->flash('error', 'Gagal menghubungi SIAKAD. Status: '.$response->status());
             }
         } catch (\Exception $e) {
-            session()->flash('error', 'Koneksi Gagal: Pastikan Server SIAKAD Hidup. (' . $e->getMessage() . ')');
+            session()->flash('error', 'Koneksi Gagal: Pastikan Server SIAKAD Hidup. ('.$e->getMessage().')');
         }
     }
 }

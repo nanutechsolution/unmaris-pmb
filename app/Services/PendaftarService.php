@@ -2,42 +2,41 @@
 
 namespace App\Services;
 
+use App\Models\AcademicHistory;
+use App\Models\Document;
+use App\Models\FamilyInfo;
+use App\Models\Payment;
 use App\Models\Pendaftar;
 use App\Models\PersonalInfo;
-use App\Models\AcademicHistory;
-use App\Models\FamilyInfo;
-use App\Models\Document;
 use App\Models\SelectionResult;
 use App\Models\StatusTracking;
-use App\Models\Payment;
+use App\Rules\KeluargaRule;
 use App\Rules\NikRule;
 use App\Rules\NisnRule;
-use App\Rules\TahunLulusRule;
-use App\Rules\KeluargaRule;
 use App\Rules\PaymentRule;
 use App\Rules\SelectionRule;
+use App\Rules\TahunLulusRule;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
-use Exception;
 
 /**
  * Service layer for Pendaftar aggregate root business logic.
- * 
+ *
  * Provides centralized business rules for all pendaftar operations,
  * maintaining backward compatibility while enforcing single write path.
- * 
+ *
  * @see \App\Policies\PendaftarPolicy Authorization boundary
  */
 class PendaftarService
 {
     /**
      * Create a new pendaftar with all associated data.
-     * 
+     *
      * All data is written through aggregate root tables with pendaftars
      * bridge columns retained for backward compatibility.
-     * 
-     * @param array $data Validated input data from controller/Livewire
+     *
+     * @param  array  $data  Validated input data from controller/Livewire
      * @return Pendaftar The created pendaftar instance
+     *
      * @throws \Exception Jika validasi gagal
      */
     public function createPendaftar(array $data): Pendaftar
@@ -48,7 +47,7 @@ class PendaftarService
         $this->validasiKeluarga($data);
         $this->validasiPembayaran($data);
         $this->validasiSeleksi($data);
-        
+
         return DB::transaction(function () use ($data) {
             // 1. Create PersonalInfo (personal identity)
             $personalInfo = PersonalInfo::create([
@@ -157,17 +156,17 @@ class PendaftarService
 
     /**
      * Update pendaftar status with business rule validation.
-     * 
+     *
      * Validates that status transitions are allowed based on current state.
-    * 
-     * @param int $id Pendaftar ID
-     * @param string $newStatus New status value
-     * @param string $changedBy Role/user performing the change
+     *
+     * @param  int  $id  Pendaftar ID
+     * @param  string  $newStatus  New status value
+     * @param  string  $changedBy  Role/user performing the change
      * @return array ['success' => bool, 'pendaftar' => Pendaftar, 'message' => string]
      */
     public function updateStatus(int $id, string $newStatus, string $changedBy = 'admin'): array
     {
-        return DB::transaction(function () use ($id, $newStatus, $changedBy) {
+        return DB::transaction(function () use ($id, $newStatus) {
             $pendaftar = Pendaftar::with(['statusTracking', 'payment'])->findOrFail($id);
             $statusTracking = $pendaftar->statusTracking;
 
@@ -177,7 +176,7 @@ class PendaftarService
                 $newStatus
             );
 
-            if (!in_array($newStatus, $allowedTransitions)) {
+            if (! in_array($newStatus, $allowedTransitions)) {
                 throw new \Exception(
                     "Transisi status dari {$statusTracking->status_pendaftaran} ke {$newStatus} tidak diizinkan"
                 );
@@ -209,7 +208,7 @@ class PendaftarService
             return [
                 'success' => true,
                 'pendaftar' => $pendaftar,
-                'message' => "Status pendaftaran BERHASIL diperbarui menjadi {$newStatus}"
+                'message' => "Status pendaftaran BERHASIL diperbarui menjadi {$newStatus}",
             ];
         });
     }
@@ -217,8 +216,8 @@ class PendaftarService
     /**
      * Get allowed status transitions based on current state.
      *
-     * @param string $currentCurrent Current status
-     * @param string $target Target status
+     * @param  string  $currentCurrent  Current status
+     * @param  string  $target  Target status
      * @return array List of allowed target statuses
      */
     private function getAllowedStatusTransitions(string $current, string $target): array
@@ -247,8 +246,8 @@ class PendaftarService
     /**
      * Update payment status with validation.
      *
-     * @param int $id Pendaftar ID
-     * @param string $newStatus New payment status
+     * @param  int  $id  Pendaftar ID
+     * @param  string  $newStatus  New payment status
      * @return array ['success' => bool, 'pendaftar' => Pendaftar, 'message' => string]
      */
     public function updatePaymentStatus(int $id, string $newStatus): array
@@ -268,7 +267,7 @@ class PendaftarService
                 'reject',
             ];
 
-            if (!in_array($newStatus, $validStatuses)) {
+            if (! in_array($newStatus, $validStatuses)) {
                 throw new \Exception("Status pembayaran '{$newStatus}' tidak valid");
             }
 
@@ -283,17 +282,17 @@ class PendaftarService
             return [
                 'success' => true,
                 'pendaftar' => $pendaftar,
-                'message' => "Status pembayaran BERHASIL diperbarui menjadi {$newStatus}"
+                'message' => "Status pembayaran BERHASIL diperbarui menjadi {$newStatus}",
             ];
         });
     }
 
     /**
      * Submit pendaftaran (step 4 finalization).
-     * 
+     *
      * Validates completeness before submission.
-     * 
-     * @param int $id Pendaftar ID
+     *
+     * @param  int  $id  Pendaftar ID
      * @return array ['success' => bool, 'pendaftar' => Pendaftar, 'message' => string]
      */
     public function submitPendaftar(int $id): array
@@ -336,7 +335,7 @@ class PendaftarService
                 $errors[] = 'Transkrip wajib diunggah';
             }
 
-            if (!empty($errors)) {
+            if (! empty($errors)) {
                 throw new \Exception(implode(', ', $errors));
             }
 
@@ -352,7 +351,7 @@ class PendaftarService
             return [
                 'success' => true,
                 'pendaftar' => $pendaftar,
-                'message' => 'Pendaftaran berhasil disubmit untuk verifikasi'
+                'message' => 'Pendaftaran berhasil disubmit untuk verifikasi',
             ];
         });
     }
@@ -360,8 +359,8 @@ class PendaftarService
     /**
      * Update personal info data.
      *
-     * @param int $pendaftarId Pendaftar ID
-     * @param array $data Personal info data
+     * @param  int  $pendaftarId  Pendaftar ID
+     * @param  array  $data  Personal info data
      * @return array ['success' => bool, 'pendaftar' => Pendaftar, 'message' => string]
      */
     public function updatePersonalInfo(int $pendaftarId, array $data): array
@@ -384,7 +383,7 @@ class PendaftarService
             return [
                 'success' => true,
                 'pendaftar' => $pendaftar,
-                'message' => 'Data pribadi berhasil diperbarui'
+                'message' => 'Data pribadi berhasil diperbarui',
             ];
         });
     }
@@ -392,8 +391,8 @@ class PendaftarService
     /**
      * Update academic history data.
      *
-     * @param int $pendaftarId Pendaftar ID
-     * @param array $data Academic history data
+     * @param  int  $pendaftarId  Pendaftar ID
+     * @param  array  $data  Academic history data
      * @return array ['success' => bool, 'pendaftar' => Pendaftar, 'message' => string]
      */
     public function updateAcademicHistory(int $pendaftarId, array $data): array
@@ -416,7 +415,7 @@ class PendaftarService
             return [
                 'success' => true,
                 'pendaftar' => $pendaftar,
-                'message' => 'Riwayat akademik berhasil diperbarui'
+                'message' => 'Riwayat akademik berhasil diperbarui',
             ];
         });
     }
@@ -424,8 +423,8 @@ class PendaftarService
     /**
      * Update family info data.
      *
-     * @param int $pendaftarId Pendaftar ID
-     * @param array $data Family info data
+     * @param  int  $pendaftarId  Pendaftar ID
+     * @param  array  $data  Family info data
      * @return array ['success' => bool, 'pendaftar' => Pendaftar, 'message' => string]
      */
     public function updateFamilyInfo(int $pendaftarId, array $data): array
@@ -450,7 +449,7 @@ class PendaftarService
             return [
                 'success' => true,
                 'pendaftar' => $pendaftar,
-                'message' => 'Data keluarga berhasil diperbarui'
+                'message' => 'Data keluarga berhasil diperbarui',
             ];
         });
     }
@@ -458,8 +457,8 @@ class PendaftarService
     /**
      * Update document data.
      *
-     * @param int $pendaftarId Pendaftar ID
-     * @param array $data Document data
+     * @param  int  $pendaftarId  Pendaftar ID
+     * @param  array  $data  Document data
      * @return array ['success' => bool, 'pendaftar' => Pendaftar, 'message' => string]
      */
     public function updateDocument(int $pendaftarId, array $data): array
@@ -482,7 +481,7 @@ class PendaftarService
             return [
                 'success' => true,
                 'pendaftar' => $pendaftar,
-                'message' => 'Data dokumen berhasil diperbarui'
+                'message' => 'Data dokumen berhasil diperbarui',
             ];
         });
     }
@@ -490,8 +489,8 @@ class PendaftarService
     /**
      * Update selection result data.
      *
-     * @param int $pendaftarId Pendaftar ID
-     * @param array $data Selection result data
+     * @param  int  $pendaftarId  Pendaftar ID
+     * @param  array  $data  Selection result data
      * @return array ['success' => bool, 'pendaftar' => Pendaftar, 'message' => string]
      */
     public function updateSelectionResult(int $pendaftarId, array $data): array
@@ -514,7 +513,7 @@ class PendaftarService
             return [
                 'success' => true,
                 'pendaftar' => $pendaftar,
-                'message' => 'Hasil seleksi berhasil diperbarui'
+                'message' => 'Hasil seleksi berhasil diperbarui',
             ];
         });
     }
@@ -522,8 +521,8 @@ class PendaftarService
     /**
      * Update status tracking data.
      *
-     * @param int $pendaftarId Pendaftar ID
-     * @param array $data Status tracking data
+     * @param  int  $pendaftarId  Pendaftar ID
+     * @param  array  $data  Status tracking data
      * @return array ['success' => bool, 'pendaftar' => Pendaftar, 'message' => string]
      */
     public function updateStatusTracking(int $pendaftarId, array $data): array
@@ -542,7 +541,7 @@ class PendaftarService
             return [
                 'success' => true,
                 'pendaftar' => $pendaftar,
-                'message' => 'Status tracking berhasil diperbarui'
+                'message' => 'Status tracking berhasil diperbarui',
             ];
         });
     }
@@ -550,8 +549,8 @@ class PendaftarService
     /**
      * Update payment data.
      *
-     * @param int $pendaftarId Pendaftar ID
-     * @param array $data Payment data
+     * @param  int  $pendaftarId  Pendaftar ID
+     * @param  array  $data  Payment data
      * @return array ['success' => bool, 'pendaftar' => Pendaftar, 'message' => string]
      */
     public function updatePayment(int $pendaftarId, array $data): array
@@ -570,17 +569,17 @@ class PendaftarService
             return [
                 'success' => true,
                 'pendaftar' => $pendaftar,
-                'message' => 'Data pembayaran berhasil diperbarui'
+                'message' => 'Data pembayaran berhasil diperbarui',
             ];
         });
     }
 
     /**
      * Lock pendaftar data (finalization).
-     * 
+     *
      * Markas data sudah final dan tidak dapat diubah.
-     * 
-     * @param int $id Pendaftar ID
+     *
+     * @param  int  $id  Pendaftar ID
      * @return array ['success' => bool, 'pendaftar' => Pendaftar, 'message' => string]
      */
     public function lockPendaftar(int $id): array
@@ -599,7 +598,7 @@ class PendaftarService
             return [
                 'success' => true,
                 'pendaftar' => $pendaftar,
-                'message' => 'Data pendaftar berhasil dikunci (finalisasi)'
+                'message' => 'Data pendaftar berhasil dikunci (finalisasi)',
             ];
         });
     }
@@ -607,19 +606,20 @@ class PendaftarService
     /**
      * Check if pendaftar can be modified (not locked).
      *
-     * @param int $id Pendaftar ID
+     * @param  int  $id  Pendaftar ID
      * @return bool True if can be modified
      */
     public function canModify(int $id): bool
     {
         $pendaftar = Pendaftar::find($id);
-        return $pendaftar && !$pendaftar->is_locked;
+
+        return $pendaftar && ! $pendaftar->is_locked;
     }
 
     /**
      * Get pendaftar summary data for display.
      *
-     * @param int $id Pendaftar ID
+     * @param  int  $id  Pendaftar ID
      * @return array Summary data
      */
     public function getSummary(int $id): array
@@ -635,39 +635,39 @@ class PendaftarService
             'status_pembayaran' => $pendaftar->status_pembayaran,
             'is_locked' => $pendaftar->is_locked,
             'is_synced' => $pendaftar->is_synced,
-            'nilai_ujian' => $pendaftar->academicHistory->nilai_ujian,
-            'nilai_wawancara' => $pendaftar->academicHistory->nilai_wawancara,
-            'prodi_diterima' => $pendaftar->academicHistory->prodi_diterima,
-            'nominal_pembayaran' => $pendaftar->payment->nominal,
-            'status_ayah' => $pendaftar->familyInfo->status_ayah,
-            'status_ibu' => $pendaftar->familyInfo->status_ibu,
-            'jenis_dokumen' => $pendaftar->documents->jenis_dokumen,
-            'doc_status' => $pendaftar->documents->doc_status,
+            'nilai_ujian' => $pendaftar->selectionResult?->nilai_ujian,
+            'nilai_wawancara' => $pendaftar->selectionResult?->nilai_wawancara,
+            'prodi_diterima' => $pendaftar->academicHistory?->prodi_diterima ?? $pendaftar->prodi_diterima,
+            'nominal_pembayaran' => $pendaftar->payment?->nominal,
+            'status_ayah' => $pendaftar->familyInfo?->status_ayah,
+            'status_ibu' => $pendaftar->familyInfo?->status_ibu,
+            'jenis_dokumen' => $pendaftar->documents?->jenis_dokumen,
+            'doc_status' => $pendaftar->documents?->doc_status,
         ];
     }
 
     /**
      * Validasi NIK dan NISN.
      *
-     * @param array $data Data pendaftar
-     * @return void
+     * @param  array  $data  Data pendaftar
+     *
      * @throws \Exception Jika validasi gagal
      */
     private function validasiNikNisn(array $data): void
     {
         // Validasi NIK
         if (isset($data['nik'])) {
-            $nikRule = new NikRule();
+            $nikRule = new NikRule;
             $nikRule->validate('nik', $data['nik'], function ($message) {
-                throw new \Exception('Validasi NIK gagal: ' . $message);
+                throw new \Exception('Validasi NIK gagal: '.$message);
             });
         }
-        
+
         // Validasi NISN
         if (isset($data['nisn'])) {
-            $nisnRule = new NisnRule();
+            $nisnRule = new NisnRule;
             $nisnRule->validate('nisn', $data['nisn'], function ($message) {
-                throw new \Exception('Validasi NISN gagal: ' . $message);
+                throw new \Exception('Validasi NISN gagal: '.$message);
             });
         }
     }
@@ -675,16 +675,16 @@ class PendaftarService
     /**
      * Validasi tahun lulus.
      *
-     * @param array $data Data pendaftar
-     * @return void
+     * @param  array  $data  Data pendaftar
+     *
      * @throws \Exception Jika validasi gagal
      */
     private function validasiTahunLulus(array $data): void
     {
         if (isset($data['tahun_lulus'])) {
-            $tahunLulusRule = new TahunLulusRule();
+            $tahunLulusRule = new TahunLulusRule;
             $tahunLulusRule->validate('tahun_lulus', $data['tahun_lulus'], function ($message) {
-                throw new \Exception('Validasi tahun lulus gagal: ' . $message);
+                throw new \Exception('Validasi tahun lulus gagal: '.$message);
             });
         }
     }
@@ -692,39 +692,39 @@ class PendaftarService
     /**
      * Validasi data keluarga.
      *
-     * @param array $data Data pendaftar
-     * @return void
+     * @param  array  $data  Data pendaftar
+     *
      * @throws \Exception Jika validasi gagal
      */
     private function validasiKeluarga(array $data): void
     {
         if (isset($data['status_ayah'])) {
             KeluargaRule::validateStatusOrtu($data['status_ayah'], function ($message) {
-                throw new \Exception('Validasi status ayah gagal: ' . $message);
+                throw new \Exception('Validasi status ayah gagal: '.$message);
             });
             KeluargaRule::validateNikOrtu($data['nik_ayah'] ?? null, function ($message) {
-                throw new \Exception('Validasi NIK ayah gagal: ' . $message);
+                throw new \Exception('Validasi NIK ayah gagal: '.$message);
             }, $data['status_ayah'] ?? '');
         }
-        
+
         if (isset($data['status_ibu'])) {
             KeluargaRule::validateStatusOrtu($data['status_ibu'], function ($message) {
-                throw new \Exception('Validasi status ibu gagal: ' . $message);
+                throw new \Exception('Validasi status ibu gagal: '.$message);
             });
             KeluargaRule::validateNikOrtu($data['nik_ibu'] ?? null, function ($message) {
-                throw new \Exception('Validasi NIK ibu gagal: ' . $message);
+                throw new \Exception('Validasi NIK ibu gagal: '.$message);
             }, $data['status_ibu'] ?? '');
         }
-        
+
         if (isset($data['pekerjaan_ayah'])) {
             KeluargaRule::validatePekerjaan($data['pekerjaan_ayah'], function ($message) {
-                throw new \Exception('Validasi pekerjaan ayah gagal: ' . $message);
+                throw new \Exception('Validasi pekerjaan ayah gagal: '.$message);
             });
         }
-        
+
         if (isset($data['pekerjaan_ibu'])) {
             KeluargaRule::validatePekerjaan($data['pekerjaan_ibu'], function ($message) {
-                throw new \Exception('Validasi pekerjaan ibu gagal: ' . $message);
+                throw new \Exception('Validasi pekerjaan ibu gagal: '.$message);
             });
         }
     }
@@ -732,28 +732,28 @@ class PendaftarService
     /**
      * Validasi data pembayaran.
      *
-     * @param array $data Data pendaftar
-     * @return void
+     * @param  array  $data  Data pendaftar
+     *
      * @throws \Exception Jika validasi gagal
      */
     private function validasiPembayaran(array $data): void
     {
         if (isset($data['nominal'])) {
-            $paymentRule = new PaymentRule();
+            $paymentRule = new PaymentRule;
             $paymentRule::validateNominal($data['nominal'], function ($message) {
-                throw new \Exception('Validasi nominal pembayaran gagal: ' . $message);
+                throw new \Exception('Validasi nominal pembayaran gagal: '.$message);
             });
         }
-        
+
         if (isset($data['reference'])) {
             $paymentRule::validateReference($data['reference'], function ($message) {
-                throw new \Exception('Validasi reference pembayaran gagal: ' . $message);
+                throw new \Exception('Validasi reference pembayaran gagal: '.$message);
             }, $data['user_id'] ?? null);
         }
-        
+
         if (isset($data['status_pembayaran'])) {
             $paymentRule::validateStatusPembayaran($data['status_pembayaran'], function ($message) {
-                throw new \Exception('Validasi status pembayaran gagal: ' . $message);
+                throw new \Exception('Validasi status pembayaran gagal: '.$message);
             });
         }
     }
@@ -761,8 +761,8 @@ class PendaftarService
     /**
      * Validasi data seleksi.
      *
-     * @param array $data Data pendaftar
-     * @return void
+     * @param  array  $data  Data pendaftar
+     *
      * @throws \Exception Jika validasi gagal
      */
     private function validasiSeleksi(array $data): void
@@ -770,17 +770,17 @@ class PendaftarService
         // Validasi nilai ujian dan wawancara
         $nilaiUjian = $data['nilai_ujian'] ?? null;
         $nilaiWawancara = $data['nilai_wawancara'] ?? null;
-        
+
         SelectionRule::validateNilaiUjian($nilaiUjian, function ($message) {
-            throw new \Exception('Validasi nilai ujian gagal: ' . $message);
+            throw new \Exception('Validasi nilai ujian gagal: '.$message);
         });
         SelectionRule::validateNilaiWawancara($nilaiWawancara, function ($message) {
-            throw new \Exception('Validasi nilai wawancara gagal: ' . $message);
+            throw new \Exception('Validasi nilai wawancara gagal: '.$message);
         });
-        
+
         // Validasi bahwa setidaknya ada satu nilai
         SelectionRule::validateAtLeastOneScore($nilaiUjian, $nilaiWawancara, function ($message) {
-            throw new \Exception('Validasi skor seleksi gagal: ' . $message);
+            throw new \Exception('Validasi skor seleksi gagal: '.$message);
         });
     }
 }

@@ -6,79 +6,112 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
-    <title>{{ config('app.name', 'Admin UNMARIS') }}</title>
+    <title>{{ $title ?? 'PMB UNMARIS' }} &middot; Panel Admin</title>
 
-    <!-- Fonts -->
     <link rel="preconnect" href="https://fonts.bunny.net">
-    <link href="https://fonts.bunny.net/css?family=figtree:400,500,600,700,800,900&display=swap" rel="stylesheet" />
-
-    <!-- Scripts -->
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
-
-    {{-- logo --}}
+    <link href="https://fonts.bunny.net/css?family=figtree:400,500,600,700,800&display=swap" rel="stylesheet" />
     <link rel="icon" type="image/png" href="{{ asset('images/logo.png') }}" />
 
+    @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @stack('styles')
 </head>
 
-<body class="font-sans antialiased bg-gray-100">
-    <!-- Root x-data untuk mengontrol state sidebar -->
-    <div x-data="{ sidebarOpen: false }" class="min-h-screen flex relative ">
+<body class="font-sans antialiased">
+    <div x-data="{ sidebarOpen: false }" class="adm-shell">
 
-        <!-- MOBILE OVERLAY (Layar Gelap saat sidebar buka) -->
-        <div x-show="sidebarOpen" @click="sidebarOpen = false"
-            x-transition:enter="transition-opacity ease-linear duration-300" x-transition:enter-start="opacity-0"
-            x-transition:enter-end="opacity-100" x-transition:leave="transition-opacity ease-linear duration-300"
+        {{-- Mobile overlay --}}
+        <div x-show="sidebarOpen" x-cloak @click="sidebarOpen = false"
+            x-transition:enter="transition-opacity ease-linear duration-200" x-transition:enter-start="opacity-0"
+            x-transition:enter-end="opacity-100" x-transition:leave="transition-opacity ease-linear duration-200"
             x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0"
-            class="fixed inset-0 bg-black/50 z-40 md:hidden" style="display: none;">
-        </div>
+            class="fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-[1px] lg:hidden"></div>
 
-        <!-- SIDEBAR COMPONENT -->
-        <!-- Kita akan handle logic responsive di dalam component ini -->
         <x-admin-sidebar />
 
-        <!-- Main Content Area -->
-        <!-- Ubah margin-left: Mobile=0 (ml-0), Desktop=64 (md:ml-64) -->
-        <div class="flex-1 w-full ml-0 md:ml-64 transition-all duration-300">
+        <div class="flex min-h-screen flex-col lg:pl-64">
 
-            <!-- Topbar -->
-            <header
-                class="bg-white border-b-4 border-black shadow-sm h-16 flex items-center justify-between px-4 md:px-8 sticky top-0 z-30">
-
-                <!-- HAMBURGER BUTTON (Hanya Muncul di Mobile) -->
-                <button @click="sidebarOpen = !sidebarOpen"
-                    class="md:hidden text-unmaris-blue focus:outline-none hover:text-yellow-500 transition">
-                    <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3"
-                            d="M4 6h16M4 12h16M4 18h16"></path>
-                    </svg>
+            <header class="adm-topbar">
+                <button type="button" @click="sidebarOpen = true"
+                    class="-ml-1 rounded-lg p-2 text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 lg:hidden"
+                    aria-label="Buka menu">
+                    <x-admin.icon name="menu" class="h-5 w-5" />
                 </button>
 
-                <h2 class="font-black text-lg md:text-xl text-unmaris-blue uppercase tracking-tight ml-2 md:ml-0">
-                    {{ $header ?? 'Dashboard Area' }}
-                </h2>
+                <div class="min-w-0 flex-1">
+                    @if (isset($header))
+                        <div class="truncate text-sm font-semibold text-slate-900">{{ $header }}</div>
+                    @else
+                        <div class="hidden items-center gap-2 text-sm text-slate-500 sm:flex">
+                            <span class="font-semibold text-slate-900">Penerimaan Mahasiswa Baru</span>
+                            <span class="text-slate-300">/</span>
+                            <span class="truncate">{{ $section ?? 'Panel Admin' }}</span>
+                        </div>
+                        <span class="text-sm font-semibold text-slate-900 sm:hidden">PMB UNMARIS</span>
+                    @endif
+                </div>
 
-                <div class="flex items-center gap-2 md:gap-4">
-                    {{-- Academic year context selector (admin scope) --}}
+                <div class="flex shrink-0 items-center gap-2 sm:gap-3">
                     @include('partials.academic-year-context')
 
-                    <div class="text-right hidden md:block">
-                        <div class="font-black text-sm text-unmaris-blue">{{ Auth::user()->name }}</div>
-                        <div class="text-xs font-bold text-gray-500 uppercase">Administrator</div>
-                    </div>
-                    <div
-                        class="h-8 w-8 md:h-10 md:w-10 rounded-full bg-unmaris-yellow border-2 border-black shadow-neo-sm overflow-hidden">
-                        <img src="https://ui-avatars.com/api/?name={{ Auth::user()->name }}&background=facc15&color=1e3a8a"
-                            alt="Admin">
+                    <div class="hidden h-8 w-px bg-slate-200 sm:block"></div>
+
+                    <div x-data="{ open: false }" @click.outside="open = false" class="relative">
+                        <button type="button" @click="open = !open"
+                            class="flex items-center gap-2 rounded-lg p-1 pr-1.5 transition hover:bg-slate-100"
+                            :aria-expanded="open" aria-haspopup="menu">
+                            <x-admin.avatar :name="auth()->user()->name ?? 'Admin'" size="sm" />
+                            <span class="hidden text-left sm:block">
+                                <span class="block max-w-[140px] truncate text-xs font-semibold text-slate-800">
+                                    {{ auth()->user()->name ?? 'Admin' }}
+                                </span>
+                                <span class="block text-[10px] font-medium uppercase tracking-wide text-slate-400">
+                                    {{ auth()->user()->role ?? 'admin' }}
+                                </span>
+                            </span>
+                            <x-admin.icon name="chevron-down" class="hidden h-4 w-4 text-slate-400 sm:block" />
+                        </button>
+
+                        <div x-show="open" x-cloak x-transition.origin.top.right
+                            class="adm-user-menu" role="menu">
+                            <div class="border-b border-slate-100 px-4 py-3">
+                                <p class="truncate text-sm font-semibold text-slate-900">{{ auth()->user()->name ?? 'Admin' }}</p>
+                                <p class="truncate text-xs text-slate-500">{{ auth()->user()->email ?? '' }}</p>
+                            </div>
+                            <div class="py-1">
+                                <a href="{{ route('profile') }}" class="adm-user-menu-item" role="menuitem">
+                                    <x-admin.icon name="user" class="h-4 w-4 text-slate-400" />
+                                    Profil Saya
+                                </a>
+                                <a href="{{ route('admin.dashboard') }}" class="adm-user-menu-item" role="menuitem">
+                                    <x-admin.icon name="home" class="h-4 w-4 text-slate-400" />
+                                    Dashboard
+                                </a>
+                            </div>
+                            <div class="border-t border-slate-100 py-1">
+                                <form method="POST" action="{{ route('logout') }}">
+                                    @csrf
+                                    <button type="submit" class="adm-user-menu-item w-full text-red-600 hover:bg-red-50 hover:text-red-700" role="menuitem">
+                                        <x-admin.icon name="logout" class="h-4 w-4" />
+                                        Keluar
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </header>
 
-            <!-- Page Content -->
-            <main class="p-4 md:p-8">
+            <main class="adm-content flex-1">
                 {{ $slot }}
             </main>
+
+            <footer class="border-t border-slate-200/70 px-4 py-4 text-center text-[11px] text-slate-400 sm:px-6 lg:px-8">
+                &copy; {{ date('Y') }} Universitas Maritim AMNI Semarang &middot; Sistem PMB
+            </footer>
         </div>
     </div>
+
+    @stack('scripts')
 </body>
 
 </html>

@@ -2,27 +2,40 @@
 
 namespace App\Livewire\Admin;
 
-use Livewire\Component;
-use Livewire\WithFileUploads; // Wajib untuk fitur upload
 use App\Models\Pendaftar;
+use App\Notifications\Admin\PaymentStatusNotification; // Wajib untuk fitur upload
 use App\Services\Logger;
-use App\Notifications\Admin\PaymentStatusNotification;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage; // Wajib untuk menghapus file lama
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
+use Livewire\Component;
+use Livewire\WithFileUploads; // Wajib untuk menghapus file lama
 
 class PaymentVerifier extends Component
 {
     use WithFileUploads;
 
     public $pendaftar;
-    public $reject_reason = ''; 
-    
+
+    public $reject_reason = '';
+
     // Properti baru untuk menampung file upload dari admin
-    public $new_proof; 
+    public $new_proof;
 
     public function mount(Pendaftar $pendaftar)
     {
+        Gate::authorize('view', $pendaftar);
+
         $this->pendaftar = $pendaftar;
+    }
+
+    /**
+     * Payment mutations are reserved for finance and the super admin.
+     * Academic staff can view the payment card read-only.
+     */
+    private function authorizeFinance(): void
+    {
+        Gate::authorize('verifyPayment', $this->pendaftar);
     }
 
     /**
@@ -30,8 +43,11 @@ class PaymentVerifier extends Component
      */
     public function approve()
     {
-        if (!$this->pendaftar->bukti_pembayaran) {
+        $this->authorizeFinance();
+
+        if (! $this->pendaftar->bukti_pembayaran) {
             session()->flash('error', 'Tidak ada bukti pembayaran untuk diverifikasi.');
+
             return;
         }
 
@@ -44,6 +60,8 @@ class PaymentVerifier extends Component
      */
     public function payCash()
     {
+        $this->authorizeFinance();
+
         $this->updateStatus('lunas', 'Menerima Pembayaran TUNAI');
         session()->flash('success', 'Pembayaran Tunai tercatat. Status: LUNAS.');
     }
@@ -53,6 +71,8 @@ class PaymentVerifier extends Component
      */
     public function uploadProof()
     {
+        $this->authorizeFinance();
+
         $this->validate([
             'new_proof' => 'required|file|mimes:jpg,jpeg,png,pdf|max:2048',
         ], [
@@ -80,7 +100,7 @@ class PaymentVerifier extends Component
 
         // Karena Admin yang mengunggah, kita asumsikan sudah dicek keabsahannya, jadi langsung Lunas
         $this->updateStatus('lunas', 'Admin mengunggah bukti dan memverifikasi LUNAS');
-        
+
         session()->flash('success', 'Bukti berhasil diunggah oleh Admin dan status otomatis menjadi LUNAS.');
     }
 
@@ -89,10 +109,12 @@ class PaymentVerifier extends Component
      */
     public function reject($reason = null)
     {
+        $this->authorizeFinance();
+
         $this->reject_reason = $reason ?? 'Bukti pembayaran tidak terbaca atau tidak sesuai.';
-        
+
         $this->updateStatus('ditolak', 'Menolak bukti pembayaran', $this->reject_reason);
-        
+
         session()->flash('error', 'Pembayaran ditolak. Pendaftar diminta upload ulang.');
     }
 
@@ -107,14 +129,14 @@ class PaymentVerifier extends Component
             // 1. Update payment table (status di level transaksi keuangan)
             if ($this->pendaftar->payment) {
                 $this->pendaftar->payment->update([
-                    'status_pembayaran' => $status
+                    'status_pembayaran' => $status,
                 ]);
             }
 
             // 2. Update status_trackings table (status di level tracking sistem)
             if ($this->pendaftar->statusTracking) {
                 $this->pendaftar->statusTracking->update([
-                    'status_pembayaran' => $status
+                    'status_pembayaran' => $status,
                 ]);
             }
 
@@ -137,11 +159,12 @@ class PaymentVerifier extends Component
             ));
         } catch (\Exception $e) {
             // Catat error notifikasi tapi jangan gagalkan proses utama
-            \Illuminate\Support\Facades\Log::error("Gagal kirim notifikasi pembayaran: " . $e->getMessage());
+            \Illuminate\Support\Facades\Log::error('Gagal kirim notifikasi pembayaran: '.$e->getMessage());
         }
 
-        // Redirect kembali ke halaman asal agar UI terupdate secara total
-        return redirect(request()->header('Referer'));
+        // Redirect kembali ke halaman asal agar UI terupdate secara total.
+        // Fallback keeps the action safe when no Referer header is present.
+        return redirect(request()->header('Referer') ?: route('admin.pendaftar.show', $this->pendaftar->id));
     }
 
     public function render()

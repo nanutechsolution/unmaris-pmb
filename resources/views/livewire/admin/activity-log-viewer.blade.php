@@ -1,79 +1,79 @@
-<div class="space-y-6">
-    
-    <!-- HEADER -->
-    <div class="bg-gray-800 p-6 rounded-xl border-4 border-black shadow-neo">
-        <h2 class="text-white font-black text-2xl uppercase tracking-wider flex items-center gap-3">
-            🕵️‍♂️ Log Aktivitas Sistem
-        </h2>
-        <p class="text-gray-400 font-bold mt-1">Rekaman jejak digital seluruh aktivitas admin dan sistem.</p>
-    </div>
+<div class="adm-page">
+    <x-admin.page-header eyebrow="Sistem" title="Log Aktivitas"
+        subtitle="Rekaman jejak digital aktivitas admin dan sistem." />
 
-    <!-- SEARCH -->
-    <div class="flex justify-end">
-        <div class="w-full md:w-1/3">
-            <input wire:model.live.debounce="search" type="text" placeholder="Cari Log (User, Aksi, Info)..." 
-                   class="w-full bg-white border-2 border-black rounded-lg px-4 py-2 font-bold focus:shadow-neo transition-all">
+    <section class="adm-card">
+        <div class="adm-toolbar">
+            <div class="relative w-full sm:max-w-sm">
+                <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
+                    <x-admin.icon name="search" class="h-4 w-4" />
+                </span>
+                <input wire:model.live.debounce.300ms="search" type="search"
+                    placeholder="Cari user, aksi, atau informasi..." class="adm-input pl-9"
+                    aria-label="Cari log aktivitas">
+            </div>
         </div>
-    </div>
 
-    <!-- LOG TABLE -->
-    <div class="bg-white border-4 border-black shadow-neo rounded-xl overflow-hidden">
         <div class="overflow-x-auto">
-            <table class="min-w-full text-left font-mono text-sm">
-                <thead class="bg-black text-white">
+            <table class="adm-table">
+                <thead class="adm-thead">
                     <tr>
-                        <th class="p-4 font-bold uppercase">Waktu</th>
-                        <th class="p-4 font-bold uppercase">Pelaku (User)</th>
-                        <th class="p-4 font-bold uppercase">Aksi</th>
-                        <th class="p-4 font-bold uppercase">Detail / Deskripsi</th>
-                        <th class="p-4 font-bold uppercase text-right">IP Address</th>
+                        <th class="adm-th">Waktu</th>
+                        <th class="adm-th">Pelaku</th>
+                        <th class="adm-th">Aksi</th>
+                        <th class="adm-th">Detail</th>
+                        <th class="adm-th text-right">IP Address</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y-2 divide-gray-100">
+                <tbody class="divide-y divide-slate-100 bg-white">
                     @forelse($logs as $log)
-                        <tr class="hover:bg-gray-50 transition">
-                            <td class="p-4 whitespace-nowrap text-gray-500">
+                        <tr class="adm-tr">
+                            <td class="adm-td whitespace-nowrap text-slate-500">
                                 {{ $log->created_at->format('d M Y H:i:s') }}
                             </td>
-                            <td class="p-4 font-bold text-unmaris-blue">
-                                {{ $log->user->name }}
-                                <span class="block text-[10px] text-gray-400 uppercase">{{ $log->user->role }}</span>
+                            <td class="adm-td">
+                                <span class="font-semibold text-slate-900">{{ $log->user->name ?? '-' }}</span>
+                                <span class="mt-0.5 block text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                                    {{ $log->user->role ?? '-' }}
+                                </span>
                             </td>
-                            <td class="p-4">
+                            <td class="adm-td">
                                 @php
-                                    $badgeColor = match($log->action) {
-                                        'LOGIN' => 'bg-green-100 text-green-700 border-green-300',
-                                        'UPDATE' => 'bg-blue-100 text-blue-700 border-blue-300',
-                                        'DELETE' => 'bg-red-100 text-red-700 border-red-300',
-                                        'CREATE' => 'bg-yellow-100 text-yellow-700 border-yellow-300',
-                                        'SYNC' => 'bg-purple-100 text-purple-700 border-purple-300',
-                                        default => 'bg-gray-100 text-gray-700 border-gray-300'
+                                    $badgeColor = match ($log->action) {
+                                        'LOGIN' => 'bg-emerald-50 text-emerald-700 ring-emerald-200',
+                                        'UPDATE' => 'bg-blue-50 text-blue-700 ring-blue-200',
+                                        'DELETE' => 'bg-red-50 text-red-700 ring-red-200',
+                                        'CREATE' => 'bg-amber-50 text-amber-700 ring-amber-200',
+                                        'SYNC' => 'bg-violet-50 text-violet-700 ring-violet-200',
+                                        default => 'bg-slate-100 text-slate-600 ring-slate-200',
                                     };
                                 @endphp
-                                <span class="px-2 py-1 rounded border {{ $badgeColor }} font-bold text-xs">
+                                <span class="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ring-1 ring-inset {{ $badgeColor }}">
                                     {{ $log->action }}
                                 </span>
                             </td>
-                            <td class="p-4">
-                                <span class="font-bold text-black">{{ $log->subject }}</span>
-                                <p class="text-gray-600 mt-1">{{ $log->description }}</p>
+                            <td class="adm-td">
+                                <span class="font-medium text-slate-800">{{ $log->subject }}</span>
+                                <p class="mt-0.5 text-xs text-slate-500">{{ $log->description }}</p>
                             </td>
-                            <td class="p-4 text-right text-gray-500">
+                            <td class="adm-td text-right font-mono text-xs text-slate-500">
                                 {{ $log->ip_address }}
                             </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="5" class="p-8 text-center text-gray-400 font-bold italic">
-                                Belum ada aktivitas terekam.
+                            <td colspan="5">
+                                <x-admin.empty-state icon="document" title="Belum ada aktivitas"
+                                    description="Aktivitas admin dan sistem akan tercatat di sini." />
                             </td>
                         </tr>
                     @endforelse
                 </tbody>
             </table>
         </div>
-        <div class="p-4 bg-gray-50 border-t-4 border-black">
-            {{ $logs->links() }}
-        </div>
-    </div>
+
+        @if ($logs->hasPages())
+            <div class="border-t border-slate-100 px-4 py-3 sm:px-5">{{ $logs->links() }}</div>
+        @endif
+    </section>
 </div>

@@ -4,17 +4,18 @@ namespace App\Policies;
 
 use App\Models\Pendaftar;
 use App\Models\User;
-use Illuminate\Auth\Access\Response;
 
 class PendaftarPolicy
 {
     /**
-     * Determine whether the user can view any models.
+     * Determine whether the user can view the applicant list.
+     *
+     * All PMB staff roles work from the same applicant list; the actions
+     * available inside it are narrowed by the abilities below.
      */
     public function viewAny(User $user): bool
     {
-        // Admin can view all pendaftars for dashboard/stats
-        return $user->isAdmin();
+        return $user->isAdmin() || $user->isAkademik() || $user->isKeuangan();
     }
 
     /**
@@ -22,27 +23,12 @@ class PendaftarPolicy
      */
     public function view(User $user, Pendaftar $pendaftar): bool
     {
-        // Admin can view any pendaftar
-        if ($user->isAdmin()) {
+        if ($user->isAdmin() || $user->isAkademik() || $user->isKeuangan()) {
             return true;
         }
 
-        // Akademik can view pendaftars assigned to them for seleksi
-        if ($user->isAkademik()) {
-            return $pendaftar->user_id === $user->id;
-        }
-
-        // Keuangan can view pendaftars for payment verification
-        if ($user->isKeuangan()) {
-            return true; // Keuangan can view all for verification purposes
-        }
-
-        // Camaba can only view their own pendaftar
-        if ($user->isCamaba()) {
-            return $pendaftar->user_id === $user->id;
-        }
-
-        return false;
+        // Camaba can only view their own pendaftar.
+        return $user->isCamaba() && $pendaftar->user_id === $user->id;
     }
 
     /**
@@ -50,36 +36,53 @@ class PendaftarPolicy
      */
     public function create(User $user): bool
     {
-        // Only admins can create new pendaftar records via admin panel
+        // Only admins can create new pendaftar records via the admin panel.
         return $user->isAdmin();
     }
 
     /**
-     * Determine whether the user can update the model.
+     * Determine whether the user can update the model in general.
+     *
+     * Specific actions (payments, documents, selection) are additionally
+     * guarded by the dedicated abilities below.
      */
     public function update(User $user, Pendaftar $pendaftar): bool
     {
-        // Admin can update any pendaftar
-        if ($user->isAdmin()) {
-            return true;
-        }
+        return $this->view($user, $pendaftar) && ! $user->isCamaba();
+    }
 
-        // Akademik can update seleksi data (nilai, jadwal, catatan) for assigned pendaftars
-        if ($user->isAkademik()) {
-            return $pendaftar->user_id === $user->id;
-        }
+    /**
+     * Payment verification belongs to finance (and the super admin).
+     */
+    public function verifyPayment(User $user, Pendaftar $pendaftar): bool
+    {
+        return $user->isAdmin() || $user->isKeuangan();
+    }
 
-        // Keuangan can update payment status
-        if ($user->isKeuangan()) {
-            return true; // For payment verification
-        }
+    /**
+     * Document checks and applicant data corrections belong to academic staff
+     * (and the super admin).
+     */
+    public function manageDocuments(User $user, Pendaftar $pendaftar): bool
+    {
+        return $user->isAdmin() || $user->isAkademik();
+    }
 
-        // Camaba cannot update their own pendaftar status (handled by workflow)
-        if ($user->isCamaba()) {
-            return false;
-        }
+    /**
+     * Selection, scheduling, scoring and final decisions belong to academic
+     * staff (and the super admin).
+     */
+    public function manageSelection(User $user, Pendaftar $pendaftar): bool
+    {
+        return $user->isAdmin() || $user->isAkademik();
+    }
 
-        return false;
+    /**
+     * SIAKAD synchronization belongs to academic staff (and the super admin).
+     */
+    public function syncToSiakad(User $user, Pendaftar $pendaftar): bool
+    {
+        return $user->isAdmin() || $user->isAkademik();
     }
 
     /**
@@ -87,7 +90,7 @@ class PendaftarPolicy
      */
     public function delete(User $user, Pendaftar $pendaftar): bool
     {
-        // Only admin can delete pendaftar records (and only with valid reason)
+        // Destructive actions are reserved for the super admin.
         return $user->isAdmin();
     }
 

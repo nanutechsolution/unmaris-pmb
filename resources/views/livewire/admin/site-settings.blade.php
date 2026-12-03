@@ -1,88 +1,88 @@
-<div class="space-y-6">
+<div class="adm-page space-y-6">
     <!-- Header -->
-    <div class="bg-unmaris-blue p-6 rounded-xl border-4 border-black shadow-neo">
-        <h2 class="text-white font-black text-2xl uppercase tracking-wider">
+    <div class="bg-unmaris-blue p-6 rounded-xl border border-slate-200 shadow-sm">
+        <h2 class="text-white font-semibold text-2xl uppercase tracking-wider">
             🛠️ Pengaturan Website (CMS)
         </h2>
-        <p class="text-blue-200 font-bold mt-1">Ubah info kampus, rekening, dan kontak secara instan.</p>
+        <p class="text-blue-200 font-semibold mt-1">Ubah info kampus, rekening, dan kontak secara instan.</p>
     </div>
 
     @if (session()->has('message'))
-        <div class="bg-green-100 border-l-4 border-green-500 text-green-700 p-4 font-bold shadow-sm animate-pulse">
+        <div class="bg-green-100 border-l-4 border-green-500 text-green-700 p-4 font-semibold shadow-sm animate-pulse">
             {{ session('message') }}
         </div>
     @endif
 
     @if (session()->has('error'))
-        <div class="bg-red-100 border-l-4 border-red-500 text-red-700 p-4 font-bold shadow-sm animate-pulse">
+        <div class="bg-red-100 border-l-4 border-red-500 text-red-700 p-4 font-semibold shadow-sm animate-pulse">
             {{ session('error') }}
         </div>
     @endif
 
-    <form wire:submit.prevent="update" class="bg-white border-4 border-unmaris-blue shadow-neo rounded-xl p-8">
+    <form wire:submit.prevent="update" class="bg-white border border-unmaris-blue shadow-sm rounded-xl p-8">
 
         <!-- SECTION 1: IDENTITAS -->
-        <h3 class="text-xl font-black text-unmaris-blue mb-4 border-b-2 border-gray-200 pb-2">🏫 Identitas Kampus</h3>
+        <h3 class="text-xl font-semibold text-unmaris-blue mb-4 border-b-2 border-slate-200 pb-2">🏫 Identitas Kampus</h3>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
             <div>
-                <label class="block font-bold text-gray-700 mb-1">Nama Kampus</label>
+                <label class="block font-semibold text-slate-700 mb-1">Nama Kampus</label>
                 <input type="text" wire:model="nama_kampus"
-                    class="w-full border-2 border-black rounded px-3 py-2 font-bold focus:shadow-neo transition-all">
+                    class="w-full border border-slate-200 rounded px-3 py-2 font-semibold focus:ring-1 focus:ring-unmaris-blue focus:outline-none transition-all">
             </div>
             <div>
-                <label class="block font-bold text-gray-700 mb-1">Singkatan</label>
+                <label class="block font-semibold text-slate-700 mb-1">Singkatan</label>
                 <input type="text" wire:model="singkatan_kampus"
-                    class="w-full border-2 border-black rounded px-3 py-2 font-bold focus:shadow-neo transition-all">
+                    class="w-full border border-slate-200 rounded px-3 py-2 font-semibold focus:ring-1 focus:ring-unmaris-blue focus:outline-none transition-all">
             </div>
             <div class="md:col-span-2">
-                <label class="block font-bold text-gray-700 mb-1">Alamat Lengkap</label>
+                <label class="block font-semibold text-slate-700 mb-1">Alamat Lengkap</label>
                 <input type="text" wire:model="alamat_kampus"
-                    class="w-full border-2 border-black rounded px-3 py-2 font-bold focus:shadow-neo transition-all">
+                    class="w-full border border-slate-200 rounded px-3 py-2 font-semibold focus:ring-1 focus:ring-unmaris-blue focus:outline-none transition-all">
             </div>
         </div>
 
         <!-- SECTION 2: PEMBAYARAN & BANK (DYNAMIC) -->
         <h3
-            class="text-xl font-black text-unmaris-blue mb-4 border-b-2 border-gray-200 pb-2 flex justify-between items-center">
+            class="text-xl font-semibold text-unmaris-blue mb-4 border-b-2 border-slate-200 pb-2 flex justify-between items-center">
             <span>💸 Info Pembayaran</span>
             <button type="button" wire:click="addBank"
-                class="bg-green-500 text-white text-xs px-3 py-1 rounded border-2 border-black hover:bg-green-600 transition shadow-sm">
+                class="bg-green-500 text-white text-xs px-3 py-1 rounded border border-slate-200 hover:bg-green-600 transition shadow-sm">
                 + Tambah Bank
             </button>
         </h3>
 
         <div class="mb-6">
-            <label class="block font-bold text-gray-700 mb-1">Biaya Pendaftaran (Rp)</label>
+            <label class="block font-semibold text-slate-700 mb-1">Biaya Pendaftaran (Rp)</label>
             <input type="number" wire:model="biaya_pendaftaran"
-                class="w-full md:w-1/2 border-2 border-black rounded px-3 py-2 font-bold focus:shadow-neo transition-all">
+                class="w-full md:w-1/2 border border-slate-200 rounded px-3 py-2 font-semibold focus:ring-1 focus:ring-unmaris-blue focus:outline-none transition-all">
         </div>
 
         <!-- Daftar Bank Repeater -->
         <div class="space-y-4 mb-8">
             @foreach ($bank_accounts as $index => $bank)
                 <div
-                    class="flex flex-col md:flex-row gap-4 items-end bg-gray-50 p-4 rounded-lg border-2 border-dashed border-gray-300">
+                    class="flex flex-col md:flex-row gap-4 items-end bg-slate-50 p-4 rounded-lg border border-dashed border-slate-300">
                     <div class="w-full md:w-1/4">
-                        <label class="block text-xs font-bold text-gray-500 mb-1">Nama Bank (BRI, BNI, dll)</label>
+                        <label class="block text-xs font-semibold text-slate-500 mb-1">Nama Bank (BRI, BNI, dll)</label>
                         <input type="text" wire:model="bank_accounts.{{ $index }}.bank"
                             placeholder="Contoh: BRI"
-                            class="w-full border-2 border-gray-400 rounded px-2 py-1 font-bold">
+                            class="w-full border border-slate-300 rounded px-2 py-1 font-semibold">
                     </div>
                     <div class="w-full md:w-1/3">
-                        <label class="block text-xs font-bold text-gray-500 mb-1">Nomor Rekening</label>
+                        <label class="block text-xs font-semibold text-slate-500 mb-1">Nomor Rekening</label>
                         <input type="text" wire:model="bank_accounts.{{ $index }}.rekening"
                             placeholder="1234-5678-xxxx"
-                            class="w-full border-2 border-gray-400 rounded px-2 py-1 font-bold">
+                            class="w-full border border-slate-300 rounded px-2 py-1 font-semibold">
                     </div>
                     <div class="w-full md:w-1/3">
-                        <label class="block text-xs font-bold text-gray-500 mb-1">Atas Nama</label>
+                        <label class="block text-xs font-semibold text-slate-500 mb-1">Atas Nama</label>
                         <input type="text" wire:model="bank_accounts.{{ $index }}.atas_nama"
                             placeholder="Yayasan UNMARIS"
-                            class="w-full border-2 border-gray-400 rounded px-2 py-1 font-bold">
+                            class="w-full border border-slate-300 rounded px-2 py-1 font-semibold">
                     </div>
                     <div>
                         <button type="button" wire:click="removeBank({{ $index }})"
-                            class="bg-red-500 text-white p-2 rounded border-2 border-black hover:bg-red-600"
+                            class="bg-red-500 text-white p-2 rounded border border-slate-200 hover:bg-red-600"
                             title="Hapus Bank">
                             🗑️
                         </button>
@@ -92,25 +92,25 @@
         </div>
 
         <!-- SECTION 3: KONTAK -->
-        <h3 class="text-xl font-black text-unmaris-blue mb-4 border-b-2 border-gray-200 pb-2">📞 Kontak Bantuan</h3>
+        <h3 class="text-xl font-semibold text-unmaris-blue mb-4 border-b-2 border-slate-200 pb-2">📞 Kontak Bantuan</h3>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
             <div>
-                <label class="block font-bold text-gray-700 mb-1">WhatsApp Admin</label>
+                <label class="block font-semibold text-slate-700 mb-1">WhatsApp Admin</label>
                 <input type="text" wire:model="no_wa_admin"
-                    class="w-full border-2 border-black rounded px-3 py-2 font-bold focus:shadow-neo transition-all">
+                    class="w-full border border-slate-200 rounded px-3 py-2 font-semibold focus:ring-1 focus:ring-unmaris-blue focus:outline-none transition-all">
             </div>
             <div>
-                <label class="block font-bold text-gray-700 mb-1">Email Official</label>
+                <label class="block font-semibold text-slate-700 mb-1">Email Official</label>
                 <input type="email" wire:model="email_admin"
-                    class="w-full border-2 border-black rounded px-3 py-2 font-bold focus:shadow-neo transition-all">
+                    class="w-full border border-slate-200 rounded px-3 py-2 font-semibold focus:ring-1 focus:ring-unmaris-blue focus:outline-none transition-all">
             </div>
         </div>
 
         <h3
-            class="text-xl font-black text-unmaris-blue mb-4 border-b-2 border-gray-200 pb-2 flex justify-between items-center">
+            class="text-xl font-semibold text-unmaris-blue mb-4 border-b-2 border-slate-200 pb-2 flex justify-between items-center">
             <span>📞 Kontak Panitia (WhatsApp)</span>
             <button type="button" wire:click="addContact"
-                class="bg-green-500 text-white text-xs px-3 py-1 rounded border-2 border-black hover:bg-green-600 transition shadow-sm">
+                class="bg-green-500 text-white text-xs px-3 py-1 rounded border border-slate-200 hover:bg-green-600 transition shadow-sm">
                 + Tambah Kontak
             </button>
         </h3>
@@ -118,20 +118,20 @@
         <div class="space-y-4 mb-8">
             @foreach ($admin_contacts as $index => $contact)
                 <div wire:key="contact-{{ $index }}"
-                    class="flex flex-col md:flex-row gap-4 items-end bg-blue-50 p-4 rounded-lg border-2 border-dashed border-blue-300">
+                    class="flex flex-col md:flex-row gap-4 items-end bg-blue-50 p-4 rounded-lg border border-dashed border-blue-300">
                     <div class="w-full md:w-1/2">
-                        <label class="block text-xs font-bold text-gray-500 mb-1">Nama (Contoh: Pak Yolen)</label>
+                        <label class="block text-xs font-semibold text-slate-500 mb-1">Nama (Contoh: Pak Yolen)</label>
                         <input type="text" wire:model="admin_contacts.{{ $index }}.name"
-                            class="w-full border-2 border-gray-400 rounded px-2 py-1 font-bold">
+                            class="w-full border border-slate-300 rounded px-2 py-1 font-semibold">
                         @error("admin_contacts.{$index}.name")
                             <span class="text-red-500 text-xs">{{ $message }}</span>
                         @enderror
                     </div>
 
                     <div class="w-full md:w-1/2">
-                        <label class="block text-xs font-bold text-gray-500 mb-1">Nomor WA (628...)</label>
+                        <label class="block text-xs font-semibold text-slate-500 mb-1">Nomor WA (628...)</label>
                         <input type="number" wire:model="admin_contacts.{{ $index }}.phone"
-                            placeholder="6281xxxx" class="w-full border-2 border-gray-400 rounded px-2 py-1 font-bold">
+                            placeholder="6281xxxx" class="w-full border border-slate-300 rounded px-2 py-1 font-semibold">
                         @error("admin_contacts.{$index}.phone")
                             <span class="text-red-500 text-xs">{{ $message }}</span>
                         @enderror
@@ -139,7 +139,7 @@
 
                     <div>
                         <button type="button" wire:click="removeContact({{ $index }})"
-                            class="bg-red-500 text-white p-2 rounded border-2 border-black hover:bg-red-600"
+                            class="bg-red-500 text-white p-2 rounded border border-slate-200 hover:bg-red-600"
                             title="Hapus Kontak">
                             🗑️
                         </button>
@@ -150,25 +150,25 @@
 
         <div class="flex justify-end">
             <button type="submit"
-                class="bg-unmaris-yellow hover:bg-yellow-400 text-unmaris-blue font-black py-3 px-8 rounded-lg border-2 border-black shadow-neo hover:shadow-neo-hover hover:translate-x-[2px] hover:translate-y-[2px] transition-all uppercase tracking-wider">
+                class="bg-unmaris-yellow hover:bg-yellow-400 text-unmaris-blue font-semibold py-3 px-8 rounded-lg border border-slate-200 shadow-sm hover:shadow-sm-hover hover:translate-x-[2px] hover:translate-y-[2px] transition-all uppercase tracking-wider">
                 💾 SIMPAN PERUBAHAN
             </button>
         </div>
     </form>
 
-    <div class="bg-white border-4 border-unmaris-blue shadow-neo rounded-xl p-8 mt-8">
-        <h3 class="text-xl font-black text-unmaris-blue mb-4 border-b-2 border-gray-200 pb-2">
+    <div class="bg-white border border-unmaris-blue shadow-sm rounded-xl p-8 mt-8">
+        <h3 class="text-xl font-semibold text-unmaris-blue mb-4 border-b-2 border-slate-200 pb-2">
             🔄 Sinkronisasi Data Master
         </h3>
 
         <div class="flex flex-col md:flex-row items-center justify-between gap-4">
             <div>
-                <p class="font-bold text-gray-700">Data Program Studi (SIAKAD)</p>
-                <p class="text-sm text-gray-500">Ambil daftar jurusan terbaru langsung dari database SIAKAD via API.</p>
+                <p class="font-semibold text-slate-700">Data Program Studi (SIAKAD)</p>
+                <p class="text-sm text-slate-500">Ambil daftar jurusan terbaru langsung dari database SIAKAD via API.</p>
             </div>
 
             <button type="button" wire:click="syncProdi" wire:loading.attr="disabled"
-                class="bg-blue-100 text-blue-800 border-2 border-blue-800 px-6 py-3 rounded-lg font-black hover:bg-blue-200 transition flex items-center gap-2 shadow-sm">
+                class="bg-blue-100 text-blue-800 border border-blue-800 px-6 py-3 rounded-lg font-semibold hover:bg-blue-200 transition flex items-center gap-2 shadow-sm">
                 <!-- Icon saat Normal -->
                 <svg wire:loading.remove wire:target="syncProdi" class="w-5 h-5" fill="none"
                     stroke="currentColor" viewBox="0 0 24 24">
