@@ -1,73 +1,77 @@
-    <div class="py-12 font-sans">
-        <div class="max-w-5xl mx-auto sm:px-6 lg:px-8">
-            <!-- CASE 1: LULUS (THE HAPPY PATH) -->
-            @if ($pendaftar->status_pendaftaran == 'lulus')
-                <div
-                    class="bg-white border-4 border-unmaris-green shadow-neo-lg rounded-3xl p-8 md:p-12 text-center relative overflow-hidden animate-fade-in-up">
-                    <!-- Confetti Decoration -->
-                    <div class="absolute top-0 left-0 w-full h-full pointer-events-none opacity-20"
-                        style="background-image: radial-gradient(#16A34A 2px, transparent 2px); background-size: 30px 30px;">
-                    </div>
-                    <div class="relative z-10">
-                        <div
-                            class="inline-block bg-unmaris-green text-white font-black text-xl px-4 py-1 transform -rotate-2 border-2 border-unmaris-blue shadow-neo mb-6">
-                            🎉 PENGUMUMAN RESMI
-                        </div>
+<div class="space-y-6">
+    @php
+        $status = $pendaftar->status_pendaftaran;
 
-                        <h1 class="text-4xl md:text-6xl font-black text-unmaris-blue mb-4 uppercase tracking-tighter">
-                            SELAMAT! <br> ANDA DITERIMA.
-                        </h1>
+        $statusMeta = match ($status) {
+            'lulus' => ['label' => 'Lulus seleksi', 'tone' => 'valid'],
+            'gagal' => ['label' => 'Tidak lulus', 'tone' => 'rejected'],
+            default => ['label' => 'Menunggu hasil', 'tone' => 'pending'],
+        };
+    @endphp
 
-                        <p class="text-lg md:text-xl font-bold text-gray-600 mb-8 max-w-2xl mx-auto">
-                            Selamat datang di keluarga besar <span class="text-unmaris-blue">Universitas Stella Maris
-                                Sumba</span>. Perjalanan masa depanmu dimulai hari ini!
-                        </p>
-
-                        <div
-                            class="bg-blue-50 border-2 border-unmaris-blue rounded-xl p-6 mb-8 max-w-md mx-auto transform rotate-1">
-                            <p class="text-sm font-bold text-gray-500 uppercase">Diterima pada Program Studi:</p>
-                            <p class="text-2xl font-black text-unmaris-blue mt-1">{{ $pendaftar->prodi_diterima }}</p>
-                        </div>
-
-                        <div class="flex flex-col md:flex-row justify-center gap-4">
-                            <!-- Tombol Download Surat -->
-                            <a href="{{ route('camaba.pengumuman.cetak') }}"
-                                class="bg-unmaris-yellow hover:bg-yellow-400 text-unmaris-blue font-black py-4 px-8 rounded-xl border-2 border-unmaris-blue shadow-neo hover:shadow-neo-hover hover:translate-x-[4px] hover:translate-y-[4px] transition-all flex items-center justify-center gap-2">
-                                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                        d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z">
-                                    </path>
-                                </svg>
-                                DOWNLOAD SURAT KELULUSAN (PDF)
-                            </a>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- CASE 2: TIDAK LULUS -->
-            @elseif($pendaftar->status_pendaftaran == 'gagal')
-                <div class="bg-white border-4 border-gray-400 shadow-neo rounded-3xl p-12 text-center grayscale">
-                    <h1 class="text-4xl font-black text-gray-600 mb-4 uppercase">Mohon Maaf</h1>
-                    <p class="text-lg font-bold text-gray-500 mb-6">
-                        Berdasarkan hasil seleksi, Anda dinyatakan <span class="text-red-600 underline">TIDAK
-                            LULUS</span> seleksi masuk UNMARIS tahun ini.
-                    </p>
-                    <p class="text-gray-400">Jangan patah semangat. Masih banyak jalan menuju kesuksesan!</p>
-                </div>
-                <!-- CASE 3: MENUNGGU / VERIFIKASI -->
-            @else
-                <div class="bg-white border-4 border-unmaris-blue shadow-neo rounded-3xl p-12 text-center">
-                    <div class="animate-bounce-slight mb-6 text-6xl">⏳</div>
-                    <h1 class="text-3xl font-black text-unmaris-blue mb-4 uppercase">Sedang Diproses</h1>
-                    <p class="text-lg font-bold text-gray-600 mb-2">
-                        Data pendaftaran Anda sedang dalam tahap verifikasi oleh Panitia PMB.
-                    </p>
-                    <p
-                        class="text-sm bg-yellow-100 inline-block px-3 py-1 rounded text-yellow-800 font-bold border border-yellow-300">
-                        Status Saat Ini: {{ strtoupper($pendaftar->status_pendaftaran) }}
-                    </p>
-                </div>
-            @endif
-
+    <header class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+            <h1 class="text-2xl font-semibold tracking-tight text-slate-900">Pengumuman Seleksi</h1>
+            <p class="mt-1 text-sm text-slate-600">Hasil seleksi penerimaan mahasiswa baru UNMARIS.</p>
         </div>
-    </div>
+
+        <x-camaba.badge :tone="$statusMeta['tone']">{{ $statusMeta['label'] }}</x-camaba.badge>
+    </header>
+
+    @if ($status === 'lulus')
+        <section class="rounded-2xl border border-emerald-200 bg-white p-6 sm:p-8">
+            <span class="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50 text-emerald-700">
+                <x-camaba.icon name="check-circle" size="lg" />
+            </span>
+
+            <h2 class="mt-4 text-xl font-semibold text-slate-900">Selamat, Anda diterima</h2>
+            <p class="mt-2 max-w-2xl text-sm text-slate-600">
+                Selamat datang di keluarga besar Universitas Stella Maris Sumba. Perjalananmu dimulai dari sini.
+            </p>
+
+            <dl class="mt-5 max-w-md rounded-xl border border-slate-200 bg-slate-50 p-4">
+                <dt class="text-xs font-medium uppercase tracking-wide text-slate-500">Program studi diterima</dt>
+                <dd class="mt-1 text-lg font-semibold text-slate-900">{{ $pendaftar->prodi_diterima ?: 'Belum ditetapkan' }}</dd>
+            </dl>
+
+            <div class="mt-6">
+                <x-camaba.button :href="route('camaba.pengumuman.cetak')" variant="primary">
+                    <x-camaba.icon name="document" size="sm" />
+                    Unduh surat keterangan lulus (PDF)
+                </x-camaba.button>
+            </div>
+        </section>
+    @elseif ($status === 'gagal')
+        <section class="rounded-2xl border border-red-200 bg-white p-6 sm:p-8">
+            <span class="flex h-12 w-12 items-center justify-center rounded-full bg-red-50 text-red-700">
+                <x-camaba.icon name="x-mark" size="lg" />
+            </span>
+
+            <h2 class="mt-4 text-xl font-semibold text-slate-900">Mohon maaf, Anda belum lulus</h2>
+            <p class="mt-2 max-w-2xl text-sm text-slate-600">
+                Berdasarkan hasil seleksi, Anda dinyatakan belum lulus seleksi masuk UNMARIS tahun ini.
+                Terima kasih sudah mengikuti seluruh proses seleksi.
+            </p>
+
+            <p class="mt-4 text-sm text-slate-500">
+                Jika ada pertanyaan mengenai hasil seleksi, silakan hubungi panitia melalui menu Bantuan.
+            </p>
+        </section>
+    @else
+        <section class="rounded-2xl border border-amber-200 bg-white p-6 sm:p-8">
+            <span class="flex h-12 w-12 items-center justify-center rounded-full bg-amber-50 text-amber-700">
+                <x-camaba.icon name="clock" size="lg" />
+            </span>
+
+            <h2 class="mt-4 text-xl font-semibold text-slate-900">Hasil seleksi sedang diproses</h2>
+            <p class="mt-2 max-w-2xl text-sm text-slate-600">
+                Data pendaftaranmu sedang diverifikasi oleh panitia PMB. Silakan cek halaman ini secara berkala.
+            </p>
+
+            <div class="mt-5 inline-flex items-center gap-2 rounded-lg bg-slate-100 px-3 py-2 text-sm text-slate-700">
+                <span class="font-medium">Status saat ini:</span>
+                <span class="font-semibold">{{ strtoupper($status ?: 'PROSES') }}</span>
+            </div>
+        </section>
+    @endif
+</div>

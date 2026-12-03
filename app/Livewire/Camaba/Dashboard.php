@@ -9,6 +9,7 @@ use Livewire\Attributes\Layout;
 class Dashboard extends Component
 {
     #[Layout('layouts.camaba')] // Layout khusus Camaba
+
     public function render()
     {
         $user = Auth::user();
@@ -38,6 +39,6 @@ class Dashboard extends Component
             }
         }
 
-        return view('livewire.camaba.dashboard', compact('user', 'pendaftar', 'progress', 'currentStage'));
+        return view('camaba.dashboard', compact('user', 'pendaftar', 'progress', 'currentStage'));
     }
 }

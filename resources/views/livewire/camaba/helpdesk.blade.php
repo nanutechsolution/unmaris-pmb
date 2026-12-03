@@ -1,142 +1,187 @@
-<!-- Helpdesk - Sudah diformat total, tanpa emoji, shadow-neo, gradient, bounce -->
-<div class="max-w-4xl mx-auto py-6 font-sans bg-white px-4">
-
-    <!-- Header -->
-    <div class="flex justify-between items-center mb-6">
+<div class="space-y-5">
+    <header class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-            <h1 class="text-2xl font-black text-indigo-600 uppercase tracking-tight">💬 Pusat Bantuan</h1>
-            <p class="text-gray-400 font-bold text-sm">Punya kendala? Hubungi admin langsung.</p>
+            <h1 class="text-2xl font-semibold tracking-tight text-slate-900">Pusat Bantuan</h1>
+            <p class="mt-1 text-sm text-slate-600">Punya kendala? Kirim tiket dan panitia akan membalas di sini.</p>
         </div>
 
-        @if($viewState == 'list')
-        <button wire:click="openCreate"
-            class="bg-indigo-500 text-white font-black px-4 py-2 rounded-lg border-2 border-indigo-300 shadow-sm hover:shadow-none transition-all uppercase text-sm">
-            + Tiket Baru
-        </button>
+        @if ($viewState === 'list')
+            <button type="button" wire:click="openCreate"
+                class="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-brand-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2">
+                <x-camaba.icon name="chat" size="sm" />
+                Tiket baru
+            </button>
         @else
-        <button wire:click="cancel"
-            class="bg-white text-gray-400 font-bold px-4 py-2 rounded-lg border-2 border-gray-300 hover:bg-gray-100 uppercase text-sm">
-            Kembali
-        </button>
+            <button type="button" wire:click="cancel"
+                class="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500">
+                <x-camaba.icon name="arrow-left" size="sm" />
+                Kembali
+            </button>
         @endif
-    </div>
+    </header>
 
     @if (session()->has('message'))
-        <div class="bg-indigo-50 border-l-4 border-indigo-300 text-indigo-300 p-4 mb-4 font-bold shadow-sm">{{ session('message') }}</div>
+        <x-camaba.alert tone="success">{{ session('message') }}</x-camaba.alert>
     @endif
 
-    <!-- VIEW 1: LIST TIKET -->
-    @if($viewState == 'list')
-    <div class="bg-white border border-indigo-200 rounded-lg overflow-hidden">
-        @forelse($tickets as $t)
-        <div wire:click="show({{ $t->id }})" class="p-4 border-b border-gray-100 hover:bg-indigo-50 cursor-pointer flex justify-between items-center group">
-            <div class="flex items-center gap-4">
-                <div class="h-10 w-10 rounded-full flex items-center justify-center text-indigo-300 bg-gray-100 border-2 border-gray-200 group-hover:border-indigo-300 group-hover:bg-white transition">
-                    {{ $t->category == 'pembayaran' ? '💸' : ($t->category == 'berkas' ? '📂' : '💬') }}
+    {{-- Daftar tiket --}}
+    @if ($viewState === 'list')
+        <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+            @forelse ($tickets as $ticket)
+                @php
+                    $iconKategori = match ($ticket->category) {
+                        'pembayaran' => 'banknotes',
+                        'berkas' => 'folder',
+                        default => 'chat',
+                    };
+
+                    $toneStatus = match ($ticket->status) {
+                        'answered' => 'valid',
+                        'open' => 'pending',
+                        default => 'neutral',
+                    };
+                @endphp
+
+                <button type="button" wire:click="show({{ $ticket->id }})"
+                    class="flex min-h-[44px] w-full items-center justify-between gap-3 border-b border-slate-100 p-4 text-left transition-colors last:border-b-0 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-500">
+                    <span class="flex min-w-0 items-center gap-3">
+                        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-600">
+                            <x-camaba.icon :name="$iconKategori" />
+                        </span>
+                        <span class="min-w-0">
+                            <span class="block truncate font-medium text-slate-900">{{ $ticket->subject }}</span>
+                            <span class="mt-0.5 block text-xs text-slate-500">
+                                {{ $ticket->created_at->diffForHumans() }} &middot; {{ ucfirst($ticket->category) }}
+                            </span>
+                        </span>
+                    </span>
+
+                    <x-camaba.badge :tone="$toneStatus" class="shrink-0">{{ ucfirst($ticket->status) }}</x-camaba.badge>
+                </button>
+            @empty
+                <div class="p-8 text-center">
+                    <span class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-slate-100 text-slate-500">
+                        <x-camaba.icon name="chat" size="lg" />
+                    </span>
+                    <p class="mt-3 font-medium text-slate-900">Belum ada tiket bantuan</p>
+                    <p class="mt-1 text-sm text-slate-600">Kirim tiket pertama jika kamu mengalami kendala.</p>
                 </div>
+            @endforelse
+        </section>
+    @endif
+
+    {{-- Form tiket baru --}}
+    @if ($viewState === 'create')
+        <section class="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
+            <form wire:submit.prevent="store" class="space-y-4">
                 <div>
-                    <h4 class="font-black text-indigo-300 text-lg">{{ $t->subject }}</h4>
-                    <p class="text-xs text-gray-300 font-bold uppercase">{{ $t->created_at->diffForHumans() }} • {{ ucfirst($t->category) }}</p>
+                    <label for="subject" class="mb-1 block text-sm font-medium text-slate-700">Judul kendala</label>
+                    <input id="subject" type="text" wire:model="subject"
+                        placeholder="Contoh: Gagal mengunggah bukti bayar"
+                        class="min-h-[44px] w-full rounded-lg border-slate-300 text-sm text-slate-900 placeholder:text-slate-500 focus:border-brand-500 focus:ring-brand-500">
+                    @error('subject')
+                        <p class="mt-1 text-xs text-red-600">{{ $message }}</p>
+                    @enderror
                 </div>
-            </div>
-            <div>
-                <span class="px-3 py-1 rounded-full text-xs font-black uppercase {{ $t->status_color }}">
-                    {{ $t->status }}
-                </span>
-            </div>
-        </div>
-        @empty
-        <div class="p-10 text-center">
-            <div class="text-3xl mb-2">🤷‍♂️</div>
-            <h3 class="font-bold text-gray-300">Belum ada riwayat bantuan.</h3>
-        </div>
-        @endforelse
-    </div>
-    @endif
 
-    <!-- VIEW 2: BUAT TIKET BARU -->
-    @if($viewState == 'create')
-    <div class="bg-white border border-indigo-200 rounded-lg p-6">
-        <form wire:submit.prevent="store" class="space-y-4">
-            <div>
-                <label class="block font-bold text-gray-400 mb-1">Judul Kendala</label>
-                <input type="text" wire:model="subject" placeholder="Misal: Gagal Upload Bukti Bayar"
-                    class="w-full rounded-lg border border-indigo-300 px-4 py-2 font-bold focus:shadow-neo transition-all outline-none">
-                @error('subject') <span class="text-indigo-300 text-xs">{{ $message }}</span> @enderror
-            </div>
-            <div>
-                <label class="block font-bold text-gray-400 mb-1">Kategori</label>
-                <select wire:model="category" class="w-full rounded-lg border border-indigo-300 px-4 py-2 font-bold focus:shadow-neo transition-all outline-none">
-                    <option value="umum">Umum</option>
-                    <option value="pembayaran">Pembayaran</option>
-                    <option value="berkas">Berkas/Dokumen</option>
-                    <option value="akun">Masalah Akun</option>
-                </select>
-            </div>
-            <div>
-                <label class="block font-bold text-gray-400 mb-1">Detail Masalah</label>
-                <textarea wire:model="message" rows="4" placeholder="Jelaskan masalah Anda secara rinci..."
-                    class="w-full rounded-lg border border-indigo-300 px-4 py-2 font-medium focus:shadow-neo transition-all outline-none"></textarea>
-                @error('message') <span class="text-indigo-300 text-xs">{{ $message }}</span> @enderror
-            </div>
-            <button type="submit"
-                class="w-full bg-indigo-500 text-white font-black py-3 rounded-lg border-2 border-indigo-400 shadow-sm hover:shadow-none hover:translate-x-2 hover:translate-y-2 transition-all uppercase tracking-wider">
-                KIRIM TIKET
-            </button>
-        </form>
-    </div>
-    @endif
-
-    <!-- VIEW 3: DETAIL CHAT -->
-    @if($viewState == 'detail' && $activeTicket)
-    <div class="bg-white border border-indigo-200 rounded-lg overflow-hidden flex flex-col h-[600px]">
-
-        <!-- Header Chat -->
-        <div class="border-b border-gray-100 p-4 flex justify-between items-center">
-            <div>
-                <h3 class="font-black text-indigo-300 text-lg">{{ $activeTicket->subject }}</h3>
-                <p class="text-xs text-gray-300">ID: #{{ $activeTicket->id }} • {{ ucfirst($activeTicket->category) }}</p>
-            </div>
-            <span class="px-3 py-1 rounded-full text-xs font-black uppercase {{ $activeTicket->status_color }}">
-                {{ $activeTicket->status }}
-            </span>
-        </div>
-
-        <!-- Chat Area -->
-        <div class="flex-1 overflow-y-auto p-4 space-y-4 bg-gray-50">
-            @foreach($activeTicket->replies as $reply)
-            <div class="flex {{ $reply->user_id == Auth::id() ? 'justify-end' : 'justify-start' }}">
-                <div class="max-w-[80%]">
-                    <div class="p-3 rounded-xl border-2 text-sm font-medium
-                        {{ $reply->user_id == Auth::id() ? 'border-indigo-300 bg-indigo-50 text-indigo-700 rounded-tr-none' : 'border-indigo-200 bg-white text-gray-700 rounded-tl-none' }}">
-                        {{ $reply->message }}
-                    </div>
-                    <p class="text-[10px] text-gray-300 mt-1 {{ $reply->user_id == Auth::id() ? 'text-right' : 'text-left' }}">
-                        {{ $reply->user->name }} • {{ $reply->created_at->format('H:i') }}
-                    </p>
+                <div>
+                    <label for="category" class="mb-1 block text-sm font-medium text-slate-700">Kategori</label>
+                    <select id="category" wire:model="category"
+                        class="min-h-[44px] w-full rounded-lg border-slate-300 text-sm text-slate-900 focus:border-brand-500 focus:ring-brand-500">
+                        <option value="umum">Umum</option>
+                        <option value="pembayaran">Pembayaran</option>
+                        <option value="berkas">Berkas atau dokumen</option>
+                        <option value="akun">Masalah akun</option>
+                    </select>
+                    @error('category')
+                        <p class="mt-1 text-xs text-red-600">{{ $message }}</p>
+                    @enderror
                 </div>
-            </div>
-            @endforeach
-        </div>
 
-        <!-- Input Reply -->
-        <div class="p-4 bg-white border-t border-gray-100">
-            @if($activeTicket->status == 'closed')
-            <p class="text-center text-gray-300 font-bold text-sm bg-gray-100 p-2 rounded">Tiket ini telah ditutup.</p>
-            @endif
+                <div>
+                    <label for="message" class="mb-1 block text-sm font-medium text-slate-700">Detail masalah</label>
+                    <textarea id="message" wire:model="message" rows="4"
+                        placeholder="Jelaskan masalahmu secara rinci..."
+                        class="w-full rounded-lg border-slate-300 text-sm text-slate-900 placeholder:text-slate-500 focus:border-brand-500 focus:ring-brand-500"></textarea>
+                    @error('message')
+                        <p class="mt-1 text-xs text-red-600">{{ $message }}</p>
+                    @enderror
+                </div>
 
-            <form wire:submit.prevent="sendReply" class="flex gap-2">
-                <input type="text" wire:model="replyMessage" placeholder="Tulis balasan..."
-                    class="flex-1 rounded-lg border border-indigo-300 px-4 py-2 focus:outline-none focus:border-indigo-400">
                 <button type="submit"
-                    class="bg-indigo-500 text-white p-2 rounded-lg border-2 border-indigo-400 hover:bg-indigo-600">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"></path>
-                    </svg>
+                    class="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-brand-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+                    wire:loading.attr="disabled" wire:target="store">
+                    <span wire:loading.remove wire:target="store">Kirim tiket</span>
+                    <span wire:loading wire:target="store">Mengirim...</span>
                 </button>
             </form>
-        </div>
-    </div>
+        </section>
     @endif
 
+    {{-- Detail tiket --}}
+    @if ($viewState === 'detail' && $activeTicket)
+        @php
+            $toneStatus = match ($activeTicket->status) {
+                'answered' => 'valid',
+                'open' => 'pending',
+                default => 'neutral',
+            };
+        @endphp
+
+        <section class="flex h-[70vh] min-h-[420px] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white">
+            <div class="flex items-start justify-between gap-3 border-b border-slate-200 p-4">
+                <div class="min-w-0">
+                    <h2 class="truncate font-semibold text-slate-900">{{ $activeTicket->subject }}</h2>
+                    <p class="mt-0.5 text-xs text-slate-500">
+                        Tiket #{{ $activeTicket->id }} &middot; {{ ucfirst($activeTicket->category) }}
+                    </p>
+                </div>
+                <x-camaba.badge :tone="$toneStatus" class="shrink-0">{{ ucfirst($activeTicket->status) }}</x-camaba.badge>
+            </div>
+
+            <div class="flex-1 space-y-4 overflow-y-auto bg-slate-50 p-4">
+                @foreach ($activeTicket->replies as $reply)
+                    @php $milikSaya = $reply->user_id === auth()->id(); @endphp
+
+                    <div class="flex {{ $milikSaya ? 'justify-end' : 'justify-start' }}">
+                        <div class="max-w-[85%] sm:max-w-[75%]">
+                            <div @class([
+                                'rounded-2xl border px-3 py-2 text-sm',
+                                'rounded-tr-sm border-brand-200 bg-brand-600 text-white' => $milikSaya,
+                                'rounded-tl-sm border-slate-200 bg-white text-slate-700' => ! $milikSaya,
+                            ])>
+                                {{ $reply->message }}
+                            </div>
+                            <p class="mt-1 text-[11px] text-slate-500 {{ $milikSaya ? 'text-right' : 'text-left' }}">
+                                {{ $reply->user->name }} &middot; {{ $reply->created_at->format('H:i') }}
+                            </p>
+                        </div>
+                    </div>
+                @endforeach
+            </div>
+
+            <div class="border-t border-slate-200 p-4">
+                @if ($activeTicket->status === 'closed')
+                    <p class="mb-3 rounded-lg bg-slate-100 px-3 py-2 text-center text-sm font-medium text-slate-600">
+                        Tiket ini sudah ditutup. Kirim balasan untuk membukanya kembali.
+                    </p>
+                @endif
+
+                <form wire:submit.prevent="sendReply" class="flex items-center gap-2">
+                    <label for="replyMessage" class="sr-only">Tulis balasan</label>
+                    <input id="replyMessage" type="text" wire:model="replyMessage" placeholder="Tulis balasan..."
+                        class="min-h-[44px] flex-1 rounded-lg border-slate-300 text-sm text-slate-900 placeholder:text-slate-500 focus:border-brand-500 focus:ring-brand-500">
+                    <button type="submit"
+                        class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-brand-600 text-white transition-colors hover:bg-brand-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+                        wire:loading.attr="disabled" wire:target="sendReply" aria-label="Kirim balasan">
+                        <x-camaba.icon name="paper-airplane" size="sm" />
+                    </button>
+                </form>
+
+                @error('replyMessage')
+                    <p class="mt-1 text-xs text-red-600">{{ $message }}</p>
+                @enderror
+            </div>
+        </section>
+    @endif
 </div>

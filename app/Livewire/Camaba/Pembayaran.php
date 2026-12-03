@@ -19,6 +19,7 @@ class Pembayaran extends Component
     public $bukti_transfer;
     public $biaya_pendaftaran;
     public $bank_accounts = [];
+    public $gantiFile = false;
 
     public function mount()
     {
@@ -75,6 +76,7 @@ class Pembayaran extends Component
         $this->notifyAdmin();
 
         $this->reset('bukti_transfer');
+        $this->gantiFile = false;
         session()->flash('message', 'Bukti pembayaran berhasil dikirim! Mohon tunggu verifikasi admin 1x24 jam.');
     }
 
