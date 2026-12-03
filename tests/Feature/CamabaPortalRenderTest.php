@@ -247,3 +247,20 @@ test('registration wizard uses separate day month year fields for birth date', f
         ->assertSet('tgl_lahir', null)
         ->assertHasErrors(['tgl_lahir']);
 });
+test('payment upload form keeps the file input mounted for upload events', function () {
+    Storage::fake('local');
+    Storage::fake('public');
+
+    [$user, $pendaftar] = tempCamabaPendaftar();
+    $pendaftar->status_pendaftaran = 'submit';
+    $pendaftar->save();
+
+    $this->actingAs($user);
+
+    Livewire::test(Pembayaran::class)
+        ->assertSeeHtml('id="bukti-transfer"')
+        ->set('bukti_transfer', UploadedFile::fake()->image('bukti.jpg'))
+        ->assertSeeHtml('id="bukti-transfer"')
+        ->assertDontSee('Mengunggah file...')
+        ->assertSee('Kirim bukti pembayaran');
+});

@@ -1,9 +1,15 @@
 <form wire:submit.prevent="save" class="space-y-3"
     x-data="{ uploading: false, progress: 0 }"
-    x-on:livewire-upload-start="uploading = true; progress = 0"
-    x-on:livewire-upload-finish="uploading = false"
-    x-on:livewire-upload-error="uploading = false"
-    x-on:livewire-upload-progress="progress = $event.detail.progress">
+    x-init="$watch('$wire.bukti_transfer', (value) => { if (value) { uploading = false; progress = 100 } })"
+    x-on:livewire-upload-start.window="uploading = true; progress = 0"
+    x-on:livewire-upload-finish.window="uploading = false; progress = 100"
+    x-on:livewire-upload-error.window="uploading = false; progress = 0"
+    x-on:livewire-upload-cancel.window="uploading = false; progress = 0"
+    x-on:livewire-upload-progress.window="progress = $event.detail.progress">
+
+    {{-- Input file selalu ada di DOM agar event upload tetap terkirim ke form. --}}
+    <input id="bukti-transfer" type="file" wire:model="bukti_transfer" class="sr-only"
+        accept="image/png,image/jpeg,image/jpg">
 
     <div class="rounded-xl border border-slate-200 bg-slate-50 p-4">
         @if ($bukti_transfer)
@@ -44,20 +50,20 @@
                 </span>
                 <span class="text-sm font-medium text-brand-700">Pilih file bukti transfer</span>
                 <span class="text-xs text-slate-500">JPG atau PNG, ukuran maksimal 2 MB.</span>
-                <input id="bukti-transfer" type="file" wire:model="bukti_transfer" class="sr-only"
-                    accept="image/png,image/jpeg,image/jpg">
             </label>
         @endif
 
-        <div x-cloak x-show="uploading" class="mt-3">
-            <div class="flex items-center justify-between text-xs text-slate-600">
-                <span>Mengunggah file...</span>
-                <span x-text="progress + '%'"></span>
+        @if (! $bukti_transfer)
+            <div x-cloak x-show="uploading" class="mt-3">
+                <div class="flex items-center justify-between text-xs text-slate-600">
+                    <span>Mengunggah file...</span>
+                    <span x-text="progress + '%'"></span>
+                </div>
+                <div class="mt-1 h-2 w-full overflow-hidden rounded-full bg-slate-200">
+                    <div class="h-full rounded-full bg-brand-600 transition-all" :style="'width: ' + progress + '%'"></div>
+                </div>
             </div>
-            <div class="mt-1 h-2 w-full overflow-hidden rounded-full bg-slate-200">
-                <div class="h-full rounded-full bg-brand-600 transition-all" :style="'width: ' + progress + '%'"></div>
-            </div>
-        </div>
+        @endif
     </div>
 
     @error('bukti_transfer')
@@ -66,12 +72,10 @@
 
     @if ($bukti_transfer)
         <button type="submit"
-            x-bind:disabled="uploading"
             wire:loading.attr="disabled"
             wire:target="save"
             class="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-brand-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60">
-            <span x-show="! uploading">Kirim bukti pembayaran</span>
-            <span x-cloak x-show="uploading">Menunggu unggahan selesai...</span>
+            <span wire:loading.remove wire:target="save">Kirim bukti pembayaran</span>
             <span wire:loading wire:target="save" x-cloak>Menyimpan data...</span>
         </button>
     @else
