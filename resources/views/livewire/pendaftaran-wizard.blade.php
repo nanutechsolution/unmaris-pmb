@@ -263,11 +263,39 @@
                             @if ($errors->has('tgl_lahir')) aria-invalid="true" aria-describedby="tgl-lahir-error" @endif
                             class="w-full bg-gray-50 border-2 border-unmaris-blue rounded-lg py-3 px-4 font-medium text-unmaris-blue text-sm">
                         <p class="mt-1 text-xs text-slate-500">Calon mahasiswa minimal berusia 15 tahun.</p>
-                        @error('tgl_lahir')
-                        <span id="tgl-lahir-error"
-                            class="validation-error text-red-600 font-bold text-xs mt-1 block">{{ $message }}</span>
-                        @enderror
+                        <p class="mt-1 text-[10px] text-slate-500">Isi sesuai tanggal lahir yang tercantum pada ijazah atau Kartu Keluarga (KK).</p>
                     </div>
+
+                    <!-- Preview Tanggal Lahir -->
+                    <div class="mt-3">
+                        <label class="block text-sm font-bold text-unmaris-blue mb-1">Preview Tanggal Lahir</label>
+                        <input type="text" readonly
+                            class="bg-white border border-unmaris-blue rounded-lg py-2 px-4 text-sm font-medium text-unmaris-blue"
+                            id="tgl_lahir-preview"
+                            value="{{ \Illuminate\Support\Carbon::parse($tgl_lahir)->format('d F Y') ?? '-' }}">
+                    </div>
+
+                    @error('tgl_lahir')
+                    <span id="tgl-lahir-error"
+                        class="validation-error text-red-600 font-bold text-xs mt-1 block">{{ $message }}</span>
+                    @enderror
+
+                    <script>
+                        document.getElementById('tgl_lahir').addEventListener('change', function() {
+                            const preview = document.getElementById('tgl_lahir-preview');
+                            if (this.value) {
+                                const date = new Date(this.value);
+                                if (!isNaN(date)) {
+                                    const options = { day: 'numeric', month: 'long', year: 'numeric' };
+                                    preview.value = date.toLocaleDateString('id-ID', options);
+                                } else {
+                                    preview.value = '';
+                                }
+                            } else {
+                                preview.value = '-';
+                            }
+                        });
+                    </script>
                     <div class="@error('jenis_kelamin') has-error @enderror">
                         <label for="jenis_kelamin" class="block text-sm font-bold text-unmaris-blue mb-1">Jenis Kelamin *</label>
                         <select id="jenis_kelamin" wire:model="jenis_kelamin"
