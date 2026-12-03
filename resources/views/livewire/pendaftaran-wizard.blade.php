@@ -258,21 +258,20 @@
                     <div class="@error('tgl_lahir') has-error @enderror">
                         <label for="tgl_lahir" class="block text-sm font-bold text-unmaris-blue mb-1">Tanggal Lahir *</label>
                         <input id="tgl_lahir" type="date" wire:model="tgl_lahir"
-                            min="{{ now()->subYears(60)->toDateString() }}"
                             max="{{ now()->subYears(15)->toDateString() }}"
                             @if ($errors->has('tgl_lahir')) aria-invalid="true" aria-describedby="tgl-lahir-error" @endif
-                            class="w-full bg-gray-50 border-2 border-unmaris-blue rounded-lg py-3 px-4 font-medium text-unmaris-blue text-sm">
+                            class="w-full bg-gray-50 border-2 border-unmaris-blue rounded-lg py-3 px-4 font-medium text-unmaris-blue text-sm focus:border-unmaris-blue focus:ring-2 focus:ring-unmaris-yellow focus:outline-none">
                         <p class="mt-1 text-xs text-slate-500">Calon mahasiswa minimal berusia 15 tahun.</p>
-                        <p class="mt-1 text-[10px] text-slate-500">Isi sesuai tanggal lahir yang tercantum pada ijazah atau Kartu Keluarga (KK).</p>
+                        <p class="mt-1 text-[10px] text-slate-500">Pilih tanggal lahir sesuai yang tercantum pada Kartu Keluarga (KK) atau ijazah.</p>
                     </div>
 
                     <!-- Preview Tanggal Lahir -->
                     <div class="mt-3">
                         <label class="block text-sm font-bold text-unmaris-blue mb-1">Preview Tanggal Lahir</label>
                         <input type="text" readonly
-                            class="bg-white border border-unmaris-blue rounded-lg py-2 px-4 text-sm font-medium text-unmaris-blue"
+                            class="bg-white border border-unmaris-blue rounded-lg py-2 px-4 text-sm font-medium text-unmaris-blue bg-gray-50"
                             id="tgl_lahir-preview"
-                            value="{{ \Illuminate\Support\Carbon::parse($tgl_lahir)->format('d F Y') ?? '-' }}">
+                            value="{{ $tgl_lahir ? \Illuminate\Support\Carbon::parse($tgl_lahir)->format('j F Y') : '-' }}">
                     </div>
 
                     @error('tgl_lahir')
@@ -284,13 +283,10 @@
                         document.getElementById('tgl_lahir').addEventListener('change', function() {
                             const preview = document.getElementById('tgl_lahir-preview');
                             if (this.value) {
-                                const date = new Date(this.value);
-                                if (!isNaN(date)) {
-                                    const options = { day: 'numeric', month: 'long', year: 'numeric' };
-                                    preview.value = date.toLocaleDateString('id-ID', options);
-                                } else {
-                                    preview.value = '';
-                                }
+                                const [y, m, d] = this.value.split('-');
+                                const months = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+                                const monthName = months[parseInt(m, 10) - 1];
+                                preview.value = `${parseInt(d, 10)} ${monthName} ${y}`;
                             } else {
                                 preview.value = '-';
                             }
