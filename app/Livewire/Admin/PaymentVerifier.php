@@ -69,9 +69,8 @@ class PaymentVerifier extends Component
         // Simpan file baru
         $path = $this->new_proof->store('uploads/pembayaran', 'public');
 
-        $this->pendaftar->update([
-            'bukti_pembayaran' => $path
-        ]);
+        $this->pendaftar->bukti_pembayaran = $path;
+        $this->pendaftar->save();
 
         $this->new_proof = null; // Kosongkan state file
 
@@ -116,9 +115,11 @@ class PaymentVerifier extends Component
             }
 
             // 3. Update pendaftar bridge column (status di level formulir pendaftar)
-            $this->pendaftar->update([
-                'status_pembayaran' => $status
-            ]);
+            // NOTE: Harus pakai property assignment (bukan update() array),
+            // karena 'status_pembayaran' ada di $guarded pada model Pendaftar
+            // sehingga update() array akan SILENTLY DISCARD field tersebut.
+            $this->pendaftar->status_pembayaran = $status;
+            $this->pendaftar->save();
         });
 
         Logger::record('UPDATE', 'Keuangan', "$logTitle: {$this->pendaftar->user->name}");

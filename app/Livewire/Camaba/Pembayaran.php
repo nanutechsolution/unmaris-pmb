@@ -64,10 +64,12 @@ class Pembayaran extends Component
         // Simpan file baru
         $path = $this->bukti_transfer->store('uploads/pembayaran', 'public');
 
-        $pendaftar->update([
-            'bukti_pembayaran' => $path,
-            'status_pembayaran' => 'menunggu_verifikasi'
-        ]);
+        // NOTE: Gunakan property assignment (bukan update() array),
+        // karena 'status_pembayaran' ada di $guarded pada model Pendaftar
+        // sehingga update() array akan SILENTLY DISCARD field tersebut.
+        $pendaftar->bukti_pembayaran = $path;
+        $pendaftar->status_pembayaran = 'menunggu_verifikasi';
+        $pendaftar->save();
 
         // Kirim Notifikasi ke Panitia
         $this->notifyAdmin();
