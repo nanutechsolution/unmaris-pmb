@@ -28,13 +28,15 @@ class LoginForm extends Form
      */
     public function authenticate(): void
     {
+        $this->email = Str::lower(trim($this->email));
+
         $this->ensureIsNotRateLimited();
 
         if (! Auth::attempt($this->only(['email', 'password']), $this->remember)) {
-            RateLimiter::hit($this->throttleKey());
+            RateLimiter::hit($this->throttleKey(), 60);
 
             throw ValidationException::withMessages([
-                'form.email' => trans('auth.failed'),
+                'form.credentials' => 'Email atau password yang Anda masukkan salah. Periksa kembali, lalu coba lagi.',
             ]);
         }
 
@@ -53,12 +55,12 @@ class LoginForm extends Form
         event(new Lockout(request()));
 
         $seconds = RateLimiter::availableIn($this->throttleKey());
+        $wait = $seconds >= 60
+            ? ceil($seconds / 60).' menit'
+            : $seconds.' detik';
 
         throw ValidationException::withMessages([
-            'form.email' => trans('auth.throttle', [
-                'seconds' => $seconds,
-                'minutes' => ceil($seconds / 60),
-            ]),
+            'form.credentials' => 'Terlalu banyak percobaan masuk. Demi keamanan akun Anda, silakan coba lagi dalam '.$wait.'.',
         ]);
     }
 

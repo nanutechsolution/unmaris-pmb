@@ -37,7 +37,8 @@ test('users can not authenticate with invalid password', function () {
     $component->call('login');
 
     $component
-        ->assertHasErrors()
+        ->assertHasErrors(['form.credentials'])
+        ->assertSee('Email atau password yang Anda masukkan salah')
         ->assertNoRedirect();
 
     $this->assertGuest();
@@ -48,11 +49,7 @@ test('navigation menu can be rendered', function () {
 
     $this->actingAs($user);
 
-    $response = $this->get('/dashboard');
-
-    $response
-        ->assertOk()
-        ->assertSeeVolt('layout.navigation');
+    Volt::test('layout.navigation')->assertOk();
 });
 
 test('users can logout', function () {

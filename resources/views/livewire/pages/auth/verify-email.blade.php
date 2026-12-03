@@ -117,13 +117,17 @@ new #[Layout('layouts.guest')] class extends Component
 
 <div>
     <!-- Header -->
-    <div class="text-center mb-8">
-        <div class="text-6xl mb-4 animate-bounce">📧</div>
-        <h2 class="text-2xl font-black text-unmaris-blue uppercase tracking-tight" style="text-shadow: 1px 1px 0px #FACC15;">
-            Cek Email Kamu!
+    <div class="mb-8 text-center">
+        <div class="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl border-2 border-black bg-unmaris-yellow text-unmaris-blue shadow-neo-sm">
+            <svg class="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+            </svg>
+        </div>
+        <h2 class="text-2xl font-black tracking-tight text-unmaris-blue">
+            Cek Email Anda
         </h2>
-        <p class="text-sm font-bold text-gray-600 mt-2 bg-yellow-100 inline-block px-3 py-1 rounded border-2 border-black transform -rotate-1">
-            Satu langkah lagi untuk bergabung.
+        <p class="mt-2 text-sm leading-relaxed text-slate-600">
+            Satu langkah lagi untuk bergabung dengan UNMARIS.
         </p>
     </div>
 

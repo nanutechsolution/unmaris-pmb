@@ -11,7 +11,7 @@ Route::middleware('guest')->group(function () {
 
     Volt::route('login', 'pages.auth.login')
         ->name('login')
-        ->middleware('throttle:5,15');
+        ->middleware('throttle:20,1');
 
     Volt::route('forgot-password', 'pages.auth.forgot-password')
         ->name('password.request')

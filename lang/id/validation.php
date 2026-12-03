@@ -125,6 +125,7 @@ return [
         'name'                  => 'Nama Lengkap',
         'email'                 => 'Alamat Email',
         'password'              => 'Kata Sandi',
+        'password_confirmation' => 'Konfirmasi Kata Sandi',
         'nomor_hp'              => 'Nomor HP/WhatsApp',
 
         // Data Diri Pendaftar
