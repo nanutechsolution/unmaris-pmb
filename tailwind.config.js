@@ -14,50 +14,55 @@ export default {
     theme: {
         dark: 'class',
         extend: {
-            // 🎨 PALET WARNA KHUSUS UNMARIS
+            // 🎨 PALET WARNA KHUSUS UNMARIS - REFAKTOR TAHAP 1
+            // Satu warna aksen: Indigo Tua (calem, kontras baik di atas putih)
+            // Kuning HANYA untuk status "Menuggu", tidak untuk asek general
             colors: {
                 unmaris: {
-                    // Kuning Emas (Dominan di Logo) - Melambangkan Energi & Optimisme
-                    yellow: '#FACC15', // Base
-                    'yellow-light': '#FEF08A', // Untuk background muda
-                    'yellow-dark': '#EAB308', // Untuk hover state
+                    // Indigo Tua sebagai warna aksen utama - kalem & profesional
+                    indigo: '#1e3a8a', // Base (serupa Blue-900 tapi namanya indigo)
+                    'indigo-light': '#3b82f6', // Aksen terang (huntun untuk hover/focus)
+                    'indigo-dark': '#1e40af', // Aksen gelap (untuk aktif/active)
                     
-                    // Biru Navy (Dominan di Text/Border) - Melambangkan Kedalaman Ilmu
-                    blue: '#1E3A8A', // Base (Blue-900 tailwind)
-                    'blue-light': '#3B82F6', // Aksen terang
+                    // Kuning hanya untuk status Menunggu/pending
+                    yellow: '#facc15', // HANYA untuk status "Menunggu"
+                    'yellow-light': '#fef08a', // Untuk background status Menunggu
+                    'yellow-dark': '#eab308', // Untuk hover state status Menunggu
                     
-                    // Hijau (Aksen Padi)
-                    green: '#16A34A',
+                    // Hijau untuk status Valid/Lulus
+                    green: '#16a34a',
                     
-                    // Putih & Hitam Mutlak untuk Kontras Tinggi
+                    // Abu-abu netral
+                    gray: '#6b7280',
+                    'gray-light': '#f3f4f6',
+                    
+                    // Putih & Hitam Mutlak
                     white: '#FFFFFF',
                     black: '#111827',
                 }
             },
 
-            // 🌑 SHADOW NEO-BRUTALIST (GEN Z STYLE)
-            // Menggunakan warna biru navy UNMARIS sebagai bayangan solid
+            // 🌑 SHADOW STYLE: HANYA border tipis, tidak ada shadow neo-brutalist
+            // Semua bayangan dihapus, hanya border tipis yang digunakan
             boxShadow: {
-                'neo': '4px 4px 0px 0px #1E3A8A',        // Bayangan default
-                'neo-sm': '2px 2px 0px 0px #1E3A8A',     // Bayangan kecil (tombol kecil/badge)
-                'neo-lg': '8px 8px 0px 0px #1E3A8A',     // Bayangan besar (container utama)
-                'neo-yellow': '4px 4px 0px 0px #FACC15', // Bayangan variasi kuning
-                'neo-hover': '0px 0px 0px 0px #1E3A8A',  // Efek saat diklik (bayangan hilang)
+                // Semua neo-shadow DIBUANG - gunakan border tipis saja
+                'none': 'none',
+                'inner': 'inset 0 2px 4px rgba(0, 0, 0, 0.05)',
+                'focus': '0 0 0 2px var(--unmaris-indigo-light)',
             },
 
             // 🔠 TYPOGRAPHY
             fontFamily: {
-                // Menambahkan font yang lebih modern/geometris jika ada
+                // Figtree tetap digunakan tapi tanpa animasi ekstrem
                 sans: ['Figtree', ...defaultTheme.fontFamily.sans],
-                // Opsi font display yang "Bold" untuk judul (Misal: Syne, Space Grotesk)
                 display: ['Figtree', 'sans-serif'], 
             },
 
-            // ✨ ANIMASI
+            // ✨ ANIMASI: HANYA fade-in, tidak ada bounce
             animation: {
                 'fade-in-down': 'fadeInDown 0.5s ease-out',
                 'fade-in-up': 'fadeInUp 0.5s ease-out',
-                'bounce-slight': 'bounceSlight 2s infinite',
+                // 'bounce-slight' DIBUANG - tidak digunakan lagi
             },
             keyframes: {
                 fadeInDown: {
@@ -68,10 +73,7 @@ export default {
                     '0%': { opacity: '0', transform: 'translateY(20px)' },
                     '100%': { opacity: '1', transform: 'translateY(0)' },
                 },
-                bounceSlight: {
-                    '0%, 100%': { transform: 'translateY(-3%)' },
-                    '50%': { transform: 'translateY(0)' },
-                }
+                // keyframes bounceSlight DIBUANG
             },
         },
     },
