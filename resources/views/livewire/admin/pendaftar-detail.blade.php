@@ -29,8 +29,9 @@
 
     $uploadedDocs = array_filter($documents, fn($d) => !empty($d['file']));
     $uploadedDocsCount = count($uploadedDocs);
-    // Dokumen wajib PMB (4 dokumen): KTP/KK, Akta Kelahiran, Ijazah/SKL, Transkrip Nilai
-    $requiredDocs = ['ktp', 'akta', 'ijazah', 'transkrip'];
+    // Dokumen wajib PMB (2 dokumen): Ijazah/SKL dan Transkrip Nilai
+    // (KTP/KK dan Akta Kelahiran tidak wajib diisi/diunggah)
+    $requiredDocs = ['ijazah', 'transkrip'];
     $requiredDocsCount = count($requiredDocs);
     $isVerified = in_array($pendaftar->status_pendaftaran, ['verifikasi', 'lulus']);
     $initialChecked = $isVerified ? array_column($uploadedDocs, 'id') : [];
@@ -38,7 +39,7 @@
 
     <div x-data='{ 
             checkedDocs: @json($initialChecked), 
-            totalDocs: {{ $requiredDocsCount }},
+            mandatoryDocs: @json($requiredDocs),
             activeTab: "berkas",
             
             showRejectModal: false,
@@ -51,8 +52,10 @@
             previewType: "",
 
             isComplete() {
-                if (this.totalDocs === 0) return false;
-                return this.checkedDocs.length >= this.totalDocs;
+                const mandatory = this.mandatoryDocs || [];
+                const checked = this.checkedDocs || [];
+                if (mandatory.length === 0) return false;
+                return mandatory.every((id) => checked.includes(id));
             },
             openRejectModal(id, label) {
                 this.rejectDocId = id;

@@ -64,33 +64,30 @@ test('admin cannot declare verifikasi when required documents are not checked va
     $admin = User::factory()->create(['role' => 'admin']);
     $this->actingAs($admin);
 
+    // Dokumen wajib (Ijazah + Transkrip) sudah diunggah, tapi belum ditandai valid -> ditolak
     $pendaftar = buatPendaftarUntukVerifikasi('submit', [
-        'ktp' => 'uploads/dokumen_pendaftar/ktp.pdf',
-        'akta' => 'uploads/dokumen_pendaftar/akta.pdf',
         'ijazah' => 'uploads/dokumen_pendaftar/ijazah.pdf',
         'transkrip' => 'uploads/dokumen_pendaftar/transkrip.pdf',
     ]);
 
-    // Dokumen sudah diunggah, tapi belum ditandai valid -> ditolak
     Livewire::test(PendaftarDetail::class, ['id' => $pendaftar->id])
         ->call('updateStatus', 'verifikasi', []);
 
     expect($pendaftar->fresh()->status_pendaftaran)->toBe('submit');
 });
 
-test('admin can declare verifikasi when all required documents are uploaded and checked', function () {
+test('admin can declare verifikasi when the two required documents are uploaded and checked', function () {
     $admin = User::factory()->create(['role' => 'admin']);
     $this->actingAs($admin);
 
+    // Minimal 2 dokumen wajib (Ijazah/SKL + Transkrip) sudah diunggah dan ditandai valid -> diterima
     $pendaftar = buatPendaftarUntukVerifikasi('submit', [
-        'ktp' => 'uploads/dokumen_pendaftar/ktp.pdf',
-        'akta' => 'uploads/dokumen_pendaftar/akta.pdf',
         'ijazah' => 'uploads/dokumen_pendaftar/ijazah.pdf',
         'transkrip' => 'uploads/dokumen_pendaftar/transkrip.pdf',
     ]);
 
     Livewire::test(PendaftarDetail::class, ['id' => $pendaftar->id])
-        ->call('updateStatus', 'verifikasi', ['ktp', 'akta', 'ijazah', 'transkrip']);
+        ->call('updateStatus', 'verifikasi', ['ijazah', 'transkrip']);
 
     expect($pendaftar->fresh()->status_pendaftaran)->toBe('verifikasi');
 });
