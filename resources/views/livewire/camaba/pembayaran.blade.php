@@ -8,7 +8,9 @@
         <h1 class="text-2xl font-black text-indigo-600 uppercase tracking-tight">
             💸 Administrasi Pendaftaran
         </h1>
-        <p class="text-indigo-500 font-bold mt-2">Lakukan pembayaran untuk validasi formulir.</p>
+        <p class="text-indigo-500 font-bold mt-2">
+            Lakukan pembayaran untuk validasi formulir.
+        </p>
     </div>
 
     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -19,6 +21,7 @@
                 Rekening Tujuan
             </h3>
             <div class="space-y-4">
+
                 @foreach($bank_accounts as $b)
                 <div class="bg-gray-50 rounded-lg p-3 border border-gray-200 group-hover:border-indigo-300 transition">
                     <div>
@@ -38,6 +41,11 @@
                     Belum ada data rekening aktif. Hubungi Admin.
                 </div>
                 @endif
+
+                <div class="mt-4 p-3 bg-gray-50 rounded border border-gray-200">
+                    <span class="mr-2">ℹ️</span>
+                    <span>Pastikan nominal transfer sesuai hingga 3 digit terakhir.</span>
+                </div>
             </div>
 
             <div class="mt-4 p-3 bg-gray-50 rounded border border-gray-200">
@@ -47,16 +55,16 @@
         </div>
 
         <!-- FORM UPLOAD (KANAN) -->
-        <div class="bg-white rounded-xl p-6 border border-indigo-200 shadow-sm h-fit">
+        <div class="bg-white rounded-xl p-6 border border-indigo-200 h-fit">
 
             <h3 class="font-black text-indigo-500 text-lg mb-4 uppercase border-b-2 border-indigo-200 pb-2">
                 Konfirmasi Pembayaran
             </h3>
 
             @if(session('message'))
-                <div class="bg-indigo-50 border-l-4 border-indigo-400 text-indigo-300 p-3 mb-4 rounded animate-fade-in-up">
-                    ✅ {{ session('message') }}
-                </div>
+            <div class="bg-indigo-50 border-l-4 border-indigo-400 text-indigo-300 p-3 mb-4 rounded animate-fade-in-up">
+                ✅ {{ session('message') }}
+            </div>
             @endif
 
             <!-- CASE: LUNAS -->
@@ -64,16 +72,20 @@
             <div class="text-center py-8">
                 <div class="text-3xl mb-4">✅</div>
                 <h2 class="text-2xl font-black text-indigo-600 uppercase">PEMBAYARAN LUNAS</h2>
-                <p class="font-bold text-gray-400 text-sm mt-2">Terima kasih! Data Anda sedang diproses ke tahap seleksi.</p>
+                <p class="font-bold text-gray-400 text-sm mt-2">
+                    Terima kasih! Data Anda sedang diproses ke tahap seleksi.
+                </p>
             </div>
 
             <!-- CASE: MENUNGGU VERIFIKASI -->
             @elseif($pendaftar->status_pembayaran == 'menunggu_verifikasi')
             <div class="py-8">
                 <div class="text-center">
-                    <div class="text-3xl mb-4 animate-pulse">⏳</div>
+                    <div class="text-3xl mb-4">⏳</div>
                     <h2 class="text-xl font-black text-indigo-400 uppercase">MENUNGGU VERIFIKASI</h2>
-                    <p class="font-bold text-gray-400 text-sm mt-2">Admin sedang mengecek bukti transfer Anda.</p>
+                    <p class="font-bold text-gray-400 text-sm mt-2">
+                        Admin sedang mengecek bukti transfer Anda.
+                    </p>
                 </div>
 
                 <div class="mt-4 mb-6">
