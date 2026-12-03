@@ -95,12 +95,31 @@ class PaymentVerifier extends Component
 
     /**
      * Helper Method untuk Update & Notify (Best Practice)
+     * Memastikan data konsisten di payment, status_trackings, dan pendaftar.
      */
     private function updateStatus($status, $logTitle, $reason = null)
     {
-        $this->pendaftar->update([
-            'status_pembayaran' => $status
-        ]);
+        // Gunakan DB transaction agar seluruh update sinkron atau rollback jika gagal
+        DB::transaction(function () use ($status) {
+            // 1. Update payment table (status di level transaksi keuangan)
+            if ($this->pendaftar->payment) {
+                $this->pendaftar->payment->update([
+                    'status_pembayaran' => $status
+                ]);
+            }
+
+            // 2. Update status_trackings table (status di level tracking sistem)
+            if ($this->pendaftar->statusTracking) {
+                $this->pendaftar->statusTracking->update([
+                    'status_pembayaran' => $status
+                ]);
+            }
+
+            // 3. Update pendaftar bridge column (status di level formulir pendaftar)
+            $this->pendaftar->update([
+                'status_pembayaran' => $status
+            ]);
+        });
 
         Logger::record('UPDATE', 'Keuangan', "$logTitle: {$this->pendaftar->user->name}");
 
