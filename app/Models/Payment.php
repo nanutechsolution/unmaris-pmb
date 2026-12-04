@@ -2,36 +2,66 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Factories\HasFactory;
+use App\Enums\PaymentStatus;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Payment extends Model
 {
-    use HasFactory;
-
-    protected $table = 'payments';
-
     protected $fillable = [
-        'personal_info_id',
-        'user_id',
-        'nominal',
-        'bukti_pembayaran',
-        'reference',
-        'status_pembayaran',
+        'application_id',
+        'active_submission_id',
+        'invoice_number',
+        'amount',
+        'payment_method_id',
+        'proof_path',
+        'paid_at',
+        'status',
+        'rejection_reason',
+        'verified_at',
+        'verified_by',
     ];
 
     protected $casts = [
-        'nominal' => 'decimal',
-        'status_pembayaran' => 'string',
-        'bukti_pembayaran' => 'string',
-        'reference' => 'string',
+        'status' => PaymentStatus::class,
+        'amount' => 'decimal:2',
+        'paid_at' => 'date',
+        'verified_at' => 'datetime',
     ];
 
-    /**
-     * Get the personal info that owns the payment.
-     */
-    public function personalInfo()
+    public function application(): BelongsTo
     {
-        return $this->belongsTo(PersonalInfo::class, 'personal_info_id');
+        return $this->belongsTo(Application::class);
+    }
+
+    public function activeSubmission(): BelongsTo
+    {
+        return $this->belongsTo(PaymentSubmission::class, 'active_submission_id');
+    }
+
+    public function submissions(): HasMany
+    {
+        return $this->hasMany(PaymentSubmission::class)->orderByDesc('version_number');
+    }
+
+    public function method(): BelongsTo
+    {
+        return $this->belongsTo(PaymentMethod::class, 'payment_method_id');
+    }
+
+    public function verifier(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'verified_by');
+    }
+
+    public function hasProof(): bool
+    {
+        return filled($this->proof_path);
+    }
+
+    public function canBeVerified(): bool
+    {
+        return $this->status->canBeVerified() && $this->hasProof();
     }
 }

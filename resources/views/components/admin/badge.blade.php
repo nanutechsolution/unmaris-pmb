@@ -9,6 +9,7 @@
         'slate' => 'bg-slate-100 text-slate-600 ring-1 ring-inset ring-slate-500/10',
         'violet' => 'bg-violet-50 text-violet-700 ring-1 ring-inset ring-violet-600/10',
         'orange' => 'bg-orange-50 text-orange-700 ring-1 ring-inset ring-orange-600/10',
+        'teal' => 'bg-teal-50 text-teal-700 ring-1 ring-inset ring-teal-600/10',
     ];
 @endphp
 

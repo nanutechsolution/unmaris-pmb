@@ -2,42 +2,35 @@
 
 namespace App\Http\Middleware;
 
+use App\Enums\Role;
 use Closure;
 use Illuminate\Http\Request;
-use Symfony\Component\HttpFoundation\Response;
 use Illuminate\Support\Facades\Auth;
+use Symfony\Component\HttpFoundation\Response;
 
 class CheckRole
 {
     /**
-     * Handle an incoming request.
-     * Menerima parameter role dalam bentuk ...$roles (bisa banyak)
+     * Usage: middleware('role:admin,akademik')
      */
-    public function handle(Request $request, Closure $next, ...$roles): Response
+    public function handle(Request $request, Closure $next, string ...$roles): Response
     {
-        if (!Auth::check()) {
-            return redirect('/login');
-        }
-
         $user = Auth::user();
 
-        // 1. Super Admin ('admin') BOLEH AKSES SEMUANYA
-        if ($user->role === 'admin') {
-            return $next($request);
+        if (! $user) {
+            return redirect()->route('login');
         }
 
-        // 2. Jika role user ada di dalam daftar yang diizinkan
-        // Contoh penggunaan di route: role:keuangan,akademik
-        if (in_array($user->role, $roles)) {
-            return $next($request);
+        if (! $user->is_active) {
+            Auth::logout();
+            abort(403, 'Akun Anda dinonaktifkan.');
         }
 
-        // 3. Jika ditolak
-        if ($request->expectsJson()) {
-            return response()->json(['message' => 'Unauthorized.'], 403);
+        $allowed = array_map(fn (string $role) => Role::tryFrom($role), $roles);
+        if (! in_array($user->role, array_filter($allowed), true)) {
+            abort(403, 'Anda tidak memiliki akses ke halaman ini.');
         }
-        
-        // Tampilkan halaman error 403 (Forbidden)
-        abort(403, 'AKSES DITOLAK: Anda tidak memiliki izin untuk mengakses halaman ini.');
+
+        return $next($request);
     }
 }

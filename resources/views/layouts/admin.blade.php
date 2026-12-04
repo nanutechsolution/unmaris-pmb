@@ -51,7 +51,13 @@
                 </div>
 
                 <div class="flex shrink-0 items-center gap-2 sm:gap-3">
-                    @include('partials.academic-year-context')
+                    @php($activePeriod = \App\Models\AdmissionPeriod::current())
+                    @if ($activePeriod)
+                        <span class="hidden items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-600 sm:inline-flex">
+                            <span class="h-1.5 w-1.5 rounded-full {{ $activePeriod->isOpen() ? 'bg-emerald-500' : 'bg-amber-500' }}"></span>
+                            {{ $activePeriod->name }}
+                        </span>
+                    @endif
 
                     <div class="hidden h-8 w-px bg-slate-200 sm:block"></div>
 
@@ -106,7 +112,7 @@
             </main>
 
             <footer class="border-t border-slate-200/70 px-4 py-4 text-center text-[11px] text-slate-400 sm:px-6 lg:px-8">
-                &copy; {{ date('Y') }} Universitas Maritim AMNI Semarang &middot; Sistem PMB
+                &copy; {{ date('Y') }} Universitas Stella Maris Sumba &middot; Sistem PMB
             </footer>
         </div>
     </div>

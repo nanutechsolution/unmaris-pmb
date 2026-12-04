@@ -2,215 +2,109 @@
 
 namespace App\Livewire\Admin;
 
-use App\Models\Gelombang;
-use App\Models\Pendaftar;
-use App\Models\StudyProgram;
-use App\Services\AcademicYearContext;
-use Illuminate\Support\Facades\DB;
+use App\Enums\ApplicationStatus;
+use App\Enums\DocumentStatus;
+use App\Enums\PaymentStatus;
+use App\Models\ActivityLog;
+use App\Models\AdmissionPeriod;
+use App\Models\Application;
+use App\Models\ApplicationDocument;
+use App\Models\Payment;
+use App\Models\SelectionResult;
+use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
 
-#[Layout('layouts.admin')]
+#[Layout('layouts.admin', ['title' => 'Dashboard', 'section' => 'Dashboard'])]
 class Dashboard extends Component
 {
+    public function mount(): void
+    {
+        Gate::authorize('applications.viewAny');
+    }
+
     public function render()
     {
-        $context = app(AcademicYearContext::class);
-        $base = $context->apply(Pendaftar::query());
+        $user = auth()->user();
+        $canVerifyPayments = $user->hasPermission(\App\Enums\Permission::PaymentsVerify);
+        $canVerifyDocuments = $user->hasPermission(\App\Enums\Permission::DocumentsVerify);
+        $canSelect = $user->hasPermission(\App\Enums\Permission::SelectionManage);
+        $canViewLogs = $user->hasPermission(\App\Enums\Permission::ActivityView);
 
-        // Ringkasan utama (scoped ke tahun akademik aktif).
-        $totalPendaftar = (clone $base)->count();
-        $menungguVerifikasi = (clone $base)->where('status_pendaftaran', 'submit')->count();
-        $sudahLulus = (clone $base)->where('status_pendaftaran', 'lulus')->count();
-        $menungguPembayaran = (clone $base)->where('status_pembayaran', 'menunggu_verifikasi')->count();
-        $belumBayar = (clone $base)->where('status_pembayaran', 'belum_bayar')->count();
-        $lunas = (clone $base)->where('status_pembayaran', 'lunas')->count();
-        $tersinkron = (clone $base)->where('is_synced', true)->count();
+        $period = AdmissionPeriod::current();
 
-        // Distribusi status pendaftaran untuk pipeline.
-        $statusBreakdown = (clone $base)
-            ->select('status_pendaftaran', DB::raw('count(*) as total'))
-            ->groupBy('status_pendaftaran')
-            ->pluck('total', 'status_pendaftaran');
+        $applications = Application::query()
+            ->when($period, fn ($query) => $query->where('admission_period_id', $period->id));
 
-        $pipeline = collect(['draft', 'submit', 'verifikasi', 'lulus', 'gagal', 'perbaikan'])
-            ->mapWithKeys(fn ($status) => [$status => (int) ($statusBreakdown[$status] ?? 0)]);
+        $payments = Payment::query()
+            ->whereHas('application', fn ($query) => $period
+                ? $query->where('admission_period_id', $period->id)
+                : $query);
 
-        // Peminat program studi (6 teratas).
-        $statsProdi = (clone $base)
-            ->whereNotNull('pilihan_prodi_1')
-            ->where('pilihan_prodi_1', '!=', '')
-            ->select('pilihan_prodi_1', DB::raw('count(*) as total'))
-            ->groupBy('pilihan_prodi_1')
-            ->orderByDesc('total')
-            ->take(6)
-            ->get();
+        $documents = ApplicationDocument::query()
+            ->whereHas('application', fn ($query) => $period
+                ? $query->where('admission_period_id', $period->id)
+                : $query);
 
-        $prodiTeratas = (int) ($statsProdi->max('total') ?? 0);
+        $total = (clone $applications)->count();
+        $submitted = (clone $applications)->whereIn('status', [
+            ApplicationStatus::Submitted->value,
+            ApplicationStatus::UnderReview->value,
+            ApplicationStatus::NeedsRevision->value,
+        ])->count();
 
-        // Distribusi jalur pendaftaran.
-        $jalurStats = (clone $base)
-            ->select('jalur_pendaftaran', DB::raw('count(*) as total'))
-            ->groupBy('jalur_pendaftaran')
-            ->orderByDesc('total')
-            ->get();
+        $stats = [
+            ['label' => 'Total Pendaftar', 'value' => number_format($total, 0, ',', '.'), 'hint' => $period?->name ?? 'Semua periode', 'icon' => 'users', 'tone' => 'blue', 'href' => route('admin.applications.index')],
+            ['label' => 'Menunggu Verifikasi', 'value' => number_format($submitted, 0, ',', '.'), 'hint' => 'Pendaftaran dalam proses', 'icon' => 'clipboard', 'tone' => 'yellow', 'href' => route('admin.applications.index')],
+        ];
 
-        // Tren pendaftaran 7 hari terakhir.
-        $tren = collect(range(6, 0))->map(function ($daysAgo) use ($base) {
-            $date = now()->subDays($daysAgo);
+        if ($canVerifyPayments) {
+            $stats[] = ['label' => 'Pembayaran Pending', 'value' => number_format((clone $payments)->where('status', PaymentStatus::Pending->value)->count(), 0, ',', '.'), 'hint' => 'Bukti transfer menunggu dicek', 'icon' => 'banknotes', 'tone' => 'yellow', 'href' => route('admin.payments.index')];
+        }
 
-            return [
-                'label' => $date->translatedFormat('D'),
-                'date' => $date->format('d M'),
-                'total' => (clone $base)->whereDate('created_at', $date->toDateString())->count(),
-            ];
-        });
+        if ($canVerifyDocuments) {
+            $stats[] = ['label' => 'Dokumen Pending', 'value' => number_format((clone $documents)->where('status', DocumentStatus::Pending->value)->count(), 0, ',', '.'), 'hint' => 'Berkas menunggu diverifikasi', 'icon' => 'document-check', 'tone' => 'violet', 'href' => route('admin.documents.index')];
+        }
 
-        $trenMax = max(1, (int) $tren->max('total'));
+        if ($canSelect) {
+            $stats[] = ['label' => 'Terverifikasi', 'value' => number_format((clone $applications)->where('status', ApplicationStatus::Verified->value)->count(), 0, ',', '.'), 'hint' => 'Siap masuk tahap seleksi', 'icon' => 'check-circle', 'tone' => 'green', 'href' => route('admin.selection.index')];
+            $stats[] = ['label' => 'Lulus Seleksi', 'value' => number_format((clone $applications)->where('status', ApplicationStatus::Accepted->value)->count(), 0, ',', '.'), 'hint' => 'Keputusan lulus ditetapkan', 'icon' => 'academic-cap', 'tone' => 'green', 'href' => route('admin.selection.index')];
+        }
 
-        $terbaru = (clone $base)
-            ->with(['user', 'gelombang'])
-            ->latest()
+        $recentApplications = Application::query()
+            ->with(['user', 'firstChoice', 'admissionPath', 'payment', 'selection'])
+            ->when($period, fn ($query) => $query->where('admission_period_id', $period->id))
+            ->latest('updated_at')
             ->take(8)
             ->get();
 
-        // -----------------------------------------------------------------
-        // Work queue: actual, actionable counts scoped to the current
-        // academic year and filtered by the signed-in role.
-        // -----------------------------------------------------------------
-        $role = auth()->user()?->role;
-        $canPayment = in_array($role, ['admin', 'keuangan'], true);
-        $canAcademic = in_array($role, ['admin', 'akademik'], true);
+        $pendingSelections = SelectionResult::query()
+            ->where('status', 'pending')
+            ->whereHas('application', fn ($query) => $period
+                ? $query->where('admission_period_id', $period->id)
+                : $query)
+            ->count();
 
-        $queueCounts = [
-            'baru' => (clone $base)->where('status_pendaftaran', 'submit')->count(),
-            'perbaikan' => (clone $base)->where('status_pendaftaran', 'perbaikan')->count(),
-            'berkas_siap' => (clone $base)->where('status_pendaftaran', 'submit')->where('status_pembayaran', 'lunas')->count(),
-            'ujian_belum_jadwal' => (clone $base)->whereIn('status_pendaftaran', ['submit', 'verifikasi'])->whereNull('jadwal_ujian')->count(),
-            'ujian_belum_nilai' => (clone $base)->whereNotNull('jadwal_ujian')->where('nilai_ujian', '<=', 0)->count(),
-            'wawancara_belum_jadwal' => (clone $base)->whereIn('status_pendaftaran', ['verifikasi', 'lulus'])->whereNull('jadwal_wawancara')->count(),
-            'hasil_belum' => (clone $base)->where('status_pendaftaran', 'verifikasi')->where('nilai_ujian', '>', 0)->where('is_locked', false)->count(),
-            'lulus_belum_sync' => (clone $base)->where('status_pendaftaran', 'lulus')->where('is_synced', false)->count(),
-            'bayar_menunggu' => (clone $base)->where('status_pembayaran', 'menunggu_verifikasi')->count(),
-            'bayar_masalah' => (clone $base)->whereIn('status_pembayaran', ['ditolak', 'perlu_perbaikan', 'reject'])->count(),
-            'belum_bayar' => (clone $base)->where('status_pembayaran', 'belum_bayar')->count(),
-        ];
+        $decidedNotAnnounced = SelectionResult::query()
+            ->whereIn('status', ['passed', 'failed'])
+            ->whereNull('announced_at')
+            ->count();
 
-        $workQueue = [];
-
-        if ($canAcademic) {
-            $workQueue[] = [
-                'label' => 'Pendaftaran baru',
-                'description' => 'Pendaftar berstatus submit yang belum diperiksa.',
-                'count' => $queueCounts['baru'],
-                'href' => route('admin.pendaftar.index', ['filterStatus' => 'submit']),
-                'icon' => 'user-plus',
-                'tone' => 'blue',
-            ];
-            $workQueue[] = [
-                'label' => 'Berkas perlu perbaikan',
-                'description' => 'Dokumen ditolak dan menunggu unggahan ulang.',
-                'count' => $queueCounts['perbaikan'],
-                'href' => route('admin.pendaftar.index', ['filterStatus' => 'perbaikan']),
-                'icon' => 'document',
-                'tone' => 'orange',
-            ];
-            $workQueue[] = [
-                'label' => 'Berkas siap divalidasi',
-                'description' => 'Sudah lunas dan menunggu verifikasi dokumen.',
-                'count' => $queueCounts['berkas_siap'],
-                'href' => route('admin.pendaftar.index', ['filterStatus' => 'submit', 'filterPembayaran' => 'lunas']),
-                'icon' => 'document-check',
-                'tone' => 'blue',
-            ];
-            $workQueue[] = [
-                'label' => 'Belum dijadwalkan ujian',
-                'description' => 'Peserta yang belum memiliki jadwal ujian.',
-                'count' => $queueCounts['ujian_belum_jadwal'],
-                'href' => route('admin.seleksi.index', ['filterStatus' => 'belum_jadwal']),
-                'icon' => 'calendar',
-                'tone' => 'amber',
-            ];
-            $workQueue[] = [
-                'label' => 'Ujian menunggu penilaian',
-                'description' => 'Sudah dijadwalkan tetapi nilai belum diisi.',
-                'count' => $queueCounts['ujian_belum_nilai'],
-                'href' => route('admin.seleksi.index', ['filterStatus' => 'sudah_jadwal']),
-                'icon' => 'clipboard',
-                'tone' => 'amber',
-            ];
-            $workQueue[] = [
-                'label' => 'Belum dijadwalkan wawancara',
-                'description' => 'Peserta yang belum memiliki jadwal wawancara.',
-                'count' => $queueCounts['wawancara_belum_jadwal'],
-                'href' => route('admin.wawancara.index', ['filterStatus' => 'belum_jadwal']),
-                'icon' => 'microphone',
-                'tone' => 'violet',
-            ];
-            $workQueue[] = [
-                'label' => 'Hasil seleksi belum ditetapkan',
-                'description' => 'Nilai sudah ada tetapi keputusan belum final.',
-                'count' => $queueCounts['hasil_belum'],
-                'href' => route('admin.pendaftar.index', ['filterStatus' => 'verifikasi']),
-                'icon' => 'academic-cap',
-                'tone' => 'blue',
-            ];
-            $workQueue[] = [
-                'label' => 'Lulus, belum sinkron SIAKAD',
-                'description' => 'Pendaftar lulus yang belum dikirim ke SIAKAD.',
-                'count' => $queueCounts['lulus_belum_sync'],
-                'href' => route('admin.pendaftar.index', ['filterStatus' => 'lulus', 'filterSync' => '0']),
-                'icon' => 'server',
-                'tone' => 'slate',
-            ];
-        }
-
-        if ($canPayment) {
-            $workQueue[] = [
-                'label' => 'Pembayaran menunggu verifikasi',
-                'description' => 'Bukti transfer yang belum diperiksa.',
-                'count' => $queueCounts['bayar_menunggu'],
-                'href' => route('admin.pendaftar.index', ['filterPembayaran' => 'menunggu_verifikasi']),
-                'icon' => 'banknotes',
-                'tone' => 'amber',
-            ];
-            $workQueue[] = [
-                'label' => 'Pembayaran bermasalah',
-                'description' => 'Ditolak atau perlu perbaikan bukti.',
-                'count' => $queueCounts['bayar_masalah'],
-                'href' => route('admin.pendaftar.index', ['filterPembayaran' => 'ditolak']),
-                'icon' => 'alert',
-                'tone' => 'red',
-            ];
-            $workQueue[] = [
-                'label' => 'Belum membayar',
-                'description' => 'Pendaftar yang belum memiliki pembayaran sah.',
-                'count' => $queueCounts['belum_bayar'],
-                'href' => route('admin.pendaftar.index', ['filterPembayaran' => 'belum_bayar']),
-                'icon' => 'receipt',
-                'tone' => 'slate',
-            ];
-        }
+        $recentLogs = $canViewLogs
+            ? ActivityLog::query()->with(['user', 'application'])->latest('id')->take(10)->get()
+            : collect();
 
         return view('livewire.admin.dashboard', [
-            'totalPendaftar' => $totalPendaftar,
-            'menungguVerifikasi' => $menungguVerifikasi,
-            'sudahLulus' => $sudahLulus,
-            'menungguPembayaran' => $menungguPembayaran,
-            'belumBayar' => $belumBayar,
-            'lunas' => $lunas,
-            'tersinkron' => $tersinkron,
-            'pipeline' => $pipeline,
-            'statsProdi' => $statsProdi,
-            'prodiTeratas' => $prodiTeratas,
-            'jalurStats' => $jalurStats,
-            'tren' => $tren,
-            'trenMax' => $trenMax,
-            'terbaru' => $terbaru,
-            'workQueue' => $workQueue,
-            'totalProdi' => StudyProgram::count(),
-            'gelombangAktif' => Gelombang::aktifSaatIni(),
-            'contextLabel' => $context->label(),
+            'period' => $period,
+            'stats' => $stats,
+            'recentApplications' => $recentApplications,
+            'pendingSelections' => $pendingSelections,
+            'decidedNotAnnounced' => $decidedNotAnnounced,
+            'recentLogs' => $recentLogs,
+            'canSelect' => $canSelect,
+            'canVerifyPayments' => $canVerifyPayments,
+            'canVerifyDocuments' => $canVerifyDocuments,
+            'canViewLogs' => $canViewLogs,
         ]);
     }
 }

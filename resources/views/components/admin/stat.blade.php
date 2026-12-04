@@ -15,6 +15,8 @@
         'red' => ['bg' => 'bg-red-50', 'text' => 'text-red-700', 'ring' => 'ring-red-100'],
         'slate' => ['bg' => 'bg-slate-100', 'text' => 'text-slate-600', 'ring' => 'ring-slate-200'],
         'violet' => ['bg' => 'bg-violet-50', 'text' => 'text-violet-700', 'ring' => 'ring-violet-100'],
+        'teal' => ['bg' => 'bg-teal-50', 'text' => 'text-teal-700', 'ring' => 'ring-teal-100'],
+        'orange' => ['bg' => 'bg-orange-50', 'text' => 'text-orange-700', 'ring' => 'ring-orange-100'],
     ];
     $t = $tones[$tone] ?? $tones['blue'];
     $tag = $href ? 'a' : 'div';

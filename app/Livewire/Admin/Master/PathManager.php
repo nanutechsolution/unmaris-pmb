@@ -1,0 +1,195 @@
+<?php
+
+namespace App\Livewire\Admin\Master;
+
+use App\Models\AdmissionFee;
+use App\Models\AdmissionPath;
+use App\Models\AdmissionPeriod;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
+use Livewire\Attributes\Layout;
+use Livewire\Component;
+
+#[Layout('layouts.admin', ['title' => 'Jalur Penerimaan', 'section' => 'Master PMB'])]
+class PathManager extends Component
+{
+    public bool $showForm = false;
+
+    public ?int $editingId = null;
+
+    /** @var array<string, mixed> */
+    public array $form = [];
+
+    public ?int $feePeriodId = null;
+
+    /** @var array<int|string, mixed> */
+    public array $feeForm = [];
+
+    public function mount(): void
+    {
+        Gate::authorize('master.manage');
+        $this->resetForm();
+
+        $this->feePeriodId = AdmissionPeriod::current()?->id
+            ?? AdmissionPeriod::query()->orderByDesc('registration_start')->value('id');
+        $this->loadFees();
+    }
+
+    public function selectFeePeriod(int $periodId): void
+    {
+        $this->feePeriodId = $periodId;
+        $this->loadFees();
+    }
+
+    private function loadFees(): void
+    {
+        $this->feeForm = [];
+
+        if (! $this->feePeriodId) {
+            return;
+        }
+
+        $fees = AdmissionFee::query()
+            ->where('admission_period_id', $this->feePeriodId)
+            ->get()
+            ->keyBy('admission_path_id');
+
+        foreach (AdmissionPath::query()->orderBy('sort_order')->get() as $path) {
+            $fee = $fees->get($path->id);
+            $this->feeForm[$path->id] = $fee && $fee->is_active ? (string) (int) $fee->amount : '';
+        }
+    }
+
+    public function saveFees(): void
+    {
+        Gate::authorize('master.manage');
+
+        if (! $this->feePeriodId) {
+            $this->addError('feeForm', 'Pilih periode terlebih dahulu.');
+
+            return;
+        }
+
+        $validated = $this->validate([
+            'feeForm' => ['array'],
+            'feeForm.*' => ['nullable', 'numeric', 'min:0', 'max:999999999'],
+        ], [
+            'feeForm.*.numeric' => 'Nominal biaya harus berupa angka.',
+        ]);
+
+        foreach (AdmissionPath::query()->get() as $path) {
+            $amount = $validated['feeForm'][$path->id] ?? null;
+
+            AdmissionFee::updateOrCreate(
+                ['admission_period_id' => $this->feePeriodId, 'admission_path_id' => $path->id],
+                [
+                    'amount' => $amount !== null && $amount !== '' ? (float) $amount : 0,
+                    'is_active' => $amount !== null && $amount !== '' && (float) $amount > 0,
+                ],
+            );
+        }
+
+        $this->loadFees();
+        session()->flash('status', 'Biaya pendaftaran per jalur berhasil disimpan.');
+    }
+
+    public function create(): void
+    {
+        Gate::authorize('master.manage');
+        $this->resetForm();
+        $this->showForm = true;
+    }
+
+    public function edit(int $id): void
+    {
+        Gate::authorize('master.manage');
+
+        $path = AdmissionPath::findOrFail($id);
+        $this->editingId = $path->id;
+        $this->form = [
+            'code' => $path->code,
+            'name' => $path->name,
+            'description' => $path->description,
+            'sort_order' => $path->sort_order,
+            'is_active' => (bool) $path->is_active,
+        ];
+        $this->showForm = true;
+        $this->resetErrorBag();
+    }
+
+    public function save(): void
+    {
+        Gate::authorize('master.manage');
+
+        $validated = $this->validate([
+            'form.code' => ['required', 'string', 'max:20', 'alpha_dash', Rule::unique('admission_paths', 'code')->ignore($this->editingId)],
+            'form.name' => ['required', 'string', 'max:255', Rule::unique('admission_paths', 'name')->ignore($this->editingId)],
+            'form.description' => ['nullable', 'string', 'max:1000'],
+            'form.sort_order' => ['nullable', 'integer', 'min:0', 'max:999'],
+            'form.is_active' => ['boolean'],
+        ]);
+
+        $payload = $validated['form'];
+        $payload['code'] = strtolower(trim($payload['code']));
+        $payload['sort_order'] = (int) ($payload['sort_order'] ?? 0);
+
+        AdmissionPath::updateOrCreate(['id' => $this->editingId], $payload);
+
+        session()->flash('status', $this->editingId ? 'Jalur penerimaan berhasil diperbarui.' : 'Jalur penerimaan berhasil ditambahkan.');
+
+        $this->closeForm();
+    }
+
+    public function toggle(int $id): void
+    {
+        Gate::authorize('master.manage');
+
+        $path = AdmissionPath::findOrFail($id);
+        $path->forceFill(['is_active' => ! $path->is_active])->save();
+
+        session()->flash('status', 'Status jalur '.$path->name.' diperbarui.');
+    }
+
+    public function delete(int $id): void
+    {
+        Gate::authorize('master.manage');
+
+        $path = AdmissionPath::findOrFail($id);
+
+        if ($path->applications()->exists() || $path->fees()->exists()) {
+            $this->addError('delete', 'Jalur sudah dipakai pendaftar atau memiliki biaya. Nonaktifkan saja.');
+
+            return;
+        }
+
+        $path->delete();
+        session()->flash('status', 'Jalur penerimaan berhasil dihapus.');
+    }
+
+    public function closeForm(): void
+    {
+        $this->showForm = false;
+        $this->resetForm();
+    }
+
+    private function resetForm(): void
+    {
+        $this->editingId = null;
+        $this->form = [
+            'code' => '',
+            'name' => '',
+            'description' => '',
+            'sort_order' => 0,
+            'is_active' => true,
+        ];
+        $this->resetErrorBag();
+    }
+
+    public function render()
+    {
+        return view('livewire.admin.master.path-manager', [
+            'paths' => AdmissionPath::query()->withCount('fees')->orderBy('sort_order')->get(),
+            'periods' => AdmissionPeriod::query()->orderByDesc('registration_start')->get(),
+        ]);
+    }
+}

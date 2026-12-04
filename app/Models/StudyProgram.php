@@ -2,115 +2,51 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Collection;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class StudyProgram extends Model
 {
-    protected $guarded = ['id'];
-
-    /**
-     * Canonical study programs used as a safe fallback when the
-     * `study_programs` table has not been seeded yet.
-     *
-     * This prevents the public registration wizard from rendering an empty
-     * study-program dropdown, which would make registration impossible.
-     */
-    public const DEFAULTS = [
-        ['name' => 'Teknik Informatika', 'degree' => 'S1'],
-        ['name' => 'Manajemen Informatika', 'degree' => 'D3'],
-        ['name' => 'Teknik Lingkungan', 'degree' => 'S1'],
-        ['name' => 'Bisnis Digital', 'degree' => 'S1'],
-        ['name' => 'Administrasi Rumah Sakit', 'degree' => 'S1'],
-        ['name' => 'Keselamatan dan Kesehatan Kerja', 'degree' => 'S1'],
-        ['name' => 'Pendidikan Teknologi Informasi', 'degree' => 'S1'],
+    protected $fillable = [
+        'code',
+        'name',
+        'degree',
+        'faculty',
+        'accreditation',
+        'quota',
+        'description',
+        'is_active',
+        'sort_order',
     ];
 
-    /**
-     * Active study programs for public-facing dropdowns.
-     *
-     * Falls back to the canonical list when no active row exists, so a fresh
-     * or not-yet-seeded environment still allows applicants to choose a
-     * program. Existing databases are unaffected.
-     */
-    public static function activeList(): Collection
-    {
-        $programs = static::query()
-            ->where('is_active', true)
-            ->orderBy('name')
-            ->get();
+    protected $casts = [
+        'is_active' => 'boolean',
+        'quota' => 'integer',
+    ];
 
-        return $programs->isNotEmpty() ? $programs : static::defaults();
+    public function firstChoiceApplications(): HasMany
+    {
+        return $this->hasMany(Application::class, 'study_program_choice_1_id');
     }
 
-    /**
-     * All study programs (including inactive ones) for administrative screens
-     * that may need to display historical values.
-     */
-    public static function allList(): Collection
+    public function secondChoiceApplications(): HasMany
     {
-        $programs = static::query()->orderBy('name')->get();
-
-        return $programs->isNotEmpty() ? $programs : static::defaults();
+        return $this->hasMany(Application::class, 'study_program_choice_2_id');
     }
 
-    /**
-     * Fallback list as plain objects with `name` and `degree` attributes.
-     */
-    public static function defaults(): Collection
+    public function acceptedApplications(): HasMany
     {
-        return collect(self::DEFAULTS)->map(fn (array $program) => (object) $program);
+        return $this->hasMany(Application::class, 'accepted_study_program_id');
     }
 
-    /**
-     * Display metadata (icon, short description, background class) for a
-     * program name. Unknown programs get a neutral default so newly added
-     * programs still render on the public home page.
-     */
-    public static function metaFor(?string $name): array
+    public function scopeActive(Builder $query): Builder
     {
-        $map = [
-            'Teknik Informatika' => [
-                'icon' => '💻',
-                'desc' => 'Software Engineering, AI, IoT.',
-                'bg' => 'bg-blue-100',
-            ],
-            'Manajemen Informatika' => [
-                'icon' => '📊',
-                'desc' => 'Sistem Informasi Praktis & Database.',
-                'bg' => 'bg-blue-100',
-            ],
-            'Teknik Lingkungan' => [
-                'icon' => '🌱',
-                'desc' => 'Rekayasa Lingkungan Berkelanjutan.',
-                'bg' => 'bg-green-100',
-            ],
-            'Bisnis Digital' => [
-                'icon' => '📈',
-                'desc' => 'E-Commerce & Digital Marketing.',
-                'bg' => 'bg-yellow-100',
-            ],
-            'Administrasi Rumah Sakit' => [
-                'icon' => '🏥',
-                'desc' => 'Manajemen Rumah Sakit Profesional.',
-                'bg' => 'bg-red-100',
-            ],
-            'Keselamatan dan Kesehatan Kerja' => [
-                'icon' => '⛑️',
-                'desc' => 'Keselamatan & Kesehatan Kerja.',
-                'bg' => 'bg-red-100',
-            ],
-            'Pendidikan Teknologi Informasi' => [
-                'icon' => '🎓',
-                'desc' => 'Guru TIK Kompeten & Berkarakter.',
-                'bg' => 'bg-purple-100',
-            ],
-        ];
+        return $query->where('is_active', true);
+    }
 
-        return $map[$name] ?? [
-            'icon' => '🎓',
-            'desc' => 'Program studi pilihan untuk masa depanmu.',
-            'bg' => 'bg-gray-100',
-        ];
+    public function label(): string
+    {
+        return "{$this->name} ({$this->degree})";
     }
 }

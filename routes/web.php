@@ -1,215 +1,143 @@
 <?php
 
-use App\Http\Controllers\Admin\PendaftarController;
-use App\Http\Controllers\BuktiPembayaranController;
-use App\Http\Controllers\CetakKartuController;
-use App\Http\Controllers\PengumumanController;
+use App\Http\Controllers\CommitteeDecreeController;
+use App\Http\Controllers\ExamCardController;
+use App\Http\Controllers\PrivateFileController;
+use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\PublicController;
+use App\Livewire\Admin\Applications\Index as AdminApplicationsIndex;
+use App\Livewire\Admin\Applications\Show as AdminApplicationsShow;
+use App\Livewire\Admin\Committees\Index as CommitteeIndex;
 use App\Livewire\Admin\Dashboard as AdminDashboard;
-use App\Livewire\Admin\PendaftarCreate;
-use App\Livewire\Admin\PendaftarDetail;
-// Import Livewire Components Baru
+use App\Livewire\Admin\Documents\VerificationQueue;
+use App\Livewire\Admin\Exam\Attendance as ExamAttendance;
+use App\Livewire\Admin\Exam\Participants as ExamParticipants;
+use App\Livewire\Admin\Exam\Schedules as ExamSchedules;
+use App\Livewire\Admin\Exam\Settings as ExamSettings;
+use App\Livewire\Admin\Logs\Index as AdminLogs;
+use App\Livewire\Admin\Master\PathManager;
+use App\Livewire\Admin\Master\PaymentMethodManager;
+use App\Livewire\Admin\Master\PeriodManager;
+use App\Livewire\Admin\Master\ProgramManager;
+use App\Livewire\Admin\Master\RequirementManager;
+use App\Livewire\Admin\Payments\VerificationQueue as PaymentQueue;
+use App\Livewire\Admin\Selection\Index as SelectionIndex;
+use App\Livewire\Admin\Settings\Index as SettingsIndex;
+use App\Livewire\Admin\Users\Index as UsersIndex;
 use App\Livewire\Camaba\Dashboard as CamabaDashboard;
-use App\Livewire\Camaba\Dokumen;
-use App\Livewire\Camaba\Helpdesk;
-use App\Livewire\Camaba\Pembayaran;
-use App\Livewire\PendaftaranWizard;
-use App\Models\FacilitySlide;
-use App\Models\Gelombang;
-use App\Models\SiteSetting;
+use App\Livewire\Camaba\Documents as CamabaDocuments;
+use App\Livewire\Camaba\ExamSchedule as CamabaExamSchedule;
+use App\Livewire\Camaba\Payment as CamabaPayment;
+use App\Livewire\Camaba\Result as CamabaResult;
+use App\Livewire\Camaba\Wizard as CamabaWizard;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
 /*
 |--------------------------------------------------------------------------
-| Web Routes (Public)
+| Halaman publik (data-driven dari database)
 |--------------------------------------------------------------------------
 */
-
-Route::get('/', function () {
-    // Public schedule: backend-filtered to the relevant academic year only.
-    $gelombangs = Gelombang::jadwalPublik()->get();
-    $gelombangAktif = Gelombang::aktifSaatIni();
-    $tahunAkademikPublik = Gelombang::tahunAkademikPublik();
-    $settings = SiteSetting::first();
-
-    $facilitySlides = FacilitySlide::where('is_active', true)
-        ->orderBy('sort_order', 'asc')
-        ->get();
-
-    return view('welcome', compact(
-        'gelombangs',
-        'gelombangAktif',
-        'tahunAkademikPublik',
-        'settings',
-        'facilitySlides'
-    ));
-});
-
-// Verifikasi Surat Kelulusan (Public)
-Route::get('/verifikasi/loa/{id}/{hash}', [PengumumanController::class, 'verifikasiSurat'])
-    ->name('verifikasi.surat');
+Route::get('/', [PublicController::class, 'home'])->name('home');
+Route::get('/program-studi', [PublicController::class, 'programs'])->name('public.programs');
+Route::get('/persyaratan', [PublicController::class, 'requirements'])->name('public.requirements');
+Route::get('/biaya', [PublicController::class, 'fees'])->name('public.fees');
+Route::get('/jadwal', [PublicController::class, 'schedule'])->name('public.schedule');
+Route::get('/panduan', [PublicController::class, 'guide'])->name('public.guide');
+Route::get('/faq', [PublicController::class, 'faq'])->name('public.faq');
+Route::get('/kontak', [PublicController::class, 'contact'])->name('public.contact');
 
 /*
 |--------------------------------------------------------------------------
-| AREA CAMABA (Calon Mahasiswa)
+| Berkas privat (dokumen & bukti pembayaran)
 |--------------------------------------------------------------------------
 */
-Route::middleware(['auth', 'verified', 'role:camaba'])
+Route::middleware(['auth', 'verified', 'active'])->group(function () {
+    Route::get('/berkas/dokumen/{document}', [PrivateFileController::class, 'document'])->name('files.document');
+    Route::get('/berkas/dokumen-versi/{version}', [PrivateFileController::class, 'documentVersion'])->name('files.document.version');
+    Route::get('/berkas/pembayaran/{payment}', [PrivateFileController::class, 'payment'])->name('files.payment');
+    Route::get('/berkas/pembayaran-versi/{submission}', [PrivateFileController::class, 'paymentSubmission'])->name('files.payment.submission');
+});
+
+/*
+|--------------------------------------------------------------------------
+| Portal calon mahasiswa
+|--------------------------------------------------------------------------
+*/
+Route::middleware(['auth', 'verified', 'active', 'role:camaba'])
     ->prefix('portal')
     ->name('camaba.')
     ->group(function () {
         Route::get('/dashboard', CamabaDashboard::class)->name('dashboard');
-        Route::get('/formulir', PendaftaranWizard::class)->name('formulir');
-        Route::get('/dokumen', Dokumen::class)->name('documents');
-        Route::get('/pembayaran', Pembayaran::class)->name('pembayaran');
-        Route::get('/cetak-kartu', [CetakKartuController::class, 'cetak'])->name('cetak-kartu');
-        Route::get('/pengumuman', App\Livewire\Camaba\Pengumuman::class)->name('pengumuman');
-        Route::get('/pengumuman/cetak', [PengumumanController::class, 'cetak'])->name('pengumuman.cetak');
-        Route::get('/bantuan', App\Livewire\Camaba\Helpdesk::class)->name('helpdesk');
+        Route::get('/formulir', CamabaWizard::class)->name('formulir');
+        Route::get('/dokumen', CamabaDocuments::class)->name('dokumen');
+        Route::get('/pembayaran', CamabaPayment::class)->name('pembayaran');
+        Route::get('/jadwal-ujian', CamabaExamSchedule::class)->name('exam-schedule');
+        Route::get('/jadwal-ujian/{participant}/kartu', ExamCardController::class)->name('exam-card');
+        Route::get('/hasil', CamabaResult::class)->name('hasil');
     });
-
-// Berkas privat: bukti pembayaran. Akses dibatasi pemilik dan petugas.
-Route::get('/berkas/bukti-pembayaran/{pendaftar}', BuktiPembayaranController::class)
-    ->middleware(['auth', 'verified'])
-    ->name('pembayaran.bukti');
 
 /*
 |--------------------------------------------------------------------------
-| AREA ADMIN & PETUGAS KAMPUS
+| Panel petugas PMB
 |--------------------------------------------------------------------------
 */
-Route::middleware(['auth', 'verified', 'role:admin,keuangan,akademik'])
+Route::middleware(['auth', 'verified', 'active', 'role:admin,akademik,keuangan'])
     ->prefix('admin')
     ->name('admin.')
     ->group(function () {
-        // --- 1. SHARED (Akses Semua Petugas) ---
         Route::get('/dashboard', AdminDashboard::class)->name('dashboard');
-        // Academic year context selector (session-based, server enforced)
-        Route::post('/academic-year-context', [\App\Http\Controllers\Admin\AcademicYearController::class, 'set'])
-            ->name('academic-year.set');
-        Route::get('/referral-manager', \App\Livewire\Admin\ReferralManager::class)
-            ->name('referral-manager.index');
-        // Pendaftar (View Only / Basic Actions)
-        Route::get('/pendaftar', [PendaftarController::class, 'index'])->name('pendaftar.index');
-        // --- TAMBAHAN ROUTE CETAK FORMULIR ---
-        Route::get('/pendaftar/cetak-massal', [\App\Http\Controllers\Admin\CetakFormulirController::class, 'cetakMassal'])->name('pendaftar.cetak-massal');
-        Route::get('/pendaftar/{id}/cetak', [\App\Http\Controllers\Admin\CetakFormulirController::class, 'cetakSatu'])->name('pendaftar.cetak');
-        // -------------------------------------
+        Route::get('/pendaftar', AdminApplicationsIndex::class)->name('applications.index');
+        Route::get('/pendaftar/{application}', AdminApplicationsShow::class)->name('applications.show');
+        Route::get('/verifikasi-pembayaran', PaymentQueue::class)->name('payments.index');
+        Route::get('/verifikasi-dokumen', VerificationQueue::class)->name('documents.index');
 
-        Route::get('/pendaftar/create', PendaftarCreate::class)->name('pendaftar.create');
+        Route::middleware('role:admin,akademik')->group(function () {
+            Route::get('/seleksi', SelectionIndex::class)->name('selection.index');
+            Route::get('/log-aktivitas', AdminLogs::class)->name('logs');
 
-        // Route::get('/pendaftar/{id}', [PendaftarController::class, 'show'])->name('pendaftar.show');
-        Route::get('/pendaftar/{id}', PendaftarDetail::class)->name('pendaftar.show');
-
-        // Update Status & Verifikasi Berkas (Bisa diakses Akademik/Admin)
-        // Route::patch('/pendaftar/{id}/status', [PendaftarController::class, 'updateStatus'])->name('pendaftar.update-status');
-        Route::patch('/pendaftar/{id}/update-status', [PendaftarController::class, 'updateStatus'])->name('pendaftar.update-status');
-
-        // Export Data (Semua Petugas Butuh)
-        Route::get('/export', [PendaftarController::class, 'export'])->name('export');
-
-        // --- 2. KHUSUS KEUANGAN ---
-        Route::middleware(['role:keuangan,admin'])->group(function () {
-            // Verifikasi Pembayaran
-            Route::patch('/pendaftar/{id}/verify-payment', [PendaftarController::class, 'verifyPayment'])->name('pendaftar.verify-payment');
-
-            // Laporan Keuangan
-            Route::get('/payment-report', \App\Livewire\Admin\PaymentReport::class)->name('payment-report');
-
-            // Laporan Referral (Terkait Komisi)
-            Route::get('/referral', \App\Livewire\Admin\ReferralReport::class)->name('referral');
+            Route::get('/ujian/pengaturan', ExamSettings::class)->name('exam.settings');
+            Route::get('/ujian/jadwal', ExamSchedules::class)->name('exam.schedules.index');
+            Route::get('/ujian/peserta', ExamParticipants::class)->name('exam.participants');
+            Route::get('/ujian/kehadiran', ExamAttendance::class)->name('exam.attendance');
         });
 
-        // --- 3. KHUSUS AKADEMIK ---
-        Route::middleware(['role:akademik,admin'])->group(function () {
-            // Seleksi & Nilai
-            Route::get('/seleksi', \App\Livewire\Admin\SeleksiManager::class)->name('seleksi.index');
-
-            // Wawancara
-            Route::get('/wawancara', \App\Livewire\Admin\WawancaraManager::class)->name('wawancara.index');
-
-            // Manajemen Gelombang
-            Route::get('/gelombang', function () {
-                return view('admin.gelombang');
-            })->name('gelombang.index');
-
-            // Manajemen Prodi
-            Route::get('/prodi', \App\Livewire\Admin\ProdiManager::class)->name('prodi.index');
-            // Keputusan Kelulusan
-            Route::patch('/pendaftar/{id}/lulus-pilihan', [PendaftarController::class, 'lulusPilihan'])->name('pendaftar.lulus-pilihan');
-            Route::patch('/pendaftar/{id}/rekomendasi', [PendaftarController::class, 'simpanRekomendasi'])->name('pendaftar.rekomendasi');
-            Route::patch('/pendaftar/{pendaftar}/lulus-rekomendasi', [PendaftarController::class, 'lulusRekomendasi'])->name('pendaftar.lulus-rekomendasi');
-
-            // Sync SIAKAD
-            Route::post('/pendaftar/{id}/sync', [PendaftarController::class, 'pushToSiakad'])->name('pendaftar.sync');
-        });
-
-        // --- 4. KHUSUS SUPER ADMIN (SYSTEM OWNER) ---
-        Route::middleware(['role:admin,akademik'])->group(function () {
-            Route::get('/referral-scheme', \App\Livewire\Admin\ReferralScheme\Index::class)->name('referral-scheme');
-            // Manajemen User (Petugas & Camaba)
-            Route::get('/users', \App\Livewire\Admin\UserManager::class)->name('users.index');
-            // Pemetaan data lama ke tahun akademik (khusus admin)
-            Route::get('/pemetaan-tahun-akademik', \App\Livewire\Admin\AcademicYearMapper::class)
-                ->middleware('role:admin')
-                ->name('academic-year-mapper');
-            // Pengaturan Website (CMS)
-            Route::get('/settings', \App\Livewire\Admin\SiteSettings::class)->name('settings.index'); // Alias lama
-            Route::get('/settings-panel', \App\Livewire\Admin\SiteSettings::class)->name('settings'); // Alias baru
-
-            // Fasilitas & Slider
-            Route::get('/facilities', \App\Livewire\Admin\FacilityManager::class)->name('facilities');
-
-            // System Logs & Geo
-            Route::get('/activity-logs', function () {
-                return view('admin.logs');
-            })->name('logs.index');
-            Route::get('/geographic-stats', App\Livewire\Admin\GeographicStats::class)->name('geographic.index');
-
-            // Pengumuman & Helpdesk & Laporan Global
-            Route::get('/pengumuman-admin', function () {
-                return view('admin.announcements');
-            })->name('announcements.index');
-            Route::get('/helpdesk', function () {
-                return view('admin.helpdesk');
-            })->name('helpdesk.index');
-
-            // Laporan PDF
-            Route::get('/laporan', [\App\Http\Controllers\Admin\LaporanController::class, 'index'])->name('laporan.index');
-            Route::get('/laporan/cetak', [\App\Http\Controllers\Admin\LaporanController::class, 'cetak'])->name('laporan.cetak');
-
-            Route::get('/beasiswa', function () {
-                return view('admin.beasiswa');
-            })->name('beasiswa.index');
+        Route::middleware('role:admin')->group(function () {
+            Route::get('/master/program-studi', ProgramManager::class)->name('master.programs');
+            Route::get('/master/periode', PeriodManager::class)->name('master.periods');
+            Route::get('/kepanitiaan', CommitteeIndex::class)->name('committees.index');
+            Route::get('/kepanitiaan/sk/{decree}', CommitteeDecreeController::class)->name('committees.decree');
+            Route::get('/master/jalur', PathManager::class)->name('master.paths');
+            Route::get('/master/persyaratan', RequirementManager::class)->name('master.requirements');
+            Route::get('/master/pembayaran', PaymentMethodManager::class)->name('master.payment-methods');
+            Route::get('/pengaturan', SettingsIndex::class)->name('settings');
+            Route::get('/pengguna', UsersIndex::class)->name('users');
         });
     });
 
 /*
 |--------------------------------------------------------------------------
-| AUTHENTICATION & REDIRECTS
+| Autentikasi & redirect
 |--------------------------------------------------------------------------
 */
-
-// Redirect Dashboard sesuai Role
 Route::get('/dashboard', function () {
-    if (auth()->user()->role === 'camaba') {
-        return redirect()->route('camaba.dashboard');
-    }
+    return auth()->user()?->isStaff()
+        ? redirect()->route('admin.dashboard')
+        : redirect()->route('camaba.dashboard');
+})->middleware(['auth', 'verified', 'active'])->name('dashboard');
 
-    // Semua role selain camaba (admin, keuangan, akademik) ke admin dashboard
-    return redirect()->route('admin.dashboard');
-})->middleware(['auth', 'verified'])->name('dashboard');
-
-Route::view('profile', 'profile')
-    ->middleware(['auth'])
-    ->name('profile');
+Route::middleware(['auth', 'active'])->group(function () {
+    Route::get('profile', [ProfileController::class, 'edit'])->name('profile');
+    Route::patch('profile', [ProfileController::class, 'update'])->name('profile.update');
+    Route::put('profile/password', [ProfileController::class, 'updatePassword'])->name('profile.password');
+});
 
 Route::post('/logout', function () {
     Auth::guard('web')->logout();
-    session()->invalidate();
-    session()->regenerateToken();
+    request()->session()->invalidate();
+    request()->session()->regenerateToken();
 
-    return redirect('/');
+    return redirect()->route('home');
 })->name('logout');
 
 require __DIR__.'/auth.php';

@@ -6,10 +6,15 @@ use Illuminate\Database\Eloquent\Model;
 
 class SiteSetting extends Model
 {
-    protected $guarded = ['id'];
-    protected $casts = [
-        'bank_accounts' => 'array',
-        'admin_contacts' => 'array', // Tambahan baru
-        'biaya_pendaftaran' => 'integer',
-    ];
+    protected $fillable = ['key', 'value', 'group', 'type'];
+
+    public function typedValue(): mixed
+    {
+        return match ($this->type) {
+            'boolean' => filter_var($this->value, FILTER_VALIDATE_BOOL),
+            'integer' => (int) $this->value,
+            'json' => json_decode((string) $this->value, true) ?: [],
+            default => $this->value,
+        };
+    }
 }

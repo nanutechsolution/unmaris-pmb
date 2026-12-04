@@ -2,208 +2,206 @@
 
 namespace App\Services;
 
-use App\Models\Pendaftar;
+use App\Enums\ApplicationStatus;
+use App\Enums\Permission;
+use App\Enums\SelectionStatus;
+use App\Enums\StatusStage;
+use App\Models\Application;
 use App\Models\SelectionResult;
-use App\Models\AcademicHistory;
+use App\Models\User;
 use Illuminate\Support\Facades\DB;
-use Exception;
+use RuntimeException;
 
-/**
- * Service layer for Selection/Selection Result business logic.
- * 
- * Handles saving selection results, validating requirements,
- * and managing selection decisions. Does NOT create new scoring
- * formulas or passing grades - maintains actual rules.
- * 
- * @see \App\Policies\PendaftarPolicy Authorization boundary
- */
 class SelectionService
 {
-    /**
-     * Save selection result for a pendaftar.
-     * 
-     * Centralizes the write path for selection data, ensuring
-     * consistency between selection_results table and related models.
-     * 
-     * @param int $pendaftarId Pendaftar ID
-     * @param array $data Selection data (nilai_ujian, nilai_wawancara, etc.)
-     * @return array ['success' => bool, 'selectionResult' => SelectionResult, 'message' => string]
-     */
-    public function saveSelectionResult(int $pendaftarId, array $data): array
-    {
-        return DB::transaction(function () use ($pendaftarId, $data) {
-            $pendaftar = Pendaftar::with(['selectionResult', 'personalInfo'])->findOrFail($pendaftarId);
+    public function __construct(private readonly WorkflowService $workflow) {}
 
-            // Idempotent: if selection result already exists, update it
-            if ($pendaftar->selectionResult) {
-                $selectionResult = $pendaftar->selectionResult;
+    public function decide(
+        Application $application,
+        SelectionStatus $status,
+        ?float $writtenScore,
+        ?float $interviewScore,
+        ?string $notes,
+        User $actor,
+        ?int $acceptedProgramId = null,
+        ?string $correctionReason = null,
+    ): SelectionResult {
+        if ($status === SelectionStatus::Pending) {
+            throw new RuntimeException('Pilih keputusan Lulus atau Tidak Lulus.');
+        }
+
+        if (! $actor->hasPermission(Permission::SelectionManage)) {
+            throw new RuntimeException('Anda tidak memiliki izin untuk mengelola keputusan seleksi.');
+        }
+
+        $correctionReason = $correctionReason !== null ? trim($correctionReason) : null;
+        if ($correctionReason === '') {
+            $correctionReason = null;
+        }
+
+        return DB::transaction(function () use ($application, $status, $writtenScore, $interviewScore, $notes, $actor, $acceptedProgramId, $correctionReason) {
+            $application = $application->fresh(['selection', 'payment', 'documents']);
+
+            $selection = $application->selection;
+            $hasDecision = $selection !== null
+                && $selection->status !== null
+                && $selection->status !== SelectionStatus::Pending;
+
+            if ($application->status === ApplicationStatus::Withdrawn) {
+                throw new RuntimeException('Pendaftaran sudah dibatalkan. Keputusan seleksi tidak dapat diubah.');
+            }
+
+            // A first decision is only allowed after the application has passed
+            // administrative verification. Corrections of an existing decision
+            // are allowed on accepted/rejected applications, but never on a
+            // withdrawn one (checked above).
+            if (! $hasDecision && $application->status !== ApplicationStatus::Verified) {
+                throw new RuntimeException('Pendaftaran belum terverifikasi. Selesaikan verifikasi pembayaran dan dokumen terlebih dahulu.');
+            }
+
+            $finalScore = collect([$writtenScore, $interviewScore])->filter(fn ($v) => $v !== null)->avg();
+            $finalScore = $finalScore !== null ? round($finalScore, 2) : null;
+            $acceptedProgram = $status === SelectionStatus::Passed
+                ? ($acceptedProgramId ?? $application->study_program_choice_1_id)
+                : null;
+            $normalizedNotes = $notes !== null && trim($notes) !== '' ? trim($notes) : null;
+
+            $before = $hasDecision ? $this->decisionSnapshot($selection, $application) : null;
+            $after = [
+                'status' => $status->value,
+                'written_score' => $writtenScore !== null ? (float) $writtenScore : null,
+                'interview_score' => $interviewScore !== null ? (float) $interviewScore : null,
+                'final_score' => $finalScore,
+                'decision_notes' => $normalizedNotes,
+                'accepted_study_program_id' => $acceptedProgram,
+            ];
+
+            $changed = $hasDecision && $before !== $after;
+
+            // Changing an existing (including already announced) decision is an
+            // official correction. It must be justified and auditable.
+            if ($changed && $correctionReason === null) {
+                throw new RuntimeException('Alasan koreksi keputusan seleksi wajib diisi.');
+            }
+
+            // Re-saving the same decision is a no-op. Do not silently reset an
+            // announcement when nothing actually changed.
+            if ($hasDecision && ! $changed) {
+                return $selection->fresh();
+            }
+
+            $wasAnnounced = $hasDecision && $selection->announced_at !== null;
+            $from = $selection?->status?->value ?? SelectionStatus::Pending->value;
+
+            $selection = $selection ?? new SelectionResult(['application_id' => $application->id]);
+            $selection->fill([
+                'written_score' => $writtenScore,
+                'interview_score' => $interviewScore,
+                'final_score' => $finalScore,
+                'decision_notes' => $normalizedNotes,
+            ]);
+            $selection->forceFill([
+                'status' => $status,
+                'decided_by' => $actor->id,
+                'decided_at' => now(),
+                // A changed decision must be announced again; it is never
+                // pushed to the applicant automatically.
+                'announced_at' => null,
+                'announced_by' => null,
+            ]);
+            $selection->application_id = $application->id;
+            $selection->save();
+
+            $previousApplication = $application->status;
+            $application->forceFill([
+                'status' => $status === SelectionStatus::Passed ? ApplicationStatus::Accepted : ApplicationStatus::Rejected,
+                'accepted_study_program_id' => $acceptedProgram,
+            ])->save();
+
+            $historyNote = $changed
+                ? 'Koreksi keputusan seleksi: '.$correctionReason
+                : $normalizedNotes;
+
+            $this->workflow->record($application, StatusStage::Selection, $from, $status->value, $historyNote);
+            $this->workflow->record(
+                $application,
+                StatusStage::Application,
+                $previousApplication->value,
+                $application->status->value,
+                $changed ? 'Koreksi keputusan seleksi: '.$correctionReason : 'Keputusan seleksi ditetapkan.',
+            );
+
+            if ($changed) {
+                ActivityLogger::log('selection.corrected', 'Koreksi keputusan seleksi: '.$correctionReason, $application, [
+                    'selection_id' => $selection->id,
+                    'reason' => $correctionReason,
+                    'before' => $before,
+                    'after' => $after,
+                    'was_announced' => $wasAnnounced,
+                    'announcement_reset' => $wasAnnounced,
+                ]);
             } else {
-                $selectionResult = SelectionResult::create([
-                    'personal_info_id' => $pendaftar->personalInfo->id,
+                ActivityLogger::log('selection.decided', 'Keputusan seleksi: '.$status->label(), $application, [
+                    'selection_id' => $selection->id,
+                    'final_score' => $selection->final_score,
                 ]);
             }
 
-            // Update selection result fields
-            $selectionResult->update([
-                'jadwal_ujian' => $data['jadwal_ujian'] ?? $selectionResult->jadwal_ujian,
-                'lokasi_ujian' => $data['lokasi_ujian'] ?? $selectionResult->lokasi_ujian,
-                'nilai_ujian' => $data['nilai_ujian'] ?? $selectionResult->nilai_ujian,
-                'catatan_penguji' => $data['catatan_penguji'] ?? $selectionResult->catatan_penguji,
-                'jadwal_wawancara' => $data['jadwal_wawancara'] ?? $selectionResult->jadwal_wawancara,
-                'pewawancara' => $data['pewawancara'] ?? $selectionResult->pewawancara,
-                'nilai_wawancara' => $data['nilai_wawancara'] ?? $selectionResult->nilai_wawancara,
-                'catatan_wawancara' => $data['catatan_wawancara'] ?? $selectionResult->catatan_wawancara,
-            ]);
-
-            // Also update pendaftar bridge columns if present
-            $pendaftar->jadwal_ujian = $selectionResult->jadwal_ujian;
-            $pendaftar->nilai_ujian = $selectionResult->nilai_ujian;
-            $pendaftar->jadwal_wawancara = $selectionResult->jadwal_wawancara;
-            $pendaftar->nilai_wawancara = $selectionResult->nilai_wawancara;
-            $pendaftar->save();
-
-            return [
-                'success' => true,
-                'selectionResult' => $selectionResult,
-                'message' => 'Hasil seleksi berhasil disimpan'
-            ];
+            return $selection->fresh();
         });
     }
 
     /**
-     * Validate selection requirements for a pendaftar.
-     * 
-     * Checks that minimum data is present for selection to be valid.
-     * Does NOT determine passing/failing - maintains actual rules.
-     * 
-     * @param int $pendaftarId Pendaftar ID
-     * @return array ['valid' => bool, 'errors' => array, 'message' => string]
-     */
-    public function validateSelectionRequirements(int $pendaftarId): array
-    {
-        return DB::transaction(function () use ($pendaftarId) {
-            $pendaftar = Pendaftar::with([
-                'personalInfo',
-                'academicHistory',
-                'selectionResult',
-            ])->findOrFail($pendaftarId);
-
-            $errors = [];
-            $warnings = [];
-
-            // Check academic history has basic data
-            $ah = $pendaftar->academicHistory;
-            if (is_null($ah->asal_sekolah)) {
-                $errors[] = 'Asal sekolah belum diinput';
-            }
-            if (is_null($ah->tahun_lulus)) {
-                $errors[] = 'Tahun lulus belum diinput';
-            }
-
-            // Check selection result has data
-            $sr = $pendaftar->selectionResult;
-            if (is_null($sr->nilai_ujian) && is_null($sr->nilai_wawancara)) {
-                $errors[] = 'Nilai ujian atau wawancara belum diinput';
-            }
-
-            // Check NIK/NISN presence
-            if (is_null($pendaftar->personalInfo->nisn) && is_null($pendaftar->personalInfo->nik)) {
-                $errors[] = 'NISN atau NIK belum terisi';
-            }
-
-            $valid = empty($errors);
-
-            return [
-                'valid' => $valid,
-                'errors' => $errors,
-                'warnings' => $warnings,
-                'message' => $valid ? 'Persyaratan seleksi terpenuhi' : 'Persyaratan seleksi tidak lengkap: ' . implode(', ', $errors)
-            ];
-        });
-    }
-
-    /**
-     * Get selection summary for a pendaftar.
+     * Normalise the decision fields so before/after comparisons are stable.
      *
-     * @param int $pendaftarId Pendaftar ID
-     * @return array Selection summary
+     * @return array<string, mixed>
      */
-    public function getSummary(int $pendaftarId): array
+    private function decisionSnapshot(SelectionResult $selection, Application $application): array
     {
-        $pendaftar = Pendaftar::with(['selectionResult', 'academicHistory', 'personalInfo'])->findOrFail($pendaftarId);
-        $sr = $pendaftar->selectionResult;
-
         return [
-            'id' => $sr->id,
-            'jadwal_ujian' => $sr->jadwal_ujian,
-            'lokasi_ujian' => $sr->lokasi_ujian,
-            'nilai_ujian' => $sr->nilai_ujian,
-            'nilai_wawancara' => $sr->nilai_wawancara,
-            'catatan_penguji' => $sr->catatan_penguji,
-            'jadwal_wawancara' => $sr->jadwal_wawancara,
-            'pewawancara' => $sr->pewawancara,
-            'catatan_wawancara' => $sr->catatan_wawancara,
-            'tahun_lulus' => $pendaftar->academicHistory->tahun_lulus,
-            'prodi_diterima' => $pendaftar->academicHistory->prodi_diterima,
-            'asal_sekolah' => $pendaftar->academicHistory->asal_sekolah,
+            'status' => $selection->status?->value,
+            'written_score' => $selection->written_score !== null ? (float) $selection->written_score : null,
+            'interview_score' => $selection->interview_score !== null ? (float) $selection->interview_score : null,
+            'final_score' => $selection->final_score !== null ? (float) $selection->final_score : null,
+            'decision_notes' => $selection->decision_notes,
+            'accepted_study_program_id' => $application->accepted_study_program_id,
         ];
     }
 
-    /**
-     * Get selection data for a pendaftar (alias for getSummary).
-     *
-     * @param int $pendaftarId Pendaftar ID
-     * @return array Selection data
-     */
-    public function getSelectionData(int $pendaftarId): array
+    public function announce(Application $application, User $actor): SelectionResult
     {
-        return $this->getSummary($pendaftarId);
-    }
-
-    /**
-     * Check if selection result exists and has data.
-     *
-     * @param int $pendaftarId Pendaftar ID
-     * @return bool True if selection result exists with data
-     */
-    public function hasSelectionData(int $pendaftarId): bool
-    {
-        $pendaftar = Pendaftar::with('selectionResult')->find($pendaftarId);
-        if (! $pendaftar || ! $pendaftar->selectionResult) {
-            return false;
+        if (! $actor->hasPermission(Permission::SelectionManage)) {
+            throw new RuntimeException('Anda tidak memiliki izin untuk mengumumkan hasil seleksi.');
         }
 
-        $sr = $pendaftar->selectionResult;
-        return !is_null($sr->nilai_ujian) || !is_null($sr->nilai_wawancara) || !is_null($sr->jadwal_ujian);
-    }
+        return DB::transaction(function () use ($application, $actor) {
+            $application = $application->fresh(['selection', 'user', 'firstChoice', 'acceptedProgram']);
+            $selection = $application->selection;
 
-    /**
-     * Get allowed fields for selection result update based on current state.
-     *
-     * @param int $pendaftarId Pendaftar ID
-     * @return array Allowed fields
-     */
-    public function getUpdatableFields(int $pendaftarId): array
-    {
-        $pendaftar = Pendaftar::with('selectionResult')->findOrFail($pendaftarId);
-        $sr = $pendaftar->selectionResult;
+            if (! $selection || $selection->status === SelectionStatus::Pending) {
+                throw new RuntimeException('Keputusan seleksi belum ditetapkan.');
+            }
+            if ($selection->announced_at) {
+                return $selection;
+            }
 
-        // If already locked (final decision), only limited fields can be updated
-        $isLocked = $pendaftar->is_locked;
+            $selection->forceFill([
+                'announced_at' => now(),
+                'announced_by' => $actor->id,
+            ])->save();
 
-        return [
-            'can_update_nilai' => ! $isLocked,
-            'can_update_jadwal' => ! $isLocked,
-            'can_update_catatan' => ! $isLocked,
-            'fields' => [
-                'nilai_ujian' => ! $isLocked,
-                'nilai_wawancara' => ! $isLocked,
-                'jadwal_ujian' => ! $isLocked,
-                'jadwal_wawancara' => ! $isLocked,
-                'catatan_penguji' => ! $isLocked,
-                'catatan_wawancara' => ! $isLocked,
-                'pewawancara' => ! $isLocked,
-            ],
-        ];
+            $this->workflow->record($application, StatusStage::Selection, $selection->status->value, $selection->status->value, 'Hasil seleksi diumumkan.');
+
+            $program = $application->acceptedProgram?->label() ?? $application->firstChoice?->label() ?? '-';
+            $message = $selection->status === SelectionStatus::Passed
+                ? "Selamat! Anda dinyatakan LULUS pada program studi {$program}."
+                : 'Mohon maaf, Anda dinyatakan belum lulus pada seleksi ini.';
+
+            $this->workflow->notify($application, 'Pengumuman Hasil Seleksi', $message, route('camaba.hasil'));
+
+            ActivityLogger::log('selection.announced', 'Hasil seleksi diumumkan.', $application, ['selection_id' => $selection->id]);
+
+            return $selection->fresh();
+        });
     }
 }

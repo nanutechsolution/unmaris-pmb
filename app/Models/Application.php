@@ -1,0 +1,408 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\ApplicationStatus;
+use App\Enums\DocumentStatus;
+use App\Enums\ExamType;
+use App\Enums\PaymentStatus;
+use App\Enums\SelectionStatus;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Collection;
+
+class Application extends Model
+{
+    protected $fillable = [
+        'admission_period_id',
+        'admission_wave_id',
+        'admission_path_id',
+        'study_program_choice_1_id',
+        'study_program_choice_2_id',
+    ];
+
+    protected $casts = [
+        'status' => ApplicationStatus::class,
+        'submitted_at' => 'datetime',
+        'verified_at' => 'datetime',
+    ];
+
+    /**
+     * Snapshot relations are loaded with every application so historical
+     * displays never fall back to the live account data by accident.
+     */
+    protected $with = [
+        'snapshotProfile',
+        'snapshotEducation',
+        'snapshotFamily',
+    ];
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    public function snapshotProfile(): HasOne
+    {
+        return $this->hasOne(ApplicationProfile::class);
+    }
+
+    public function snapshotEducation(): HasOne
+    {
+        return $this->hasOne(ApplicationEducation::class);
+    }
+
+    public function snapshotFamily(): HasOne
+    {
+        return $this->hasOne(ApplicationFamily::class);
+    }
+
+    public function dataCorrections(): HasMany
+    {
+        return $this->hasMany(ApplicationDataCorrection::class)->latest('id');
+    }
+
+    public function paymentSubmissions(): HasMany
+    {
+        return $this->hasMany(PaymentSubmission::class)->latest('version_number');
+    }
+
+    public function documentVersions(): HasMany
+    {
+        return $this->hasMany(ApplicationDocumentVersion::class)->latest('id');
+    }
+
+    public function admissionPeriod(): BelongsTo
+    {
+        return $this->belongsTo(AdmissionPeriod::class);
+    }
+
+    public function admissionWave(): BelongsTo
+    {
+        return $this->belongsTo(AdmissionWave::class);
+    }
+
+    public function admissionPath(): BelongsTo
+    {
+        return $this->belongsTo(AdmissionPath::class);
+    }
+
+    public function firstChoice(): BelongsTo
+    {
+        return $this->belongsTo(StudyProgram::class, 'study_program_choice_1_id');
+    }
+
+    public function secondChoice(): BelongsTo
+    {
+        return $this->belongsTo(StudyProgram::class, 'study_program_choice_2_id');
+    }
+
+    public function acceptedProgram(): BelongsTo
+    {
+        return $this->belongsTo(StudyProgram::class, 'accepted_study_program_id');
+    }
+
+    public function verifier(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'verified_by');
+    }
+
+    public function documents(): HasMany
+    {
+        return $this->hasMany(ApplicationDocument::class);
+    }
+
+    public function payment(): HasOne
+    {
+        return $this->hasOne(Payment::class);
+    }
+
+    public function selection(): HasOne
+    {
+        return $this->hasOne(SelectionResult::class);
+    }
+
+    public function examParticipants(): HasMany
+    {
+        return $this->hasMany(ExamParticipant::class);
+    }
+
+    public function activeExamParticipant(ExamType $type): ?ExamParticipant
+    {
+        return $this->examParticipants()
+            ->where('exam_type', $type->value)
+            ->active()
+            ->latest('id')
+            ->first();
+    }
+
+    public function statusHistories(): HasMany
+    {
+        return $this->hasMany(StatusHistory::class)->latest('id');
+    }
+
+    public function activityLogs(): HasMany
+    {
+        return $this->hasMany(ActivityLog::class)->latest('id');
+    }
+
+    public function getProfileAttribute(): ApplicationProfile|ApplicantProfile|null
+    {
+        if ($this->snapshotProfile) {
+            return $this->snapshotProfile;
+        }
+
+        // Only drafts read the account master. Submitted applications must
+        // always use their snapshot, even if it is incomplete.
+        return $this->status === ApplicationStatus::Draft
+            ? $this->user?->profile
+            : null;
+    }
+
+    public function getEducationAttribute(): ApplicationEducation|ApplicantEducation|null
+    {
+        if ($this->snapshotEducation) {
+            return $this->snapshotEducation;
+        }
+
+        return $this->status === ApplicationStatus::Draft
+            ? $this->user?->education
+            : null;
+    }
+
+    public function getFamilyAttribute(): ApplicationFamily|ApplicantFamily|null
+    {
+        if ($this->snapshotFamily) {
+            return $this->snapshotFamily;
+        }
+
+        return $this->status === ApplicationStatus::Draft
+            ? $this->user?->family
+            : null;
+    }
+
+    public function applicantName(): string
+    {
+        return $this->profile?->full_name
+            ?: $this->user?->name
+            ?: 'Pendaftar';
+    }
+
+    public function applicantEmail(): ?string
+    {
+        return $this->profile?->email ?: $this->user?->email;
+    }
+
+    public function scopeStatus(Builder $query, ApplicationStatus|string|null $status): Builder
+    {
+        return $status ? $query->where('status', $status instanceof ApplicationStatus ? $status->value : $status) : $query;
+    }
+
+    public function scopeForPeriod(Builder $query, ?int $periodId): Builder
+    {
+        return $periodId ? $query->where('admission_period_id', $periodId) : $query;
+    }
+
+    public function scopeSearch(Builder $query, ?string $term): Builder
+    {
+        if (! $term) {
+            return $query;
+        }
+
+        $term = '%'.strtolower($term).'%';
+
+        return $query->where(function (Builder $q) use ($term) {
+            $q->whereRaw('LOWER(registration_number) LIKE ?', [$term])
+                ->orWhereHas('user', fn (Builder $u) => $u->whereRaw('LOWER(name) LIKE ?', [$term])
+                    ->orWhereRaw('LOWER(email) LIKE ?', [$term]));
+        });
+    }
+
+    public function isEditable(): bool
+    {
+        return $this->status->isEditable();
+    }
+
+    public function isFinal(): bool
+    {
+        return $this->status->isFinal();
+    }
+
+    public function isSubmitted(): bool
+    {
+        return $this->status->isSubmitted();
+    }
+
+    /** @return Collection<int, DocumentRequirement> */
+    public function requiredDocumentRequirements(): Collection
+    {
+        return DocumentRequirement::query()
+            ->active()
+            ->where('is_required', true)
+            ->where(function (Builder $q) {
+                $q->whereNull('admission_period_id')
+                    ->orWhere('admission_period_id', $this->admission_period_id);
+            })
+            ->get();
+    }
+
+    /** @return Collection<int, DocumentRequirement> */
+    public function allDocumentRequirements(): Collection
+    {
+        return DocumentRequirement::query()
+            ->active()
+            ->where(function (Builder $q) {
+                $q->whereNull('admission_period_id')
+                    ->orWhere('admission_period_id', $this->admission_period_id);
+            })
+            ->get();
+    }
+
+    public function documentFor(DocumentRequirement $requirement): ?ApplicationDocument
+    {
+        return $this->documents->firstWhere('document_requirement_id', $requirement->id);
+    }
+
+    public function uploadedRequiredDocumentsCount(): int
+    {
+        $ids = $this->requiredDocumentRequirements()->pluck('id');
+
+        return $this->documents()
+            ->whereIn('document_requirement_id', $ids)
+            ->whereNotNull('file_path')
+            ->count();
+    }
+
+    public function requiredDocumentsComplete(): bool
+    {
+        $required = $this->requiredDocumentRequirements();
+
+        if ($required->isEmpty()) {
+            return false;
+        }
+
+        return $this->uploadedRequiredDocumentsCount() === $required->count();
+    }
+
+    public function requiredDocumentsApproved(): bool
+    {
+        $ids = $this->requiredDocumentRequirements()->pluck('id');
+
+        if ($ids->isEmpty()) {
+            return false;
+        }
+
+        return $this->documents()
+            ->whereIn('document_requirement_id', $ids)
+            ->where('status', DocumentStatus::Approved->value)
+            ->count() === $ids->count();
+    }
+
+    public function hasRejectedDocuments(): bool
+    {
+        return $this->documents()->where('status', DocumentStatus::Rejected->value)->exists();
+    }
+
+    public function paymentVerified(): bool
+    {
+        return $this->payment?->status === PaymentStatus::Verified;
+    }
+
+    public function readyForVerification(): bool
+    {
+        return $this->paymentVerified() && $this->requiredDocumentsApproved();
+    }
+
+    public function profileComplete(): bool
+    {
+        return $this->profile?->isComplete() ?? false;
+    }
+
+    public function educationComplete(): bool
+    {
+        return $this->education?->isComplete() ?? false;
+    }
+
+    public function familyComplete(): bool
+    {
+        return $this->family?->isComplete() ?? false;
+    }
+
+    /**
+     * Human readable progress for dashboards.
+     *
+     * @return array<int, array{key: string, label: string, state: string, hint: string}>
+     */
+    public function progress(): array
+    {
+        $profile = $this->profileComplete();
+        $education = $this->educationComplete();
+        $family = $this->familyComplete();
+        $docs = $this->requiredDocumentsComplete();
+        $payment = $this->payment?->status ?? PaymentStatus::Unpaid;
+        $selection = $this->selection?->status ?? SelectionStatus::Pending;
+
+        return [
+            ['key' => 'account', 'label' => 'Akun & email', 'state' => 'done', 'hint' => 'Akun terverifikasi'],
+            ['key' => 'profile', 'label' => 'Data pribadi', 'state' => $profile ? 'done' : 'action', 'hint' => $profile ? 'Lengkap' : 'Lengkapi identitas dan alamat'],
+            ['key' => 'education', 'label' => 'Pendidikan', 'state' => $education ? 'done' : 'action', 'hint' => $education ? 'Lengkap' : 'Isi asal sekolah'],
+            ['key' => 'family', 'label' => 'Orang tua/wali', 'state' => $family ? 'done' : 'action', 'hint' => $family ? 'Lengkap' : 'Isi data orang tua'],
+            ['key' => 'documents', 'label' => 'Dokumen', 'state' => $docs ? 'done' : ($this->status === ApplicationStatus::NeedsRevision ? 'action' : 'pending'), 'hint' => $docs ? 'Semua dokumen terunggah' : 'Unggah dokumen wajib'],
+            ['key' => 'payment', 'label' => 'Pembayaran', 'state' => match ($payment) {
+                PaymentStatus::Verified => 'done',
+                PaymentStatus::Pending => 'pending',
+                PaymentStatus::Rejected => 'action',
+                default => $docs ? 'action' : 'pending',
+            }, 'hint' => match ($payment) {
+                PaymentStatus::Verified => 'Terverifikasi',
+                PaymentStatus::Pending => 'Menunggu verifikasi',
+                PaymentStatus::Rejected => 'Perbaiki bukti pembayaran',
+                default => 'Belum dibayar',
+            }],
+            ['key' => 'review', 'label' => 'Verifikasi', 'state' => $this->status === ApplicationStatus::Verified ? 'done' : ($this->status === ApplicationStatus::NeedsRevision ? 'action' : 'pending'), 'hint' => $this->status->label()],
+            ['key' => 'selection', 'label' => 'Seleksi & hasil', 'state' => $selection === SelectionStatus::Pending ? 'pending' : 'done', 'hint' => $selection->label()],
+        ];
+    }
+
+    public function nextAction(): array
+    {
+        if ($this->status === ApplicationStatus::Withdrawn) {
+            return ['label' => 'Pendaftaran dibatalkan', 'route' => 'camaba.dashboard'];
+        }
+        if ($this->status === ApplicationStatus::Rejected) {
+            return ['label' => 'Lihat hasil seleksi', 'route' => 'camaba.hasil'];
+        }
+        if ($this->status === ApplicationStatus::Accepted) {
+            return ['label' => 'Lihat hasil seleksi', 'route' => 'camaba.hasil'];
+        }
+        if ($this->status === ApplicationStatus::Draft) {
+            return ['label' => 'Lengkapi formulir pendaftaran', 'route' => 'camaba.formulir'];
+        }
+        if ($this->status === ApplicationStatus::NeedsRevision) {
+            return ['label' => 'Perbaiki data/dokumen yang ditolak', 'route' => 'camaba.formulir'];
+        }
+        if ($this->payment === null || $this->payment->status === PaymentStatus::Unpaid) {
+            return ['label' => 'Lakukan pembayaran pendaftaran', 'route' => 'camaba.pembayaran'];
+        }
+        if ($this->payment->status === PaymentStatus::Rejected) {
+            return ['label' => 'Unggah ulang bukti pembayaran', 'route' => 'camaba.pembayaran'];
+        }
+        if ($this->payment->status === PaymentStatus::Pending) {
+            return ['label' => 'Menunggu verifikasi pembayaran', 'route' => 'camaba.pembayaran'];
+        }
+        if (! $this->requiredDocumentsComplete()) {
+            return ['label' => 'Unggah dokumen wajib', 'route' => 'camaba.dokumen'];
+        }
+        if ($this->hasRejectedDocuments()) {
+            return ['label' => 'Perbaiki dokumen yang ditolak', 'route' => 'camaba.dokumen'];
+        }
+        if ($this->selection?->announced_at) {
+            return ['label' => 'Lihat pengumuman hasil seleksi', 'route' => 'camaba.hasil'];
+        }
+
+        return ['label' => 'Menunggu proses verifikasi panitia', 'route' => 'camaba.dashboard'];
+    }
+}

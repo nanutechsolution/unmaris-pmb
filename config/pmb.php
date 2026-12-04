@@ -1,69 +1,56 @@
 <?php
 
 return [
+    /*
+    |--------------------------------------------------------------------------
+    | Bootstrap administrator
+    |--------------------------------------------------------------------------
+    | Akun administrator pertama TIDAK pernah ditulis di source code. Isi
+    | variabel berikut pada .env lokal, lalu jalankan `php artisan db:seed`.
+    */
+    'admin' => [
+        'name' => env('PMB_ADMIN_NAME', 'Administrator PMB'),
+        'email' => env('PMB_ADMIN_EMAIL'),
+        'password' => env('PMB_ADMIN_PASSWORD'),
+    ],
 
     /*
     |--------------------------------------------------------------------------
-    | Konfigurasi Satu Sumber Kebenaran untuk Portal Camaba
+    | Data operasional awal
     |--------------------------------------------------------------------------
-    |
-    | File ini mencerminkan perilaku kode SAAT INI (tidak mengubah aturan bisnis).
-    | Gunakan sebagai referensi di Blade view agar tidak ada angka/status
-    | yang ditulis langsung di template.
-    |
+    | Nilai di bawah adalah konfigurasi awal yang dapat diubah admin dari
+    | panel. Sesuaikan jadwal dengan keputusan panitia PMB sebelum dipakai.
     */
+    'seed_period' => filter_var(env('PMB_SEED_PERIOD', false), FILTER_VALIDATE_BOOL),
 
-    // --- Kunci dokumen (sesuai enum di model Document + pendaftars.doc_status) ---
-    'document_keys' => [
-
-        // Urutan yang konsisten di seluruh kode
-        'foto'    => 'Foto',
-        'ktp'     => 'KTP/KK',
-        'akta'    => 'Akta Kelahiran',
-        'ijazah'  => 'Ijazah / SKL',
-        'transkrip' => 'Transkrip Nilai',
-        'beasiswa' => 'Dokumen Beasiswa',
-
+    'period' => [
+        'academic_year' => env('PMB_ACADEMIC_YEAR', '2027/2028'),
+        'academic_year_start' => env('PMB_ACADEMIC_YEAR_START', '2027-08-01'),
+        'academic_year_end' => env('PMB_ACADEMIC_YEAR_END', '2028-07-31'),
+        'name' => env('PMB_PERIOD_NAME', 'Penerimaan Mahasiswa Baru 2027/2028'),
+        'registration_start' => env('PMB_REGISTRATION_START', '2026-12-01'),
+        'registration_end' => env('PMB_REGISTRATION_END', '2027-03-31'),
+        'announcement_date' => env('PMB_ANNOUNCEMENT_DATE', '2027-04-15'),
+        'wave_name' => env('PMB_WAVE_NAME', 'Gelombang 1'),
+        'wave_end' => env('PMB_WAVE_END', '2027-03-31'),
     ],
 
-    // --- Status dokumen yang dipakai sistem ---
-    // "Belum Upload" = field NULL / kosong (bukan ada di enum, tapi deduced dari data)
-    'document_statuses' => [
-
-        'pending' => 'Belum Upload',
-        'waiting' => 'Menunggu Verifikasi',
-        'verified' => 'Valid',
-        'rejected' => 'Ditolak',
-
+    'fee' => [
+        'default' => (int) env('PMB_REGISTRATION_FEE', 200000),
     ],
 
-    // --- Ketika dokumen boleh diunggah ulang ---
-    // Dipelajari dari PendaftaranWizard::documentRules() dan admin PendaftarDetail
-    'allow_reupload' => [
-
-        // Boleh diunggah ulang: belum pernah unggah (pending) atau sudah ditolak
-        'pending',
-        'rejected',
-
+    /*
+    |--------------------------------------------------------------------------
+    | Master data wilayah Indonesia
+    |--------------------------------------------------------------------------
+    | Sumber data provinsi/kabupaten/kecamatan/desa dan kode pos. Sumber utama
+    | adalah wilayah.id, fallback-nya emsifa. Semua dropdown form memakai data
+    | lokal dari tabel master yang diisi melalui `php artisan wilayah:sync` dan
+    | `php artisan kodepos:sync`. API tidak pernah dipanggil dari browser.
+    */
+    'wilayah' => [
+        'source' => env('PMB_WILAYAH_SOURCE', 'wilayah'),
+        'fallback_source' => env('PMB_WILAYAH_FALLBACK_SOURCE', 'emsifa'),
+        'timeout_seconds' => (int) env('PMB_WILAYAH_TIMEOUT_SECONDS', 30),
     ],
-
-    // --- DOKUMEN YANG WAJIB diunggah saat submit formulir ---
-    // Diambil dari documentRules() di app/Livewire/PendaftaranWizard.php
-    // dan logika di livewire.camaba.partials.inline-upload-logic
-    'required_at_submit' => [
-
-        'foto',
-        'ktp',
-        'ijazah',
-        'transkrip',
-
-    ],
-
-    // --- Jalur pendaftaran yang butuh file beasiswa ---
-    'beasiswa_requires' => [
-
-        'file_beasiswa',
-
-    ],
-
 ];

@@ -22,4 +22,5 @@
 Homestead.json
 Homestead.yaml
 Thumbs.db
-/docs
+/docs/*
+!/docs/PMB_*.md

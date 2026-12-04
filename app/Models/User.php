@@ -2,130 +2,93 @@
 
 namespace App\Models;
 
-use App\Notifications\CustomResetPassword;
+use App\Enums\Permission;
+use App\Enums\Role;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
-use App\Notifications\CustomVerifyEmail;
 
 class User extends Authenticatable implements MustVerifyEmail
 {
     use HasFactory, Notifiable;
 
     /**
-     * The attributes that are mass assignable.
-     *
-     * @var list<string>
+     * Role and is_active are intentionally NOT mass assignable. They are
+     * changed explicitly through forceFill() by trusted services only.
      */
     protected $fillable = [
         'name',
         'email',
-        'password',
         'nomor_hp',
-        'role',
-        'email_verified_at',
+        'password',
     ];
 
-    /**
-     * The attributes that should be hidden for serialization.
-     *
-     * @var list<string>
-     */
     protected $hidden = [
         'password',
         'remember_token',
     ];
 
-    /**
-     * Get the attributes that should be cast.
-     *
-     * @return array<string, string>
-     */
     protected function casts(): array
     {
         return [
             'email_verified_at' => 'datetime',
+            'last_login_at' => 'datetime',
             'password' => 'hashed',
+            'is_active' => 'boolean',
+            'role' => Role::class,
         ];
     }
 
-    // ====================================================
-    // 📧 CUSTOM EMAIL VERIFICATION (TAMBAHAN)
-    // ====================================================
-
-    /**
-     * Override method bawaan Laravel untuk kirim email verifikasi.
-     * Menggunakan template Gen Z kita, bukan bawaan Laravel.
-     */
-    public function sendEmailVerificationNotification()
+    public function profile(): HasOne
     {
-        $this->notify(new CustomVerifyEmail);
-    }
-    /**
-     * Override method bawaan Laravel untuk kirim email reset password.
-     * Ini akan dipanggil otomatis saat user minta reset password.
-     */
-    public function sendPasswordResetNotification($token)
-    {
-        $this->notify(new CustomResetPassword($token));
-    }
-    // ====================================================
-    // 🔗 RELASI DATABASE (WAJIB ADA)
-    // ====================================================
-
-    /**
-     * Relasi ke tabel Data Pendaftar (Biodata, Berkas, dll)
-     * Satu User hanya punya Satu Data Pendaftar
-     */
-    public function pendaftar()
-    {
-        return $this->hasOne(Pendaftar::class);
+        return $this->hasOne(ApplicantProfile::class);
     }
 
-    // ====================================================
-    // 🛡️ HELPER ROLE (UNTUK MIDDLEWARE & BLADE)
-    // ====================================================
-
-    /**
-     * Cek apakah user adalah Super Admin
-     */
-    public function isAdmin(): bool
+    public function education(): HasOne
     {
-        return $this->role === 'admin';
+        return $this->hasOne(ApplicantEducation::class);
     }
 
-    /**
-     * Cek apakah user adalah Calon Mahasiswa
-     */
-    public function isCamaba(): bool
+    public function family(): HasOne
     {
-        return $this->role === 'camaba';
+        return $this->hasOne(ApplicantFamily::class);
     }
 
-    /**
-     * Cek apakah user adalah Staff Keuangan
-     */
-    public function isKeuangan(): bool
+    public function applications(): HasMany
     {
-        return $this->role === 'keuangan';
+        return $this->hasMany(Application::class);
     }
 
-    /**
-     * Cek apakah user adalah Staff Akademik
-     */
-    public function isAkademik(): bool
+    public function committeeMemberships(): HasMany
     {
-        return $this->role === 'akademik';
+        return $this->hasMany(CommitteeMember::class);
     }
 
-
-    /**
-     * Menentukan nomor HP untuk notifikasi WhatsApp.
-     */
-    public function routeNotificationForWhatsApp()
+    public function currentApplication(): ?Application
     {
-        // Mengambil nomor HP dari relasi pendaftar
-        return $this->pendaftar->nomor_hp ?? null;
+        return $this->applications()->with('admissionPeriod')->latest('id')->first();
+    }
+
+    public function isStaff(): bool
+    {
+        return $this->role?->isStaff() ?? false;
+    }
+
+    public function hasPermission(Permission $permission): bool
+    {
+        return $this->role?->has($permission) ?? false;
+    }
+
+    public function sendEmailVerificationNotification(): void
+    {
+        $this->notify(new \Illuminate\Auth\Notifications\VerifyEmail);
+    }
+
+    public function sendPasswordResetNotification($token): void
+    {
+        $this->notify(new \Illuminate\Auth\Notifications\ResetPassword($token));
     }
 }

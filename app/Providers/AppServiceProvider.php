@@ -2,35 +2,37 @@
 
 namespace App\Providers;
 
+use App\Enums\Permission;
 use App\Models\ActivityLog;
-use Illuminate\Support\ServiceProvider;
+use App\Models\User;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Support\Facades\Event;
-use Illuminate\Support\Facades\Request;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
 {
-    /**
-     * Register any application services.
-     */
     public function register(): void
     {
         //
     }
 
-    /**
-     * Bootstrap any application services.
-     */
     public function boot(): void
     {
-        Event::listen(Login::class, function ($event) {
+        foreach (Permission::cases() as $permission) {
+            Gate::define($permission->value, fn (User $user) => $user->hasPermission($permission));
+        }
+
+        Event::listen(Login::class, function (Login $event) {
+            $event->user->forceFill(['last_login_at' => now()])->save();
+
             ActivityLog::create([
                 'user_id' => $event->user->id,
-                'action' => 'LOGIN',
-                'subject' => 'Auth System',
-                'description' => 'Pengguna berhasil masuk ke sistem.',
-                'ip_address' => Request::ip(),
-                'user_agent' => Request::header('User-Agent'),
+                'action' => 'auth.login',
+                'description' => 'Pengguna masuk ke sistem.',
+                'ip_address' => request()?->ip(),
+                'user_agent' => substr((string) request()?->userAgent(), 0, 255),
+                'created_at' => now(),
             ]);
         });
     }

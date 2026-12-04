@@ -2,364 +2,324 @@
 
 namespace App\Services;
 
-use App\Models\Pendaftar;
+use App\Enums\PaymentStatus;
+use App\Enums\StatusStage;
+use App\Models\Application;
 use App\Models\Payment;
+use App\Models\PaymentSubmission;
+use App\Models\User;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Http\Request;
-use App\Rules\PaymentRule;
-use Exception;
+use Illuminate\Support\Str;
+use RuntimeException;
 
-/**
- * Service layer for Payment transaction business logic.
- * 
- * Handles payment creation, verification, rejection, and duplicate prevention.
- * Maintains 1:1 cardinality between Pendaftar and Payment (one payment per applicant).
- * 
- * @see \App\Policies\PendaftarPolicy Authorization boundary
- */
 class PaymentService
 {
-    /**
-     * Create initial payment for a pendaftar.
-     * 
-     * If payment already exists, returns existing record (idempotent).
-     * Default nominal is 200000.00 (biaya_pendaftaran from site_settings).
-     * 
-     * @param int $pendaftarId Pendaftar ID
-     * @param array $data Payment data (optional; defaults applied if not provided)
-     * @return array ['success' => bool, 'payment' => Payment, 'message' => string]
-     */
-    public function createInitialPayment(int $pendaftarId, array $data = []): array
+    public function __construct(private readonly WorkflowService $workflow) {}
+
+    public function uploadProof(Application $application, array $data, UploadedFile $file): Payment
     {
-        // Validasi nominal dan reference
-        $this->validasiNominalDanReference($data);
-        
-        return DB::transaction(function () use ($pendaftarId, $data) {
-            $pendaftar = Pendaftar::with(['payment', 'personalInfo', 'statusTracking'])->findOrFail($pendaftarId);
+        if (! $application->isSubmitted()) {
+            throw new RuntimeException('Ajukan pendaftaran terlebih dahulu sebelum melakukan pembayaran.');
+        }
 
-            // Idempotent: if payment already exists, return existing
-            if ($pendaftar->payment && $pendaftar->payment->id) {
-                return [
-                    'success' => true,
-                    'payment' => $pendaftar->payment,
-                    'message' => 'Tagihan sudah ada (tidak dibuat kembali)'
-                ];
+        if ($application->isFinal()) {
+            throw new RuntimeException('Pendaftaran sudah final. Bukti pembayaran tidak dapat diunggah lagi.');
+        }
+
+        $payment = $application->payment;
+        if (! $payment) {
+            throw new RuntimeException('Tagihan pembayaran belum tersedia. Hubungi panitia PMB.');
+        }
+
+        return DB::transaction(function () use ($application, $payment, $data, $file) {
+            // Lock the payment row so two simultaneous uploads cannot both
+            // pass the pending check and create duplicate submissions.
+            $payment = Payment::query()->whereKey($payment->id)->lockForUpdate()->firstOrFail();
+
+            if ($payment->status === PaymentStatus::Pending) {
+                throw new RuntimeException('Bukti pembayaran sedang menunggu verifikasi. Anda dapat mengunggah ulang setelah panitia menolak bukti sebelumnya.');
             }
 
-            // Determine nominal: use provided value or default 200000.00
-            $nominal = $data['nominal'] ?? 200000.00;
-
-            // Determine status: use provided value or default 'belum_bayar'
-            $status = $data['status'] ?? 'belum_bayar';
-
-            // Validate nominal is positive
-            if ($nominal <= 0) {
-                throw new \Exception('Nominal pembayaran harus lebih besar dari nol');
+            if ($payment->status === PaymentStatus::Verified) {
+                throw new RuntimeException('Pembayaran sudah terverifikasi. Gunakan mekanisme koreksi resmi melalui panitia.');
             }
 
-            $payment = Payment::create([
-                'personal_info_id' => $pendaftar->personalInfo->id,
-                'nominal' => $nominal,
-                'bukti_pembayaran' => $data['bukti_pembayaran'] ?? null,
-                'reference' => $data['reference'] ?? null,
-                'status_pembayaran' => $status,
+            // Convert any legacy proof that predates versioning into version 1
+            // without touching the stored file.
+            $this->ensureLegacySubmission($payment);
+
+            $extension = strtolower($file->getClientOriginalExtension() ?: $file->extension());
+            $path = $file->storeAs(
+                'pmb/payments/'.$application->id,
+                'bukti-'.now()->format('YmdHis').'-'.Str::lower(Str::random(8)).'.'.$extension,
+                'local',
+            );
+
+            $version = ((int) $payment->submissions()->max('version_number')) + 1;
+
+            $submission = PaymentSubmission::create([
+                'application_id' => $application->id,
+                'payment_id' => $payment->id,
+                'version_number' => $version,
+                'amount' => $payment->amount,
+                'payment_method_id' => $data['payment_method_id'],
+                'paid_at' => $data['paid_at'],
+                'proof_path' => $path,
+                'submitted_at' => now(),
+                'status' => PaymentStatus::Pending,
+                'rejection_reason' => null,
+                'verified_at' => null,
+                'verified_by' => null,
+                'notes' => $data['notes'] ?? null,
             ]);
 
-            // Also update pendaftar's status_pembayaran bridge column
-            $pendaftar = Pendaftar::with(['payment', 'personalInfo', 'statusTracking'])->findOrFail($pendaftarId);
-            $pendaftar->status_pembayaran = $status;
-            $pendaftar->save();
+            $from = $payment->status;
+            $this->mirrorSubmission($payment, $submission);
 
-            // Update status_trackings
-            $statusTracking = $pendaftar->statusTracking;
-            $statusTracking->status_pembayaran = $status;
-            $statusTracking->save();
+            // Never delete the previous proof file: it is part of the audit
+            // history and is downloadable through the version route.
 
-            return [
-                'success' => true,
-                'payment' => $payment,
-                'message' => 'Tagihan pembayaran berhasil dibuat dengan nominal ' . number_format($nominal, 2, ',', '.')
-            ];
+            $this->workflow->record(
+                $application,
+                StatusStage::Payment,
+                $from->value,
+                PaymentStatus::Pending->value,
+                'Bukti pembayaran diunggah (versi '.$version.').',
+                null,
+                $payment->id,
+                $submission->id,
+            );
+            $this->workflow->syncApplicationStatus($application);
+
+            ActivityLogger::log('payment.proof_uploaded', 'Bukti pembayaran diunggah (versi '.$version.').', $application, [
+                'payment_id' => $payment->id,
+                'payment_submission_id' => $submission->id,
+            ]);
+
+            return $payment->fresh();
         });
     }
 
-    /**
-     * Verify a payment (change status to 'lunas' or other valid status).
-     * 
-     * Validates that the pendaftar can have its payment verified:
-     - Payment must exist and be in a verifiable state
-     - Cannot verify an already 'lunas' or 'reject' payment unless re-opening
-     0
-     * 
-     * @param int $pendaftarId Pendaftar ID
-     * @param string $newStatus New payment status
-     * @return array ['success' => bool, 'payment' => Payment, 'message' => string]
-     */
-    public function verifyPayment(int $pendaftarId, string $newStatus): array
+    public function verify(Payment $payment, User $actor, ?string $notes = null): Payment
     {
-        return DB::transaction(function () use ($pendaftarId, $newStatus) {
-            $pendaftar = Pendaftar::with('payment', 'statusTracking')->findOrFail($pendaftarId);
-            $payment = $pendaftar->payment;
-            $statusTracking = $pendaftar->statusTracking;
+        return DB::transaction(function () use ($payment, $actor, $notes) {
+            $payment = $payment->fresh(['application.user']);
+            $submission = $this->ensureLegacySubmission($payment);
 
-            // Valid statuses for verification
-            $validStatuses = [
-                'belum_bayar',
-                'menunggu_verifikasi',
-                'lunas',
-                'ditolak',
-                'perlu_perbaikan',
-                'reject',
-            ];
-
-            if (!in_array($newStatus, $validStatuses)) {
-                throw new \Exception("Status pembayaran '{$newStatus}' tidak valid");
+            if (! $submission || ! $submission->hasProof()) {
+                throw new RuntimeException('Bukti pembayaran belum diunggah.');
+            }
+            if ($submission->status !== PaymentStatus::Pending) {
+                throw new RuntimeException('Pembayaran ini sudah diproses. Muat ulang halaman.');
             }
 
-            // Business rule: Cannot re-verify a payment already 'lunas' or 'reject'
-            // unless explicitly re-opening the transaction
-            if ($payment->status_pembayaran === 'lunas' && $newStatus !== 'lunas') {
-                // Allow transition away from lunas, but log it
-            }
-            if ($payment->status_pembayaran === 'reject' && $newStatus !== 'reject') {
-                // Allow transition away from reject
-            }
+            $from = $payment->status;
 
-            // Update payment status
-            $payment->status_pembayaran = $newStatus;
-            $payment->save();
+            $submission->forceFill([
+                'status' => PaymentStatus::Verified,
+                'rejection_reason' => null,
+                'verified_at' => now(),
+                'verified_by' => $actor->id,
+                'notes' => $notes,
+            ])->save();
 
-            // Update status_trackings to mirror
-            $statusTracking->status_pembayaran = $newStatus;
-            $statusTracking->save();
+            $this->mirrorSubmission($payment, $submission);
 
-            // Update pendaftar bridge column
-            $pendaftar->status_pembayaran = $newStatus;
-            $pendaftar->save();
+            $this->workflow->record(
+                $payment->application,
+                StatusStage::Payment,
+                $from->value,
+                PaymentStatus::Verified->value,
+                $notes,
+                null,
+                $payment->id,
+                $submission->id,
+            );
+            $this->workflow->syncApplicationStatus($payment->application);
 
-            $message = "Status pembayaran BERHASIL diperbarui menjadi {$newStatus}";
+            $this->workflow->notify(
+                $payment->application,
+                'Pembayaran Terverifikasi',
+                'Pembayaran pendaftaran Anda telah diverifikasi. Terima kasih.',
+                route('camaba.pembayaran'),
+            );
 
-            // Additional logic based on new status
-            if ($newStatus === 'lunas') {
-                // Auto-set pendaftar status to lulus if all conditions met
-                // This is optional and can be configured per business rules
-                // if ($pendaftar->status_pendaftaran !== 'lulus') {
-                //     // Could trigger auto-lulus, but kept as optional
-                // }
-                $message .= ' - Tagihan terverifikasi lunas';
-            } elseif ($newStatus === 'ditolak') {
-                $message .= ' - Pembayaran ditolak';
-            } elseif ($newStatus === 'perlu_perbaikan') {
-                $message .= ' - Perlukan perbaikan';
-            }
+            ActivityLogger::log('payment.verified', 'Pembayaran diverifikasi.', $payment->application, [
+                'payment_id' => $payment->id,
+                'payment_submission_id' => $submission->id,
+            ]);
 
-            return [
-                'success' => true,
-                'payment' => $payment,
-                'message' => $message
-            ];
+            return $payment->fresh();
         });
     }
 
-    /**
-     * Reject a payment.
-     * 
-     * @param int $pendaftarId Pendaftar ID
-     * @param string $reason Reason for rejection (optional)
-     * @return array ['success' => bool, 'payment' => Payment, 'message' => string]
-     */
-    public function rejectPayment(int $pendaftarId, ?string $reason = null): array
+    public function reject(Payment $payment, User $actor, string $reason): Payment
     {
-        return DB::transaction(function () use ($pendaftarId, $reason) {
-            $pendaftar = Pendaftar::with('payment', 'statusTracking')->findOrFail($pendaftarId);
-            $payment = $pendaftar->payment;
+        if (trim($reason) === '') {
+            throw new RuntimeException('Alasan penolakan wajib diisi.');
+        }
 
-            // Validate current state can be rejected
-            if ($payment->status_pembayaran === 'lunas') {
-                throw new \Exception('Tidak bisa menolak pembayaran yang sudah lunas. Perlu_perbaikan jika diperlukan.');
+        return DB::transaction(function () use ($payment, $actor, $reason) {
+            $payment = $payment->fresh(['application.user']);
+            $submission = $this->ensureLegacySubmission($payment);
+
+            if (! $submission) {
+                throw new RuntimeException('Bukti pembayaran belum diunggah.');
+            }
+            if ($submission->status !== PaymentStatus::Pending) {
+                throw new RuntimeException('Pembayaran ini sudah diproses. Muat ulang halaman.');
             }
 
-            $payment->status_pembayaran = 'ditolak';
-            $payment->save();
+            $from = $payment->status;
 
-            // Update status_trackings
-            $statusTracking = $pendaftar->statusTracking;
-            $statusTracking->status_pembayaran = 'ditolak';
-            $statusTracking->save();
+            $submission->forceFill([
+                'status' => PaymentStatus::Rejected,
+                'rejection_reason' => $reason,
+                'verified_at' => now(),
+                'verified_by' => $actor->id,
+            ])->save();
 
-            // Update pendaftar bridge column
-            $pendaftar->status_pembayaran = 'ditolak';
-            $pendaftar->save();
+            $this->mirrorSubmission($payment, $submission);
 
-            $reasonMsg = $reason ? " - Alasan: {$reason}" : '';
-            $message = "Pembayaran DITOLAK{$reasonMsg}";
+            $this->workflow->record(
+                $payment->application,
+                StatusStage::Payment,
+                $from->value,
+                PaymentStatus::Rejected->value,
+                $reason,
+                null,
+                $payment->id,
+                $submission->id,
+            );
+            $this->workflow->syncApplicationStatus($payment->application);
 
-            return [
-                'success' => true,
-                'payment' => $payment,
-                'message' => $message
-            ];
+            $this->workflow->notify(
+                $payment->application,
+                'Bukti Pembayaran Ditolak',
+                'Bukti pembayaran Anda ditolak. Alasan: '.$reason,
+                route('camaba.pembayaran'),
+            );
+
+            ActivityLogger::log('payment.rejected', 'Pembayaran ditolak: '.$reason, $payment->application, [
+                'payment_id' => $payment->id,
+                'payment_submission_id' => $submission->id,
+            ]);
+
+            return $payment->fresh();
         });
     }
 
     /**
-     * Set payment to 'perlu_perbaikan' (requires improvement) status.
-     * 
-     * @param int $pendaftarId Pendaftar ID
-     * @param string $reason Reason for requiring improvement (optional)
-     * @return array ['success' => bool, 'payment' => Payment, 'message' => string]
-     */
-    public function markPerbaikan(int $pendaftarId, ?string $reason = null): array
-    {
-        return DB::transaction(function () use ($pendaftarId, $reason) {
-            $pendaftar = Pendaftar::with('payment', 'statusTracking')->findOrFail($pendaftarId);
-            $payment = $pendaftar->payment;
-
-            $payment->status_pembayaran = 'perlu_perbaikan';
-            $payment->save();
-
-            // Update status_trackings
-            $statusTracking = $pendaftar->statusTracking;
-            $statusTracking->status_pembayaran = 'perlu_perbaikan';
-            $statusTracking->save();
-
-            // Update pendaftar bridge column
-            $pendaftar->status_pembayaran = 'perlu_perbaikan';
-            $pendaftar->save();
-
-            $reasonMsg = $reason ? " - Alasan: {$reason}" : '';
-            $message = "Pembayaran ditandai PERLU PERBAIKAN{$reasonMsg}";
-
-            return [
-                'success' => true,
-                'payment' => $payment,
-                'message' => $message
-            ];
-        });
-    }
-
-    /**
-     * Get payment summary for a pendaftar.
+     * Official correction for an already verified payment. The verified
+     * submission is not silently overwritten by an applicant; staff must state
+     * a reason and the before/after values are written to the activity log.
      *
-     * @param int $pendaftarId Pendaftar ID
-     * @return array Payment summary
+     * @param  array<string, mixed>  $changes
      */
-    public function getSummary(int $pendaftarId): array
+    public function correctVerified(Payment $payment, User $actor, array $changes, string $reason): Payment
     {
-        $pendaftar = Pendaftar::with('payment', 'statusTracking')->findOrFail($pendaftarId);
-        $payment = $pendaftar->payment;
-
-        return [
-            'id' => $payment->id,
-            'nominal' => $payment->nominal,
-            'status_pembayaran' => $payment->status_pembayaran,
-            'bukti_pembayaran' => $payment->bukti_pembayaran,
-            'reference' => $payment->reference,
-            'created_at' => $payment->created_at,
-            'is_synced' => $pendaftar->is_synced,
-            'is_locked' => $pendaftar->is_locked,
-        ];
-    }
-
-    /**
-     * Check if pendaftar has an active/unverified payment.
-     *
-     * @param int $pendaftarId Pendaftar ID
-     * @return bool True if payment needs verification
-     */
-    public function needsVerification(int $pendaftarId): bool
-    {
-        $pendaftar = Pendaftar::with('payment')->find($pendaftarId);
-        if (! $pendaftar || ! $pendaftar->payment) {
-            return false;
+        if (trim($reason) === '') {
+            throw new RuntimeException('Alasan koreksi pembayaran wajib diisi.');
         }
 
-        $status = $pendaftar->payment->status_pembayaran;
-        return in_array($status, ['belum_bayar', 'menunggu_verifikasi']);
-    }
+        $allowed = ['amount', 'payment_method_id', 'paid_at', 'notes'];
+        $changes = array_intersect_key($changes, array_flip($allowed));
 
-    /**
-     * Duplicate payment prevention check.
-     * 
-     * Ensures no duplicate payments with same reference exist for this pendaftar.
-     * 
-     * @param int $pendaftarId Pendaftar ID
-     * @param string $reference Reference to check (optional)
-     * @return bool True if duplicate found
-     */
-    public function hasDuplicatePayment(int $pendaftarId, ?string $reference = null): bool
-    {
-        $pendaftar = Pendaftar::with('personalInfo')->find($pendaftarId);
-
-        if (! $pendaftar) {
-            return true;
+        if ($changes === []) {
+            throw new RuntimeException('Tidak ada data pembayaran yang diubah.');
         }
 
-        $query = Payment::where('personal_info_id', $pendaftar->personalInfo?->id);
+        return DB::transaction(function () use ($payment, $changes, $reason) {
+            $payment = $payment->fresh(['application']);
+            $submission = $this->ensureLegacySubmission($payment);
 
-        if ($reference) {
-            $query->where('reference', $reference);
-        }
-
-        return $query->exists();
-    }
-
-    /**
-     * Reconcile payment status between pendaftar bridge and status_trackings.
-     * 
-     * Useful after manual database changes or migration.
-     * 
-     * @param int $pendaftarId Pendaftar ID
-     * @return array ['success' => bool, 'message' => string]
-     */
-    public function reconcilePaymentStatus(int $pendaftarId): array
-    {
-        return DB::transaction(function () use ($pendaftarId) {
-            $pendaftar = Pendaftar::with('payment', 'statusTracking')->findOrFail($pendaftarId);
-
-            // Sync payment status to status_trackings
-            $statusTracking = $pendaftar->statusTracking;
-
-            if ($pendaftar->payment->status_pembayaran !== $statusTracking->status_pembayaran) {
-                $statusTracking->status_pembayaran = $pendaftar->payment->status_pembayaran;
-                $statusTracking->save();
+            if (! $submission || $submission->status !== PaymentStatus::Verified) {
+                throw new RuntimeException('Hanya pembayaran terverifikasi yang dapat dikoreksi melalui mekanisme ini.');
             }
 
-            // Sync payment status to pendaftar bridge
-            if ($pendaftar->payment->status_pembayaran !== $pendaftar->status_pembayaran) {
-                $pendaftar->status_pembayaran = $pendaftar->payment->status_pembayaran;
-                $pendaftar->save();
-            }
+            $before = $submission->only(array_keys($changes));
+            $submission->forceFill($changes)->save();
+            $this->mirrorSubmission($payment, $submission);
 
-            return [
-                'success' => true,
-                'message' => 'Status pembayaran direkonfiliasi berhasil'
-            ];
+            $this->workflow->record(
+                $payment->application,
+                StatusStage::Payment,
+                PaymentStatus::Verified->value,
+                PaymentStatus::Verified->value,
+                'Koreksi pembayaran terverifikasi: '.$reason,
+                null,
+                $payment->id,
+                $submission->id,
+            );
+
+            ActivityLogger::log('payment.corrected', 'Koreksi pembayaran: '.$reason, $payment->application, [
+                'payment_id' => $payment->id,
+                'payment_submission_id' => $submission->id,
+                'before' => $before,
+                'after' => $submission->only(array_keys($changes)),
+            ]);
+
+            return $payment->fresh();
         });
     }
 
     /**
-     * Validasi nominal dan reference pembayaran.
-     *
-     * @param array $data Data pembayaran
-     * @return void
-     * @throws \Exception Jika validasi gagal
+     * Create version 1 for a payment that only has the flat legacy columns.
+     * No file is moved or deleted.
      */
-    private function validasiNominalDanReference(array $data): void
+    public function ensureLegacySubmission(Payment $payment): ?PaymentSubmission
     {
-        // Validasi nominal
-        if (isset($data['nominal'])) {
-            $paymentRule = new PaymentRule();
-            $paymentRule::validateNominal($data['nominal'], function ($message) {
-                throw new \Exception('Validasi nominal pembayaran gagal: ' . $message);
-            });
+        $payment = $payment->fresh();
+
+        if ($payment->active_submission_id) {
+            $active = PaymentSubmission::find($payment->active_submission_id);
+
+            if ($active) {
+                return $active;
+            }
         }
-        
-        // Validasi reference (duplicate check done in service layer)
-        if (isset($data['reference'])) {
-            $paymentRule::validateReference($data['reference'], function ($message) {
-                throw new \Exception('Validasi reference pembayaran gagal: ' . $message);
-            }, $data['pendaftarId'] ?? null);
+
+        if (! $payment->proof_path && $payment->status === PaymentStatus::Unpaid && ! $payment->rejection_reason) {
+            return null;
         }
+
+        $submission = PaymentSubmission::create([
+            'application_id' => $payment->application_id,
+            'payment_id' => $payment->id,
+            'version_number' => 1,
+            'amount' => $payment->amount,
+            'payment_method_id' => $payment->payment_method_id,
+            'paid_at' => $payment->paid_at,
+            'proof_path' => $payment->proof_path,
+            'submitted_at' => $payment->paid_at?->copy()->startOfDay() ?? $payment->created_at ?? now(),
+            'status' => $payment->status,
+            'rejection_reason' => $payment->rejection_reason,
+            'verified_at' => $payment->verified_at,
+            'verified_by' => $payment->verified_by,
+            'notes' => null,
+        ]);
+
+        $payment->forceFill(['active_submission_id' => $submission->id])->save();
+
+        return $submission;
+    }
+
+    /**
+     * Keep the payments table as a fast mirror of the active submission so
+     * existing dashboards, filters, and reports keep working unchanged.
+     */
+    private function mirrorSubmission(Payment $payment, PaymentSubmission $submission): void
+    {
+        $payment->forceFill([
+            'active_submission_id' => $submission->id,
+            'payment_method_id' => $submission->payment_method_id,
+            'proof_path' => $submission->proof_path,
+            'paid_at' => $submission->paid_at,
+            'status' => $submission->status,
+            'rejection_reason' => $submission->rejection_reason,
+            'verified_at' => $submission->verified_at,
+            'verified_by' => $submission->verified_by,
+        ])->save();
     }
 }

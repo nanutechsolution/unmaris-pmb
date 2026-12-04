@@ -1,47 +1,213 @@
 <?php
 
+use App\Enums\Role;
+use App\Models\ApplicantEducation;
+use App\Models\ApplicantFamily;
+use App\Models\ApplicantProfile;
+use App\Models\Application;
+use App\Models\ApplicationDocument;
+use App\Models\DocumentRequirement;
+use App\Models\Payment;
+use App\Models\User;
+use App\Services\ApplicationService;
+use Database\Seeders\DatabaseSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+
 /*
 |--------------------------------------------------------------------------
 | Test Case
 |--------------------------------------------------------------------------
-|
-| The closure you provide to your test functions is always bound to a specific PHPUnit test
-| case class. By default, that class is "PHPUnit\Framework\TestCase". Of course, you may
-| need to change it using the "pest()" function to bind a different classes or traits.
-|
 */
 
 pest()->extend(Tests\TestCase::class)
-    ->use(Illuminate\Foundation\Testing\RefreshDatabase::class)
+    ->use(RefreshDatabase::class)
     ->in('Feature');
 
 /*
 |--------------------------------------------------------------------------
-| Expectations
+| Helpers
 |--------------------------------------------------------------------------
-|
-| When you're writing tests, you often need to check that values meet certain conditions. The
-| "expect()" function gives you access to a set of "expectations" methods that you can use
-| to assert different things. Of course, you may extend the Expectation API at any time.
-|
 */
 
-expect()->extend('toBeOne', function () {
-    return $this->toBe(1);
-});
-
-/*
-|--------------------------------------------------------------------------
-| Functions
-|--------------------------------------------------------------------------
-|
-| While Pest is very powerful out-of-the-box, you may have some testing code specific to your
-| project that you don't want to repeat in every file. Here you can also expose helpers as
-| global functions to help you to reduce the number of lines of code in your test files.
-|
-*/
-
-function something()
+function seedPmb(): void
 {
-    // ..
+    app(DatabaseSeeder::class)->run();
+}
+
+function makeUser(string $role = 'camaba', array $attributes = []): User
+{
+    $user = User::factory()->create($attributes);
+    $user->forceFill([
+        'role' => Role::from($role),
+        'is_active' => $attributes['is_active'] ?? true,
+    ])->save();
+
+    return $user->fresh();
+}
+
+function makeCamaba(array $attributes = []): User
+{
+    return makeUser('camaba', $attributes);
+}
+
+/**
+ * Complete the applicant's personal, education, and family data.
+ */
+function completeApplicantData(Application $application, int $offset = 0): void
+{
+    $user = $application->user;
+
+    // Extract day, month, year from original birth_date
+    $originalBirthDate = '2005-05-20';
+    $birthDay = substr($originalBirthDate, 8, 2); // 20
+    $birthMonth = substr($originalBirthDate, 5, 2); // 05
+    $birthYear = substr($originalBirthDate, 0, 4); // 2005
+
+    // Combine birth day/month/year into Y-m-d format for database storage
+    $birthDate = $birthYear . '-' . $birthMonth . '-' . $birthDay;
+
+    ApplicantProfile::updateOrCreate(
+        ['user_id' => $user->id],
+        [
+            'nik' => str_pad((string) (1000000000000000 + $offset), 16, '0', STR_PAD_LEFT),
+            'nisn' => str_pad((string) (1000000000 + $offset), 10, '0', STR_PAD_LEFT),
+            'birth_place' => 'Tambolaka',
+            'birth_date' => $birthDate,
+            'birth_day' => $birthDay,
+            'birth_month' => $birthMonth,
+            'birth_year' => $birthYear,
+            'gender' => 'L',
+            'religion' => 'Katolik',
+            'phone' => '081234567890',
+            'address' => 'Jl. Karya Kasih No. 5, Tambolaka',
+            'village' => 'Tambolaka',
+            'district' => 'Kota Tambolaka',
+            'regency' => 'Sumba Barat Daya',
+            'province' => 'Nusa Tenggara Timur',
+            'postal_code' => '87254',
+        ],
+    );
+
+    ApplicantEducation::updateOrCreate(
+        ['user_id' => $user->id],
+        [
+            'school_name' => 'SMA Negeri 1 Tambolaka',
+            'school_type' => 'SMA',
+            'graduation_year' => 2024,
+            'school_address' => 'Jl. Pendidikan, Tambolaka',
+        ],
+    );
+
+    ApplicantFamily::updateOrCreate(
+        ['user_id' => $user->id],
+        [
+            'father_name' => 'Bapak Contoh',
+            'father_status' => 'alive',
+            'father_education' => 'SMA',
+            'father_occupation' => 'Petani',
+            'mother_name' => 'Ibu Contoh',
+            'mother_status' => 'alive',
+            'mother_education' => 'SMA',
+            'mother_occupation' => 'Ibu Rumah Tangga',
+        ],
+    );
+
+    $user->forceFill(['nomor_hp' => '081234567890'])->save();
+    $application->refresh();
+}
+
+/**
+ * Create uploaded document records for every active required requirement.
+ *
+ * @return array<int, ApplicationDocument>
+ */
+function attachRequiredDocuments(Application $application, string $status = 'pending'): array
+{
+    $documents = [];
+
+    foreach ($application->requiredDocumentRequirements() as $requirement) {
+        $documents[] = ApplicationDocument::updateOrCreate(
+            [
+                'application_id' => $application->id,
+                'document_requirement_id' => $requirement->id,
+            ],
+            [
+                'file_path' => 'pmb/documents/'.$application->id.'/'.$requirement->code.'.pdf',
+                'original_name' => $requirement->code.'.pdf',
+                'mime_type' => 'application/pdf',
+                'size_kb' => 128,
+                'status' => $status,
+                'uploaded_at' => now(),
+            ],
+        );
+    }
+
+    return $documents;
+}
+
+function markAllRequiredDocumentsApproved(Application $application, User $actor): void
+{
+    foreach ($application->requiredDocumentRequirements() as $requirement) {
+        $document = ApplicationDocument::updateOrCreate(
+            [
+                'application_id' => $application->id,
+                'document_requirement_id' => $requirement->id,
+            ],
+            [
+                'file_path' => 'pmb/documents/'.$application->id.'/'.$requirement->code.'.pdf',
+                'original_name' => $requirement->code.'.pdf',
+                'mime_type' => 'application/pdf',
+                'size_kb' => 128,
+                'status' => 'approved',
+                'uploaded_at' => now(),
+                'verified_at' => now(),
+                'verified_by' => $actor->id,
+            ],
+        );
+    }
+}
+
+/**
+ * Build a submitted application with complete data, paid invoice, and
+ * pending payment proof.
+ */
+function makeSubmittedApplication(User $camaba, User $admin): Application
+{
+    $application = app(ApplicationService::class)->draftFor($camaba);
+    completeApplicantData($application);
+    attachRequiredDocuments($application, 'approved');
+    $application = app(ApplicationService::class)->submit($application);
+
+    $application->payment->forceFill([
+        'proof_path' => 'pmb/payments/'.$application->id.'/bukti.pdf',
+        'paid_at' => now()->toDateString(),
+        'status' => 'pending',
+    ])->save();
+
+    return $application->fresh();
+}
+
+function makeDocumentRequirement(array $attributes = []): DocumentRequirement
+{
+    return DocumentRequirement::create(array_merge([
+        'code' => 'lainnya-'.uniqid(),
+        'name' => 'Dokumen Lain '.uniqid(),
+        'is_required' => false,
+        'allowed_extensions' => 'pdf',
+        'max_size_kb' => 5120,
+        'sort_order' => 99,
+        'is_active' => true,
+    ], $attributes));
+}
+
+function makePaymentFor(Application $application, array $attributes = []): Payment
+{
+    return Payment::updateOrCreate(
+        ['application_id' => $application->id],
+        array_merge([
+            'invoice_number' => 'INV-TEST-'.uniqid(),
+            'amount' => 200000,
+            'status' => 'unpaid',
+        ], $attributes),
+    );
 }

@@ -1,0 +1,131 @@
+<?php
+
+namespace App\Livewire\Admin\Master;
+
+use App\Models\PaymentMethod;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
+use Livewire\Attributes\Layout;
+use Livewire\Component;
+
+#[Layout('layouts.admin', ['title' => 'Rekening Pembayaran', 'section' => 'Master PMB'])]
+class PaymentMethodManager extends Component
+{
+    public bool $showForm = false;
+
+    public ?int $editingId = null;
+
+    /** @var array<string, mixed> */
+    public array $form = [];
+
+    public function mount(): void
+    {
+        Gate::authorize('master.manage');
+        $this->resetForm();
+    }
+
+    public function create(): void
+    {
+        Gate::authorize('master.manage');
+        $this->resetForm();
+        $this->showForm = true;
+    }
+
+    public function edit(int $id): void
+    {
+        Gate::authorize('master.manage');
+
+        $method = PaymentMethod::findOrFail($id);
+        $this->editingId = $method->id;
+        $this->form = [
+            'code' => $method->code,
+            'name' => $method->name,
+            'account_number' => $method->account_number,
+            'account_holder' => $method->account_holder,
+            'instructions' => $method->instructions,
+            'sort_order' => $method->sort_order,
+            'is_active' => (bool) $method->is_active,
+        ];
+        $this->showForm = true;
+        $this->resetErrorBag();
+    }
+
+    public function save(): void
+    {
+        Gate::authorize('master.manage');
+
+        $validated = $this->validate([
+            'form.code' => ['required', 'string', 'max:30', 'alpha_dash', Rule::unique('payment_methods', 'code')->ignore($this->editingId)],
+            'form.name' => ['required', 'string', 'max:255'],
+            'form.account_number' => ['required', 'string', 'max:50'],
+            'form.account_holder' => ['required', 'string', 'max:255'],
+            'form.instructions' => ['nullable', 'string', 'max:1000'],
+            'form.sort_order' => ['nullable', 'integer', 'min:0', 'max:999'],
+            'form.is_active' => ['boolean'],
+        ]);
+
+        $payload = $validated['form'];
+        $payload['code'] = strtoupper(trim($payload['code']));
+        $payload['sort_order'] = (int) ($payload['sort_order'] ?? 0);
+
+        PaymentMethod::updateOrCreate(['id' => $this->editingId], $payload);
+
+        session()->flash('status', $this->editingId ? 'Rekening pembayaran berhasil diperbarui.' : 'Rekening pembayaran berhasil ditambahkan.');
+
+        $this->closeForm();
+    }
+
+    public function toggle(int $id): void
+    {
+        Gate::authorize('master.manage');
+
+        $method = PaymentMethod::findOrFail($id);
+        $method->forceFill(['is_active' => ! $method->is_active])->save();
+
+        session()->flash('status', 'Status rekening '.$method->name.' diperbarui.');
+    }
+
+    public function delete(int $id): void
+    {
+        Gate::authorize('master.manage');
+
+        $method = PaymentMethod::findOrFail($id);
+
+        if ($method->payments()->exists()) {
+            $this->addError('delete', 'Rekening sudah dipakai pada pembayaran. Nonaktifkan saja.');
+
+            return;
+        }
+
+        $method->delete();
+        session()->flash('status', 'Rekening pembayaran berhasil dihapus.');
+    }
+
+    public function closeForm(): void
+    {
+        $this->showForm = false;
+        $this->resetForm();
+    }
+
+    private function resetForm(): void
+    {
+        $this->editingId = null;
+        $this->form = [
+            'code' => '',
+            'name' => '',
+            'account_number' => '',
+            'account_holder' => '',
+            'instructions' => '',
+            'sort_order' => 0,
+            'is_active' => true,
+        ];
+        $this->resetErrorBag();
+    }
+
+    public function render()
+    {
+        return view('livewire.admin.master.payment-method-manager', [
+            'methods' => PaymentMethod::query()->orderBy('sort_order')->get(),
+        ]);
+    }
+}

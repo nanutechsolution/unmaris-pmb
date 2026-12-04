@@ -40,6 +40,14 @@ class LoginForm extends Form
             ]);
         }
 
+        if (! auth()->user()->is_active) {
+            Auth::logout();
+
+            throw ValidationException::withMessages([
+                'form.credentials' => 'Akun Anda dinonaktifkan. Hubungi panitia PMB.',
+            ]);
+        }
+
         RateLimiter::clear($this->throttleKey());
     }
 
