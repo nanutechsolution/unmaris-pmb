@@ -158,10 +158,12 @@
                             @enderror
                         </div>
                         <div class="sm:col-span-2">
-                            <label class="mb-1.5 block text-xs font-bold uppercase tracking-wide text-slate-500">Alamat Lengkap <x-camaba.required /></label>
+                            <label class="mb-1.5 block text-xs font-bold uppercase tracking-wide text-slate-500">Alamat Sesuai KTP <x-camaba.required /></label>
                             <textarea rows="3" wire:model="address" class="block w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm focus:border-unmaris-blue focus:outline-none focus:ring-1 focus:ring-unmaris-blue @error('address') border-red-500 focus:border-red-500 focus:ring-red-500 @enderror"></textarea>
                             @error('address')
                                 <p class="mt-1.5 text-xs font-medium text-red-600">{{ $message }}</p>
+                            @else
+                                <p class="mt-1.5 text-xs text-slate-500">Masukkan alamat lengkap sesuai KTP atau Kartu Keluarga, termasuk nama jalan, RT/RW, nomor rumah, dusun, atau keterangan alamat lainnya.</p>
                             @enderror
                         </div>
 

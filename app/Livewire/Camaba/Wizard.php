@@ -404,7 +404,7 @@ class Wizard extends CamabaComponent
             },
         ];
 
-        $validated = $this->validate($rules, ApplicationRules::messages());
+        $validated = $this->validate($rules, ApplicationRules::messages(), ApplicationRules::attributes());
 
         $this->assertAddressSelection($validated);
 
@@ -539,7 +539,7 @@ class Wizard extends CamabaComponent
     {
         $this->guardWritable();
 
-        $validated = $this->validate(ApplicationRules::education(), ApplicationRules::messages());
+        $validated = $this->validate(ApplicationRules::education(), ApplicationRules::messages(), ApplicationRules::attributes());
 
         app(ApplicationService::class)->saveEducation($this->application, $validated);
 
@@ -552,7 +552,7 @@ class Wizard extends CamabaComponent
     {
         $this->guardWritable();
 
-        $validated = $this->validate(ApplicationRules::family(), ApplicationRules::messages());
+        $validated = $this->validate(ApplicationRules::family(), ApplicationRules::messages(), ApplicationRules::attributes());
 
         app(ApplicationService::class)->saveFamily($this->application, $validated);
 
@@ -568,6 +568,7 @@ class Wizard extends CamabaComponent
         $validated = $this->validate(
             ApplicationRules::choices($this->application->admission_period_id),
             ApplicationRules::messages(),
+            ApplicationRules::attributes(),
         );
 
         app(ApplicationService::class)->saveChoices($this->application, $validated);

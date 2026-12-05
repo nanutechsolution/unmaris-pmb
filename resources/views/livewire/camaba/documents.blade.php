@@ -181,15 +181,20 @@
                 <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                     <div>
                         <h2 class="text-sm font-bold text-slate-900">{{ $isRevision ? 'Kirim Ulang Pendaftaran' : 'Ajukan Pendaftaran' }}</h2>
-                        @if ($isRevision)
+                        @if ($submissionBlockers)
+                            <p class="mt-1 text-xs font-semibold text-slate-700">Yang masih perlu dilengkapi:</p>
+                            <ul class="mt-1 list-disc space-y-0.5 pl-5 text-xs leading-relaxed text-slate-600">
+                                @foreach ($submissionBlockers as $blocker)
+                                    <li>{{ $blocker }}</li>
+                                @endforeach
+                            </ul>
+                        @elseif ($isRevision)
                             <p class="mt-1 text-xs text-slate-600">Setelah dikirim ulang, data dan seluruh dokumen akan diperiksa kembali oleh panitia.</p>
-                        @elseif ($application->requiredDocumentsComplete())
-                            <p class="mt-1 text-xs text-slate-600">Semua dokumen wajib sudah diunggah. Dokumen akan dikirim ke panitia setelah Anda mengajukan pendaftaran.</p>
                         @else
-                            <p class="mt-1 text-xs text-slate-600">Unggah seluruh dokumen wajib terlebih dahulu sebelum mengajukan pendaftaran.</p>
+                            <p class="mt-1 text-xs text-slate-600">Semua persyaratan sudah lengkap, termasuk dokumen wajib yang tersimpan sebagai draft. Dokumen akan dikirim ke panitia setelah Anda mengajukan pendaftaran — tidak perlu mengunggah ulang.</p>
                         @endif
                     </div>
-                    <button type="button" wire:click="submit" wire:loading.attr="disabled" @disabled(! $application->requiredDocumentsComplete())
+                    <button type="button" wire:click="submit" wire:loading.attr="disabled" @disabled($submissionBlockers !== [])
                             class="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-lg bg-unmaris-blue px-5 py-2.5 text-sm font-bold text-white hover:bg-blue-900 disabled:cursor-not-allowed disabled:opacity-50">
                         {{ $isRevision ? 'Kirim Ulang Pendaftaran' : 'Ajukan Pendaftaran' }}
                     </button>

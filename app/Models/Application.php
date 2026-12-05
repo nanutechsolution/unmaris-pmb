@@ -397,6 +397,131 @@ class Application extends Model
     }
 
     /**
+     * Required documents that have no stored file yet. Draft uploads count
+     * as available: a document row with a file_path (status draft) is
+     * exactly what submission promotes to a submitted version, so it must
+     * not be required to be re-uploaded.
+     *
+     * @return Collection<int, DocumentRequirement>
+     */
+    public function missingRequiredDocuments(): Collection
+    {
+        $uploadedIds = $this->documents()
+            ->whereNotNull('file_path')
+            ->pluck('document_requirement_id')
+            ->all();
+
+        return $this->requiredDocumentRequirements()
+            ->whereNotIn('id', $uploadedIds);
+    }
+
+    /**
+     * Single source of truth for what still prevents submission, as
+     * applicant-facing Indonesian reasons. The documents page uses this to
+     * enable/disable the submit button and to explain what is missing;
+     * ApplicationService::submit() re-validates with the same list, so the
+     * frontend and backend can never disagree.
+     *
+     * @return array<int, string>
+     */
+    public function submissionBlockers(): array
+    {
+        $blockers = [];
+
+        $missingProfile = $this->missingFieldLabels($this->profile, [
+            'nik' => 'NIK',
+            'birth_place' => 'Tempat lahir',
+            'birth_date' => 'Tanggal lahir',
+            'gender' => 'Jenis kelamin',
+            'religion' => 'Agama',
+            'phone' => 'Nomor HP/WhatsApp',
+            'address' => 'Alamat sesuai KTP',
+        ]);
+        if ($missingProfile !== []) {
+            $blockers[] = 'Data pribadi belum lengkap: '.implode(', ', $missingProfile).'.';
+        } elseif (! $this->profileComplete()) {
+            $blockers[] = 'Data pribadi belum lengkap.';
+        }
+
+        $missingEducation = $this->missingFieldLabels($this->education, [
+            'school_name' => 'Nama sekolah',
+            'graduation_year' => 'Tahun lulus',
+        ]);
+        if ($missingEducation !== []) {
+            $blockers[] = 'Data pendidikan belum lengkap: '.implode(', ', $missingEducation).'.';
+        } elseif (! $this->educationComplete()) {
+            $blockers[] = 'Data pendidikan belum lengkap.';
+        }
+
+        $missingFamily = $this->missingFieldLabels($this->family, [
+            'father_name' => 'Nama ayah',
+            'mother_name' => 'Nama ibu',
+        ]);
+        if ($missingFamily !== []) {
+            $blockers[] = 'Data keluarga belum lengkap: '.implode(', ', $missingFamily).'.';
+        } elseif (! $this->familyComplete()) {
+            $blockers[] = 'Data keluarga belum lengkap.';
+        }
+
+        // A submitted application must reflect choices the applicant
+        // actually made and saved — never a default. Drafts may carry
+        // nulls (see ApplicationService::startDraftFor()), but submission
+        // may not.
+        if (! $this->admission_path_id) {
+            $blockers[] = 'Jalur penerimaan belum dipilih.';
+        }
+        if (! $this->study_program_choice_1_id) {
+            $blockers[] = 'Pilihan program studi pertama belum dipilih.';
+        } elseif ($this->study_program_choice_2_id
+            && (int) $this->study_program_choice_2_id === (int) $this->study_program_choice_1_id) {
+            $blockers[] = 'Pilihan program studi kedua harus berbeda dari pilihan pertama.';
+        }
+
+        $missingDocuments = $this->missingRequiredDocuments();
+        if ($missingDocuments->isNotEmpty()) {
+            $blockers[] = 'Dokumen wajib belum diunggah: '.$missingDocuments->pluck('name')->implode(', ').'.';
+        }
+
+        $rejectedNames = $this->documents()
+            ->whereIn('document_requirement_id', $this->requiredDocumentRequirements()->pluck('id'))
+            ->where('status', DocumentStatus::Rejected->value)
+            ->with('requirement')
+            ->get()
+            ->pluck('requirement.name')
+            ->filter()
+            ->implode(', ');
+        if ($rejectedNames !== '') {
+            $blockers[] = 'Dokumen berikut masih perlu diperbaiki: '.$rejectedNames.'.';
+        }
+
+        return $blockers;
+    }
+
+    public function isReadyForSubmission(): bool
+    {
+        return $this->isEditable() && $this->submissionBlockers() === [];
+    }
+
+    /**
+     * Labels of the given fields that are blank on the model, in map order.
+     *
+     * @param  array<string, string>  $fields  field => label
+     * @return array<int, string>
+     */
+    private function missingFieldLabels(mixed $model, array $fields): array
+    {
+        $missing = [];
+
+        foreach ($fields as $field => $label) {
+            if (blank($model->{$field} ?? null)) {
+                $missing[] = $label;
+            }
+        }
+
+        return $missing;
+    }
+
+    /**
      * Human readable progress for dashboards.
      *
      * @return array<int, array{key: string, label: string, state: string, hint: string}>

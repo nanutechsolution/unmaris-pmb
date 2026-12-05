@@ -134,6 +134,8 @@ class Documents extends CamabaComponent
     {
         return view('livewire.camaba.documents', [
             'requirements' => $this->application?->allDocumentRequirements() ?? collect(),
+            // Same single source the backend submit re-validates with.
+            'submissionBlockers' => $this->application?->submissionBlockers() ?? [],
         ]);
     }
 }

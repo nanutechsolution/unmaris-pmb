@@ -87,9 +87,76 @@ class ApplicationRules
             'village.required' => 'Silakan pilih desa/kelurahan.',
             'postal_code.max' => 'Kode Pos maksimal 5 digit.',
             'postal_code.regex' => 'Kode Pos hanya boleh berisi angka (maksimal 5 digit).',
-            'phone.regex' => 'Nomor HP tidak valid. Gunakan format 08xxxxxxxxxx.',
-            'address.min' => 'Alamat terlalu singkat. Tulis alamat lengkap.',
+            'phone.required' => 'Nomor HP/WhatsApp wajib diisi.',
+            'phone.regex' => 'Nomor HP/WhatsApp tidak valid. Gunakan format 08xxxxxxxxxx.',
+            'address.min' => 'Alamat sesuai KTP terlalu singkat. Tulis alamat lengkap sesuai KTP.',
             'study_program_choice_2_id.different' => 'Pilihan kedua harus berbeda dari pilihan pertama.',
+            'birth_place.required' => 'Tempat lahir wajib diisi.',
+            'gender.required' => 'Jenis kelamin wajib dipilih.',
+            'gender.in' => 'Jenis kelamin harus dipilih dari pilihan yang tersedia.',
+            'religion.required' => 'Agama wajib dipilih.',
+            'address.required' => 'Alamat sesuai KTP wajib diisi.',
+            'school_name.required' => 'Nama sekolah wajib diisi.',
+            'school_type.required' => 'Jenis sekolah wajib dipilih.',
+            'graduation_year.required' => 'Tahun lulus wajib diisi.',
+            'father_name.required' => 'Nama ayah wajib diisi.',
+            'father_status.required' => 'Status ayah wajib dipilih.',
+            'father_education.required' => 'Pendidikan ayah wajib diisi.',
+            'father_occupation.required' => 'Pekerjaan ayah wajib diisi.',
+            'mother_name.required' => 'Nama ibu wajib diisi.',
+            'mother_status.required' => 'Status ibu wajib dipilih.',
+            'mother_education.required' => 'Pendidikan ibu wajib diisi.',
+            'mother_occupation.required' => 'Pekerjaan ibu wajib diisi.',
+            'admission_path_id.required' => 'Jalur penerimaan wajib dipilih.',
+            'study_program_choice_1_id.required' => 'Pilihan program studi pertama wajib dipilih.',
+        ];
+    }
+
+    /**
+     * Indonesian field names for validation messages, so default Laravel
+     * messages read e.g. "Tempat lahir wajib diisi." instead of using the
+     * raw English field name ("birth place wajib diisi.").
+     *
+     * @return array<string, string>
+     */
+    public static function attributes(): array
+    {
+        return [
+            'nik' => 'NIK',
+            'nisn' => 'NISN',
+            'birth_place' => 'Tempat lahir',
+            'birth_date' => 'Tanggal lahir',
+            'gender' => 'Jenis kelamin',
+            'religion' => 'Agama',
+            'phone' => 'Nomor HP/WhatsApp',
+            'address' => 'Alamat sesuai KTP',
+            'village' => 'Desa/Kelurahan',
+            'district' => 'Kecamatan',
+            'regency' => 'Kabupaten/Kota',
+            'province' => 'Provinsi',
+            'postal_code' => 'Kode pos',
+            'school_name' => 'Nama sekolah',
+            'school_type' => 'Jenis sekolah',
+            'graduation_year' => 'Tahun lulus',
+            'school_address' => 'Alamat sekolah',
+            'father_name' => 'Nama ayah',
+            'father_nik' => 'NIK ayah',
+            'father_status' => 'Status ayah',
+            'father_education' => 'Pendidikan ayah',
+            'father_occupation' => 'Pekerjaan ayah',
+            'mother_name' => 'Nama ibu',
+            'mother_nik' => 'NIK ibu',
+            'mother_status' => 'Status ibu',
+            'mother_education' => 'Pendidikan ibu',
+            'mother_occupation' => 'Pekerjaan ibu',
+            'guardian_name' => 'Nama wali',
+            'guardian_relation' => 'Hubungan wali',
+            'guardian_phone' => 'Telepon wali',
+            'guardian_occupation' => 'Pekerjaan wali',
+            'admission_path_id' => 'Jalur penerimaan',
+            'admission_wave_id' => 'Gelombang',
+            'study_program_choice_1_id' => 'Pilihan program studi pertama',
+            'study_program_choice_2_id' => 'Pilihan program studi kedua',
         ];
     }
 }

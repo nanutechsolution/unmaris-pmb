@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Enums\ApplicationStatus;
-use App\Enums\DocumentStatus;
 use App\Enums\PaymentStatus;
 use App\Enums\StatusStage;
 use App\Models\AdmissionFee;
@@ -239,44 +238,12 @@ class ApplicationService
 
             $this->guardEditable($application);
 
-            $errors = [];
-            if (! $application->profileComplete()) {
-                $errors[] = 'Data pribadi belum lengkap.';
-            }
-            if (! $application->educationComplete()) {
-                $errors[] = 'Data pendidikan belum lengkap.';
-            }
-            if (! $application->familyComplete()) {
-                $errors[] = 'Data orang tua/wali belum lengkap.';
-            }
-            // A submitted application must reflect choices the applicant
-            // actually made and saved — never a default. Drafts may carry
-            // nulls (see startDraftFor()), but submission may not.
-            if (! $application->admission_path_id) {
-                $errors[] = 'Jalur penerimaan belum dipilih.';
-            }
-            if (! $application->study_program_choice_1_id) {
-                $errors[] = 'Pilihan program studi pertama belum dipilih.';
-            }
-            if ($application->study_program_choice_2_id
-                && (int) $application->study_program_choice_2_id === (int) $application->study_program_choice_1_id) {
-                $errors[] = 'Pilihan program studi kedua harus berbeda dari pilihan pertama.';
-            }
-            if (! $application->requiredDocumentsComplete()) {
-                $errors[] = 'Seluruh dokumen wajib belum diunggah.';
-            }
-
-            $requiredIds = $application->requiredDocumentRequirements()->pluck('id');
-            $rejected = $application->documents()
-                ->whereIn('document_requirement_id', $requiredIds)
-                ->where('status', DocumentStatus::Rejected->value)
-                ->with('requirement')
-                ->get();
-
-            if ($rejected->isNotEmpty()) {
-                $names = $rejected->pluck('requirement.name')->filter()->implode(', ');
-                $errors[] = 'Dokumen berikut masih perlu diperbaiki: '.$names.'.';
-            }
+            // One source of truth: the same blocker list the documents page
+            // shows next to the (disabled) submit button is re-validated
+            // here, so the frontend and backend can never disagree. Draft
+            // uploads already stored (file_path set, status draft) count as
+            // available documents — submission is what sends them.
+            $errors = $application->submissionBlockers();
 
             if ($errors !== []) {
                 throw new RuntimeException(implode(' ', $errors));
