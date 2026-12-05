@@ -59,6 +59,19 @@ function correctionTestApplication($admin, $camaba): \App\Models\Application
     return $application->fresh();
 }
 
+test('correction modal backdrop follows the standard admin overlay pattern', function () {
+    $admin = makeUser('admin');
+    $application = correctionTestApplication($admin, makeCamaba());
+    $this->actingAs($admin);
+
+    Livewire::test(Show::class, ['application' => $application])
+        ->call('openCorrection', 'education')
+        ->assertSee('bg-slate-900/60')
+        ->assertSee('backdrop-blur-sm')
+        ->assertSee('max-h-[92vh]')
+        ->assertSee('wire:key="correction-modal"', false);
+});
+
 test('education correction modal loads existing snapshot values into the form', function () {
     $admin = makeUser('admin');
     $application = correctionTestApplication($admin, makeCamaba());

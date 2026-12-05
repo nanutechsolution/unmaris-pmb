@@ -340,16 +340,18 @@
     </div>
 
     @if ($showingCorrection)
-        <div class="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto p-4 sm:p-8">
-            <div class="absolute inset-0 bg-slate-900/50" wire:click="closeCorrection"></div>
-            <div class="relative w-full max-w-2xl rounded-2xl bg-white p-6 shadow-xl">
+        {{-- Backdrop mengikuti pola modal admin standar (satu lapisan overlay + blur, panel
+             bottom-sheet di mobile dengan scroll internal); klik backdrop menutup modal,
+             klik di dalam panel dihentikan agar tidak ikut menutup. --}}
+        <div class="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/60 p-0 backdrop-blur-sm sm:items-center sm:p-4" wire:click="closeCorrection" wire:key="correction-modal">
+            <div class="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-t-2xl bg-white p-6 shadow-2xl sm:rounded-2xl" x-on:click.stop>
                 <div class="flex items-start justify-between gap-4">
                     <div>
                         <p class="text-xs font-bold uppercase tracking-wide text-unmaris-blue">Koreksi Resmi</p>
                         <h2 class="mt-1 text-lg font-bold text-slate-900">Koreksi {{ $correctionSectionLabels[$correctionSection] ?? ucfirst($correctionSection) }}</h2>
                         <p class="mt-1 text-xs text-slate-500">Perubahan pada data tersimpan pendaftar akan dicatat permanen beserta petugas, waktu, dan alasannya.</p>
                     </div>
-                    <button type="button" wire:click="closeCorrection" class="text-slate-400 hover:text-slate-700">&times;</button>
+                    <button type="button" wire:click="closeCorrection" class="adm-btn-icon" aria-label="Tutup"><x-admin.icon name="x" class="h-5 w-5" /></button>
                 </div>
 
                 @error('correctionReason') <x-admin.alert type="warning" class="mt-4">{{ $message }}</x-admin.alert> @enderror
