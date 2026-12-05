@@ -17,7 +17,7 @@
 
     <div class="grid gap-6 xl:grid-cols-[1.5fr_0.5fr]">
         <div class="space-y-6">
-            <x-admin.card title="Data Pribadi" subtitle="Snapshot data saat pendaftaran diajukan.">
+            <x-admin.card title="Data Pribadi" subtitle="Data tersimpan saat pendaftaran diajukan.">
                 <dl class="grid gap-4 sm:grid-cols-2">
                     <div><dt class="adm-eyebrow">Nama Lengkap</dt><dd class="mt-1 text-sm font-semibold text-slate-900">{{ $application->profile?->full_name ?? $application->applicantName() }}</dd></div>
                     <div><dt class="adm-eyebrow">Email</dt><dd class="mt-1 text-sm text-slate-700">{{ $application->profile?->email ?? $application->applicantEmail() ?? '-' }}</dd></div>
@@ -31,7 +31,7 @@
                 </dl>
                 @if ($canVerify)
                     <button type="button" wire:click="openCorrection('profile')" class="adm-btn-ghost adm-btn-sm mt-4">
-                        <x-admin.icon name="pencil" class="h-3.5 w-3.5" /> Koreksi data pribadi
+                        <x-admin.icon name="pencil" class="h-3.5 w-3.5" /> Koreksi Data Pribadi
                     </button>
                 @endif
             </x-admin.card>
@@ -46,7 +46,7 @@
                     </dl>
                     @if ($canVerify)
                         <button type="button" wire:click="openCorrection('education')" class="adm-btn-ghost adm-btn-sm mt-4">
-                            <x-admin.icon name="pencil" class="h-3.5 w-3.5" /> Koreksi pendidikan
+                            <x-admin.icon name="pencil" class="h-3.5 w-3.5" /> Koreksi Data Pendidikan
                         </button>
                     @endif
                 </x-admin.card>
@@ -61,7 +61,7 @@
                     </dl>
                     @if ($canVerify)
                         <button type="button" wire:click="openCorrection('family')" class="adm-btn-ghost adm-btn-sm mt-4">
-                            <x-admin.icon name="pencil" class="h-3.5 w-3.5" /> Koreksi data keluarga
+                            <x-admin.icon name="pencil" class="h-3.5 w-3.5" /> Koreksi Data Keluarga
                         </button>
                     @endif
                 </x-admin.card>
@@ -265,7 +265,7 @@
                     <ol class="divide-y divide-slate-100">
                         @foreach ($application->dataCorrections as $correction)
                             <li class="px-5 py-4" wire:key="correction-{{ $correction->id }}">
-                                <p class="text-sm font-semibold text-slate-800">Koreksi {{ ucfirst($correction->section) }}</p>
+                                <p class="text-sm font-semibold text-slate-800">Koreksi {{ $correctionSectionLabels[$correction->section] ?? ucfirst($correction->section) }}</p>
                                 <p class="mt-0.5 text-xs text-slate-600">{{ $correction->reason }}</p>
                                 <p class="mt-0.5 text-[11px] text-slate-400">{{ $correction->actor?->name ?? 'Sistem' }} · {{ $correction->created_at?->translatedFormat('d M Y H:i') }}</p>
                             </li>
@@ -346,8 +346,8 @@
                 <div class="flex items-start justify-between gap-4">
                     <div>
                         <p class="text-xs font-bold uppercase tracking-wide text-unmaris-blue">Koreksi Resmi</p>
-                        <h2 class="mt-1 text-lg font-bold text-slate-900">Koreksi data {{ ucfirst($correctionSection) }}</h2>
-                        <p class="mt-1 text-xs text-slate-500">Perubahan pada snapshot aplikasi akan dicatat permanen beserta petugas, waktu, dan alasannya.</p>
+                        <h2 class="mt-1 text-lg font-bold text-slate-900">Koreksi {{ $correctionSectionLabels[$correctionSection] ?? ucfirst($correctionSection) }}</h2>
+                        <p class="mt-1 text-xs text-slate-500">Perubahan pada data tersimpan pendaftar akan dicatat permanen beserta petugas, waktu, dan alasannya.</p>
                     </div>
                     <button type="button" wire:click="closeCorrection" class="text-slate-400 hover:text-slate-700">&times;</button>
                 </div>
@@ -357,41 +357,41 @@
                 <form wire:submit="saveCorrection" class="mt-5 space-y-4">
                     <div class="grid gap-4 sm:grid-cols-2">
                         @if ($correctionSection === 'profile')
-                            <div class="sm:col-span-2"><label class="adm-eyebrow">Nama Lengkap</label><input type="text" wire:model="correctionForm.full_name" class="adm-input mt-1"></div>
-                            <div><label class="adm-eyebrow">Email</label><input type="email" wire:model="correctionForm.email" class="adm-input mt-1"></div>
-                            <div><label class="adm-eyebrow">NIK</label><input type="text" wire:model="correctionForm.nik" class="adm-input mt-1"></div>
-                            <div><label class="adm-eyebrow">NISN</label><input type="text" wire:model="correctionForm.nisn" class="adm-input mt-1"></div>
-                            <div><label class="adm-eyebrow">Tempat Lahir</label><input type="text" wire:model="correctionForm.birth_place" class="adm-input mt-1"></div>
-                            <div><label class="adm-eyebrow">Tanggal Lahir</label><input type="date" wire:model="correctionForm.birth_date" class="adm-input mt-1"></div>
-                            <div><label class="adm-eyebrow">Jenis Kelamin</label><select wire:model="correctionForm.gender" class="adm-select mt-1"><option value="">-</option><option value="L">Laki-laki</option><option value="P">Perempuan</option></select></div>
-                            <div><label class="adm-eyebrow">Agama</label><input type="text" wire:model="correctionForm.religion" class="adm-input mt-1"></div>
-                            <div><label class="adm-eyebrow">Nomor HP</label><input type="text" wire:model="correctionForm.phone" class="adm-input mt-1"></div>
-                            <div><label class="adm-eyebrow">Kode Pos</label><input type="text" wire:model="correctionForm.postal_code" class="adm-input mt-1"></div>
-                            <div class="sm:col-span-2"><label class="adm-eyebrow">Alamat</label><textarea wire:model="correctionForm.address" rows="2" class="adm-input mt-1"></textarea></div>
-                            <div><label class="adm-eyebrow">Desa/Kelurahan</label><input type="text" wire:model="correctionForm.village" class="adm-input mt-1"></div>
-                            <div><label class="adm-eyebrow">Kecamatan</label><input type="text" wire:model="correctionForm.district" class="adm-input mt-1"></div>
-                            <div><label class="adm-eyebrow">Kabupaten/Kota</label><input type="text" wire:model="correctionForm.regency" class="adm-input mt-1"></div>
-                            <div><label class="adm-eyebrow">Provinsi</label><input type="text" wire:model="correctionForm.province" class="adm-input mt-1"></div>
+                            <div class="sm:col-span-2"><label class="adm-eyebrow">Nama Lengkap</label><input type="text" wire:model="correctionForm.full_name" value="{{ $correctionForm['full_name'] ?? '' }}" class="adm-input mt-1"></div>
+                            <div><label class="adm-eyebrow">Email</label><input type="email" wire:model="correctionForm.email" value="{{ $correctionForm['email'] ?? '' }}" class="adm-input mt-1"></div>
+                            <div><label class="adm-eyebrow">NIK</label><input type="text" wire:model="correctionForm.nik" value="{{ $correctionForm['nik'] ?? '' }}" class="adm-input mt-1"></div>
+                            <div><label class="adm-eyebrow">NISN</label><input type="text" wire:model="correctionForm.nisn" value="{{ $correctionForm['nisn'] ?? '' }}" class="adm-input mt-1"></div>
+                            <div><label class="adm-eyebrow">Tempat Lahir</label><input type="text" wire:model="correctionForm.birth_place" value="{{ $correctionForm['birth_place'] ?? '' }}" class="adm-input mt-1"></div>
+                            <div><label class="adm-eyebrow">Tanggal Lahir</label><input type="date" wire:model="correctionForm.birth_date" value="{{ $correctionForm['birth_date'] ?? '' }}" class="adm-input mt-1"></div>
+                            <div><label class="adm-eyebrow">Jenis Kelamin</label><select wire:model="correctionForm.gender" class="adm-select mt-1"><option value="">-</option><option value="L" @selected(($correctionForm['gender'] ?? '') === 'L')>Laki-laki</option><option value="P" @selected(($correctionForm['gender'] ?? '') === 'P')>Perempuan</option></select></div>
+                            <div><label class="adm-eyebrow">Agama</label><input type="text" wire:model="correctionForm.religion" value="{{ $correctionForm['religion'] ?? '' }}" class="adm-input mt-1"></div>
+                            <div><label class="adm-eyebrow">Nomor HP</label><input type="text" wire:model="correctionForm.phone" value="{{ $correctionForm['phone'] ?? '' }}" class="adm-input mt-1"></div>
+                            <div><label class="adm-eyebrow">Kode Pos</label><input type="text" wire:model="correctionForm.postal_code" value="{{ $correctionForm['postal_code'] ?? '' }}" class="adm-input mt-1"></div>
+                            <div class="sm:col-span-2"><label class="adm-eyebrow">Alamat</label><textarea wire:model="correctionForm.address" rows="2" class="adm-input mt-1">{{ $correctionForm['address'] ?? '' }}</textarea></div>
+                            <div><label class="adm-eyebrow">Desa/Kelurahan</label><input type="text" wire:model="correctionForm.village" value="{{ $correctionForm['village'] ?? '' }}" class="adm-input mt-1"></div>
+                            <div><label class="adm-eyebrow">Kecamatan</label><input type="text" wire:model="correctionForm.district" value="{{ $correctionForm['district'] ?? '' }}" class="adm-input mt-1"></div>
+                            <div><label class="adm-eyebrow">Kabupaten/Kota</label><input type="text" wire:model="correctionForm.regency" value="{{ $correctionForm['regency'] ?? '' }}" class="adm-input mt-1"></div>
+                            <div><label class="adm-eyebrow">Provinsi</label><input type="text" wire:model="correctionForm.province" value="{{ $correctionForm['province'] ?? '' }}" class="adm-input mt-1"></div>
                         @elseif ($correctionSection === 'education')
-                            <div class="sm:col-span-2"><label class="adm-eyebrow">Nama Sekolah</label><input type="text" wire:model="correctionForm.school_name" class="adm-input mt-1"></div>
-                            <div><label class="adm-eyebrow">Jenis Sekolah</label><input type="text" wire:model="correctionForm.school_type" class="adm-input mt-1"></div>
-                            <div><label class="adm-eyebrow">Tahun Lulus</label><input type="number" wire:model="correctionForm.graduation_year" class="adm-input mt-1"></div>
-                            <div class="sm:col-span-2"><label class="adm-eyebrow">Alamat Sekolah</label><input type="text" wire:model="correctionForm.school_address" class="adm-input mt-1"></div>
+                            <div class="sm:col-span-2"><label class="adm-eyebrow">Nama Sekolah</label><input type="text" wire:model="correctionForm.school_name" value="{{ $correctionForm['school_name'] ?? '' }}" class="adm-input mt-1"></div>
+                            <div><label class="adm-eyebrow">Jenis Sekolah</label><input type="text" wire:model="correctionForm.school_type" value="{{ $correctionForm['school_type'] ?? '' }}" class="adm-input mt-1"></div>
+                            <div><label class="adm-eyebrow">Tahun Lulus</label><input type="number" wire:model="correctionForm.graduation_year" value="{{ $correctionForm['graduation_year'] ?? '' }}" class="adm-input mt-1"></div>
+                            <div class="sm:col-span-2"><label class="adm-eyebrow">Alamat Sekolah</label><input type="text" wire:model="correctionForm.school_address" value="{{ $correctionForm['school_address'] ?? '' }}" class="adm-input mt-1"></div>
                         @else
-                            <div><label class="adm-eyebrow">Nama Ayah</label><input type="text" wire:model="correctionForm.father_name" class="adm-input mt-1"></div>
-                            <div><label class="adm-eyebrow">Status Ayah</label><select wire:model="correctionForm.father_status" class="adm-select mt-1"><option value="alive">Masih hidup</option><option value="deceased">Meninggal</option></select></div>
-                            <div><label class="adm-eyebrow">NIK Ayah</label><input type="text" wire:model="correctionForm.father_nik" class="adm-input mt-1"></div>
-                            <div><label class="adm-eyebrow">Pendidikan Ayah</label><input type="text" wire:model="correctionForm.father_education" class="adm-input mt-1"></div>
-                            <div><label class="adm-eyebrow">Pekerjaan Ayah</label><input type="text" wire:model="correctionForm.father_occupation" class="adm-input mt-1"></div>
-                            <div><label class="adm-eyebrow">Nama Ibu</label><input type="text" wire:model="correctionForm.mother_name" class="adm-input mt-1"></div>
-                            <div><label class="adm-eyebrow">Status Ibu</label><select wire:model="correctionForm.mother_status" class="adm-select mt-1"><option value="alive">Masih hidup</option><option value="deceased">Meninggal</option></select></div>
-                            <div><label class="adm-eyebrow">NIK Ibu</label><input type="text" wire:model="correctionForm.mother_nik" class="adm-input mt-1"></div>
-                            <div><label class="adm-eyebrow">Pendidikan Ibu</label><input type="text" wire:model="correctionForm.mother_education" class="adm-input mt-1"></div>
-                            <div><label class="adm-eyebrow">Pekerjaan Ibu</label><input type="text" wire:model="correctionForm.mother_occupation" class="adm-input mt-1"></div>
-                            <div><label class="adm-eyebrow">Nama Wali</label><input type="text" wire:model="correctionForm.guardian_name" class="adm-input mt-1"></div>
-                            <div><label class="adm-eyebrow">Hubungan Wali</label><input type="text" wire:model="correctionForm.guardian_relation" class="adm-input mt-1"></div>
-                            <div><label class="adm-eyebrow">Telepon Wali</label><input type="text" wire:model="correctionForm.guardian_phone" class="adm-input mt-1"></div>
-                            <div><label class="adm-eyebrow">Pekerjaan Wali</label><input type="text" wire:model="correctionForm.guardian_occupation" class="adm-input mt-1"></div>
+                            <div><label class="adm-eyebrow">Nama Ayah</label><input type="text" wire:model="correctionForm.father_name" value="{{ $correctionForm['father_name'] ?? '' }}" class="adm-input mt-1"></div>
+                            <div><label class="adm-eyebrow">Status Ayah</label><select wire:model="correctionForm.father_status" class="adm-select mt-1"><option value="alive" @selected(($correctionForm['father_status'] ?? 'alive') === 'alive')>Masih hidup</option><option value="deceased" @selected(($correctionForm['father_status'] ?? '') === 'deceased')>Meninggal</option></select></div>
+                            <div><label class="adm-eyebrow">NIK Ayah</label><input type="text" wire:model="correctionForm.father_nik" value="{{ $correctionForm['father_nik'] ?? '' }}" class="adm-input mt-1"></div>
+                            <div><label class="adm-eyebrow">Pendidikan Ayah</label><input type="text" wire:model="correctionForm.father_education" value="{{ $correctionForm['father_education'] ?? '' }}" class="adm-input mt-1"></div>
+                            <div><label class="adm-eyebrow">Pekerjaan Ayah</label><input type="text" wire:model="correctionForm.father_occupation" value="{{ $correctionForm['father_occupation'] ?? '' }}" class="adm-input mt-1"></div>
+                            <div><label class="adm-eyebrow">Nama Ibu</label><input type="text" wire:model="correctionForm.mother_name" value="{{ $correctionForm['mother_name'] ?? '' }}" class="adm-input mt-1"></div>
+                            <div><label class="adm-eyebrow">Status Ibu</label><select wire:model="correctionForm.mother_status" class="adm-select mt-1"><option value="alive" @selected(($correctionForm['mother_status'] ?? 'alive') === 'alive')>Masih hidup</option><option value="deceased" @selected(($correctionForm['mother_status'] ?? '') === 'deceased')>Meninggal</option></select></div>
+                            <div><label class="adm-eyebrow">NIK Ibu</label><input type="text" wire:model="correctionForm.mother_nik" value="{{ $correctionForm['mother_nik'] ?? '' }}" class="adm-input mt-1"></div>
+                            <div><label class="adm-eyebrow">Pendidikan Ibu</label><input type="text" wire:model="correctionForm.mother_education" value="{{ $correctionForm['mother_education'] ?? '' }}" class="adm-input mt-1"></div>
+                            <div><label class="adm-eyebrow">Pekerjaan Ibu</label><input type="text" wire:model="correctionForm.mother_occupation" value="{{ $correctionForm['mother_occupation'] ?? '' }}" class="adm-input mt-1"></div>
+                            <div><label class="adm-eyebrow">Nama Wali</label><input type="text" wire:model="correctionForm.guardian_name" value="{{ $correctionForm['guardian_name'] ?? '' }}" class="adm-input mt-1"></div>
+                            <div><label class="adm-eyebrow">Hubungan Wali</label><input type="text" wire:model="correctionForm.guardian_relation" value="{{ $correctionForm['guardian_relation'] ?? '' }}" class="adm-input mt-1"></div>
+                            <div><label class="adm-eyebrow">Telepon Wali</label><input type="text" wire:model="correctionForm.guardian_phone" value="{{ $correctionForm['guardian_phone'] ?? '' }}" class="adm-input mt-1"></div>
+                            <div><label class="adm-eyebrow">Pekerjaan Wali</label><input type="text" wire:model="correctionForm.guardian_occupation" value="{{ $correctionForm['guardian_occupation'] ?? '' }}" class="adm-input mt-1"></div>
                         @endif
                     </div>
 

@@ -58,10 +58,16 @@ class Show extends Component
 
         $this->correctionSection = $section;
         $this->correctionReason = '';
+        // Load from the same accessors the detail page displays
+        // ($application->profile/education/family): submitted applications
+        // resolve to their frozen snapshot, while drafts (which have no
+        // snapshot yet) resolve to the applicant master data shown on the
+        // page. Reading the snapshot relations directly left the modal
+        // empty for drafts even though the detail page showed data.
         $this->correctionForm = match ($section) {
-            'profile' => $this->application->snapshotProfile?->only($this->profileFields()) ?? [],
-            'education' => $this->application->snapshotEducation?->only($this->educationFields()) ?? [],
-            'family' => $this->application->snapshotFamily?->only($this->familyFields()) ?? [],
+            'profile' => $this->profileCorrectionForm(),
+            'education' => $this->application->education?->only($this->educationFields()) ?? [],
+            'family' => $this->application->family?->only($this->familyFields()) ?? [],
         };
         $this->resetErrorBag();
         $this->showingCorrection = true;
@@ -84,6 +90,9 @@ class Show extends Component
         $this->validate([
             'correctionReason' => ['required', 'string', 'max:500'],
             'correctionForm' => ['required', 'array'],
+        ], [
+            'correctionReason.required' => 'Alasan koreksi wajib diisi.',
+            'correctionReason.max' => 'Alasan koreksi maksimal 500 karakter.',
         ]);
 
         try {
@@ -117,6 +126,7 @@ class Show extends Component
             'canVerifyPayments' => $user->hasPermission(\App\Enums\Permission::PaymentsVerify),
             'canVerifyDocuments' => $user->hasPermission(\App\Enums\Permission::DocumentsVerify),
             'progress' => $this->application->progress(),
+            'correctionSectionLabels' => $this->correctionSectionLabels(),
             'profileFields' => $this->profileFields(),
             'educationFields' => $this->educationFields(),
             'familyFields' => $this->familyFields(),
@@ -126,6 +136,36 @@ class Show extends Component
     private function reloadApplication(): void
     {
         $this->application = $this->application->fresh()->load($this->relations());
+    }
+
+    /** @return array<string, string> */
+    private function correctionSectionLabels(): array
+    {
+        return [
+            'profile' => 'Data Pribadi',
+            'education' => 'Data Pendidikan',
+            'family' => 'Data Keluarga',
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function profileCorrectionForm(): array
+    {
+        $form = $this->application->profile?->only($this->profileFields()) ?? [];
+
+        // Nama/email hanya ada pada snapshot; untuk draft (data master
+        // pendaftar) tampilkan nilai yang sama seperti header detail.
+        $form['full_name'] = $form['full_name'] ?? $this->application->user?->name ?? '';
+        $form['email'] = $form['email'] ?? $this->application->user?->email ?? '';
+
+        // Input tanggal membutuhkan string Y-m-d, bukan objek tanggal.
+        if (($form['birth_date'] ?? null) instanceof \DateTimeInterface) {
+            $form['birth_date'] = $form['birth_date']->format('Y-m-d');
+        }
+
+        return $form;
     }
 
     /** @return array<int, string> */
