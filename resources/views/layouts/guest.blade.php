@@ -1,4 +1,14 @@
-@php($settings = app(\App\Services\SettingService::class)->all())
+@php
+    $settings = app(\App\Services\SettingService::class)->all();
+    // Per-page auth imagery (login/register pass their own via the Livewire
+    // Layout attribute); every other guest page keeps the default hero.
+    $authImagePath = $authImage ?? 'images/hero/hero-pmb-almamater-desktop-2560.webp';
+    $authMobileImagePath = $authMobileImage ?? 'images/hero/hero-pmb-almamater-mobile-1080.webp';
+    $authImageAlt = $authImageAlt ?? 'Almamater Universitas Stella Maris Sumba';
+    $authImagePosition = $authImagePosition ?? 'center';
+    $authImageUrl = \Illuminate\Support\Str::startsWith($authImagePath, ['http://', 'https://']) ? $authImagePath : asset($authImagePath);
+    $authMobileImageUrl = \Illuminate\Support\Str::startsWith($authMobileImagePath, ['http://', 'https://']) ? $authMobileImagePath : asset($authMobileImagePath);
+@endphp
 <!DOCTYPE html>
 <html lang="id" class="scroll-smooth">
     <head>
@@ -12,7 +22,8 @@
 
         <link rel="preconnect" href="https://fonts.bunny.net">
         <link href="https://fonts.bunny.net/css?family=figtree:400,500,600,700,800,900&display=swap" rel="stylesheet" />
-        <link rel="preload" as="image" href="{{ asset('images/hero/hero-pmb-almamater-desktop-2560.webp') }}" media="(min-width: 1024px)">
+        <link rel="preload" as="image" href="{{ $authImageUrl }}" media="(min-width: 1024px)">
+        <link rel="preload" as="image" href="{{ $authMobileImageUrl }}" media="(max-width: 1023px)">
 
         @vite(['resources/css/app.css', 'resources/js/app.js'])
 
@@ -21,11 +32,13 @@
     <body class="min-h-screen bg-slate-50 font-sans text-slate-900 antialiased selection:bg-unmaris-blue selection:text-white">
         <div class="min-h-screen lg:grid lg:grid-cols-[1.05fr_0.95fr]">
             <aside class="relative hidden overflow-hidden bg-unmaris-blue lg:block">
-                <img src="{{ asset('images/hero/hero-pmb-almamater-desktop-2560.webp') }}"
-                     alt="Almamater Universitas Stella Maris Sumba"
-                     width="2560" height="1440" fetchpriority="high" decoding="async"
-                     class="absolute inset-0 h-full w-full object-cover opacity-40">
-                <div class="absolute inset-0 bg-gradient-to-br from-unmaris-blue/95 via-unmaris-blue/85 to-royal-900/90" aria-hidden="true"></div>
+                <img src="{{ $authImageUrl }}"
+                     alt="{{ $authImageAlt }}"
+                     width="1920" height="1280" fetchpriority="high" decoding="async"
+                     style="object-position: {{ $authImagePosition }}"
+                     class="absolute inset-0 h-full w-full object-cover">
+                <div class="absolute inset-0 bg-gradient-to-t from-unmaris-blue/95 via-unmaris-blue/55 to-unmaris-blue/25" aria-hidden="true"></div>
+                <div class="absolute inset-0 bg-gradient-to-br from-unmaris-blue/45 via-transparent to-transparent" aria-hidden="true"></div>
 
                 <div class="relative z-10 flex h-full min-h-screen flex-col justify-between p-10 text-white xl:p-14">
                     <a href="/" wire:navigate class="inline-flex w-fit items-center gap-4 rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-unmaris-yellow focus-visible:ring-offset-2 focus-visible:ring-offset-unmaris-blue">
@@ -82,20 +95,31 @@
 
             <main class="flex min-h-screen flex-col justify-center px-4 py-10 sm:px-6 lg:px-10 xl:px-16">
                 <div class="mx-auto w-full max-w-md">
-                    <div class="mb-6 flex justify-center lg:hidden">
-                        <a href="/" wire:navigate class="inline-flex flex-col items-center gap-3 rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-unmaris-blue focus-visible:ring-offset-2">
-                            <img src="{{ asset('images/logo.png') }}"
-                                 alt="Logo Universitas Stella Maris Sumba"
-                                 width="72" height="72" decoding="async"
-                                 class="h-[72px] w-[72px] rounded-2xl bg-white object-contain p-1 ring-1 ring-slate-200">
-                            <span class="text-center">
-                                <span class="block text-lg font-black uppercase tracking-[0.18em] text-unmaris-blue">PMB UNMARIS</span>
-                                <span class="mt-0.5 block text-xs font-semibold text-slate-500">Universitas Stella Maris Sumba</span>
-                            </span>
-                        </a>
+                    <div class="relative mb-6 overflow-hidden rounded-3xl shadow-xl lg:hidden">
+                        <img src="{{ $authMobileImageUrl }}"
+                             alt="{{ $authImageAlt }}"
+                             width="1080" height="720" decoding="async"
+                             style="object-position: {{ $authImagePosition }}"
+                             class="h-52 w-full object-cover sm:h-60">
+                        <div class="absolute inset-0 bg-gradient-to-t from-unmaris-blue/95 via-unmaris-blue/50 to-unmaris-blue/15" aria-hidden="true"></div>
+                        <div class="absolute inset-x-0 bottom-0 p-5">
+                            <a href="/" wire:navigate class="inline-flex items-center gap-3 rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-unmaris-yellow">
+                                <img src="{{ asset('images/logo.png') }}"
+                                     alt="Logo Universitas Stella Maris Sumba"
+                                     width="44" height="44" decoding="async"
+                                     class="h-11 w-11 rounded-xl bg-white object-contain p-1 ring-1 ring-white/40">
+                                <span>
+                                    <span class="block text-sm font-black uppercase tracking-[0.18em] text-unmaris-yellow">PMB UNMARIS</span>
+                                    <span class="mt-0.5 block text-xs font-semibold text-blue-100">Universitas Stella Maris Sumba</span>
+                                </span>
+                            </a>
+                            <p class="mt-3 max-w-sm text-lg font-black leading-snug text-white">
+                                Mulai perjalanan kuliah Anda di <span class="text-unmaris-yellow">UNMARIS</span>.
+                            </p>
+                        </div>
                     </div>
 
-                    <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-xl sm:p-8 lg:p-9">
+                    <div class="rounded-3xl border border-slate-200/80 border-t-4 border-t-unmaris-yellow bg-white p-6 shadow-[0_24px_60px_-24px_rgba(30,58,138,0.35)] sm:p-8 lg:p-9">
                         {{ $slot }}
                     </div>
 

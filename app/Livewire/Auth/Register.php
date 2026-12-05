@@ -13,7 +13,12 @@ use Illuminate\Validation\Rules\Password;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
 
-#[Layout('layouts.guest')]
+#[Layout('layouts.guest', [
+    'authImage' => 'images/auth/gedung-register-desktop.webp',
+    'authMobileImage' => 'images/auth/gedung-register-mobile.webp',
+    'authImageAlt' => 'Gedung Universitas Stella Maris Sumba',
+    'authImagePosition' => 'center',
+])]
 class Register extends Component
 {
     use ThrottlesActions;

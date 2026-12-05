@@ -60,6 +60,13 @@
             </div>
         </div>
 
+        <figure class="mt-10 overflow-hidden rounded-3xl shadow-sm">
+            <img src="{{ asset('images/auth/mahasiswa-login-mobile.webp') }}"
+                 alt="Mahasiswa UNMARIS di depan gedung kampus Universitas Stella Maris Sumba"
+                 width="1920" height="1080" loading="lazy" decoding="async"
+                 class="aspect-[16/9] w-full object-cover object-[center_20%] sm:aspect-[21/9]">
+        </figure>
+
         <div class="mt-10 flex flex-col items-start justify-between gap-4 rounded-2xl bg-unmaris-blue p-6 text-white sm:flex-row sm:items-center sm:p-8">
             <div>
                 <p class="text-lg font-bold">Sudah siap mendaftar?</p>

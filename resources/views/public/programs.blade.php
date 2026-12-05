@@ -6,6 +6,13 @@
         description="Program studi yang dibuka pada penerimaan mahasiswa baru. Data dikelola langsung oleh panitia PMB." />
 
     <section class="public-container py-12 sm:py-16">
+        <figure class="mb-8 overflow-hidden rounded-3xl shadow-sm">
+            <img src="{{ asset('images/auth/gedung-register-mobile.webp') }}"
+                 alt="Mahasiswa UNMARIS di depan gedung kampus Universitas Stella Maris Sumba"
+                 width="1920" height="1080" loading="lazy" decoding="async"
+                 class="aspect-[16/9] w-full object-cover object-[center_25%] sm:aspect-[21/9]">
+        </figure>
+
         <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             @forelse ($programs as $program)
                 <article class="public-card flex flex-col p-5">

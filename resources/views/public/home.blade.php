@@ -193,6 +193,29 @@
         </div>
     </section>
 
+    <section class="public-container pb-14 sm:pb-16" aria-label="Suasana kampus UNMARIS">
+        <x-public.section-heading eyebrow="Kehidupan Kampus" title="Belajar di lingkungan yang mendukung"
+            description="Lihat suasana pembelajaran dan aktivitas mahasiswa di Universitas Stella Maris Sumba.">
+        </x-public.section-heading>
+
+        <div class="mt-6 grid gap-4 md:grid-cols-3">
+            @foreach ([
+                ['images/kampus/gedung-utama.webp', 'Gedung utama kampus', 'Fasad utama Universitas Stella Maris Sumba dikelilingi area hijau yang asri.', 'Fasad depan gedung utama Universitas Stella Maris Sumba'],
+                ['images/kampus/laboratorium.webp', 'Praktikum laboratorium', 'Mahasiswa berlatih menggunakan mikroskop dan peralatan laboratorium.', 'Mahasiswa melakukan praktikum menggunakan mikroskop di laboratorium'],
+                ['images/kampus/laboratorium-komputer.webp', 'Laboratorium komputer', 'Pembelajaran berbasis teknologi dengan pendampingan dosen dan teman sejawat.', 'Mahasiswa belajar menggunakan komputer di laboratorium kampus'],
+            ] as [$image, $title, $caption, $alt])
+                <figure class="public-card overflow-hidden">
+                    <img src="{{ asset($image) }}" alt="{{ $alt }}" width="1200" height="800" loading="lazy" decoding="async"
+                         class="aspect-[4/3] w-full object-cover">
+                    <figcaption class="p-5">
+                        <h3 class="text-sm font-bold text-slate-900">{{ $title }}</h3>
+                        <p class="mt-1 text-xs leading-relaxed text-slate-600">{{ $caption }}</p>
+                    </figcaption>
+                </figure>
+            @endforeach
+        </div>
+    </section>
+
     <section class="border-y border-slate-200 bg-white">
         <div class="public-container py-14 sm:py-16">
             <div class="grid gap-6 lg:grid-cols-2">
