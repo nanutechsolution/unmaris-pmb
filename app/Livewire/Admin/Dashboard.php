@@ -34,17 +34,18 @@ class Dashboard extends Component
         $period = AdmissionPeriod::current();
 
         $applications = Application::query()
+            ->visibleTo($user)
             ->when($period, fn ($query) => $query->where('admission_period_id', $period->id));
 
         $payments = Payment::query()
-            ->whereHas('application', fn ($query) => $period
-                ? $query->where('admission_period_id', $period->id)
-                : $query);
+            ->whereHas('application', fn ($query) => $query
+                ->visibleTo($user)
+                ->when($period, fn ($query) => $query->where('admission_period_id', $period->id)));
 
         $documents = ApplicationDocument::query()
-            ->whereHas('application', fn ($query) => $period
-                ? $query->where('admission_period_id', $period->id)
-                : $query);
+            ->whereHas('application', fn ($query) => $query
+                ->visibleTo($user)
+                ->when($period, fn ($query) => $query->where('admission_period_id', $period->id)));
 
         $total = (clone $applications)->count();
         $submitted = (clone $applications)->whereIn('status', [
@@ -72,6 +73,7 @@ class Dashboard extends Component
         }
 
         $recentApplications = Application::query()
+            ->visibleTo($user)
             ->with(['user', 'firstChoice', 'admissionPath', 'payment', 'selection'])
             ->when($period, fn ($query) => $query->where('admission_period_id', $period->id))
             ->latest('updated_at')
@@ -80,14 +82,15 @@ class Dashboard extends Component
 
         $pendingSelections = SelectionResult::query()
             ->where('status', 'pending')
-            ->whereHas('application', fn ($query) => $period
-                ? $query->where('admission_period_id', $period->id)
-                : $query)
+            ->whereHas('application', fn ($query) => $query
+                ->visibleTo($user)
+                ->when($period, fn ($query) => $query->where('admission_period_id', $period->id)))
             ->count();
 
         $decidedNotAnnounced = SelectionResult::query()
             ->whereIn('status', ['passed', 'failed'])
             ->whereNull('announced_at')
+            ->whereHas('application', fn ($query) => $query->visibleTo($user))
             ->count();
 
         $recentLogs = $canViewLogs

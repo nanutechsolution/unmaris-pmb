@@ -69,14 +69,50 @@ class AdmissionPeriod extends Model
             ->whereDate('registration_end', '>=', now());
     }
 
+    /**
+     * The period that should be shown to the public. The active academic year
+     * always wins; within that year the open period is preferred, then the
+     * flagged period, then the most recent one. When the active academic year
+     * has no period yet, the historic fallback is kept so the site never goes
+     * blank.
+     */
     public static function current(): ?self
     {
-        return static::query()
-            ->with('academicYear')
-            ->open()
-            ->orderByDesc('registration_start')
+        $activeYearId = AcademicYear::active()?->id;
+
+        if ($activeYearId) {
+            $period = static::resolveCurrent(
+                static::query()->with('academicYear')->where('academic_year_id', $activeYearId),
+            );
+
+            if ($period) {
+                return $period;
+            }
+        }
+
+        return static::resolveCurrent(static::query()->with('academicYear'));
+    }
+
+    private static function resolveCurrent(Builder $query): ?self
+    {
+        return (clone $query)->open()->orderByDesc('registration_start')->first()
+            ?? (clone $query)->where('is_active', true)->orderByDesc('registration_start')->first()
+            ?? (clone $query)->orderByDesc('registration_start')->first();
+    }
+
+    /**
+     * The wave currently open for registration, falling back to the first
+     * active wave when no wave matches today's date.
+     */
+    public function activeWave(): ?AdmissionWave
+    {
+        return $this->waves()
+            ->where('is_active', true)
+            ->whereDate('registration_start', '<=', now())
+            ->whereDate('registration_end', '>=', now())
+            ->orderBy('sort_order')
             ->first()
-            ?? static::query()->with('academicYear')->where('is_active', true)->orderByDesc('registration_start')->first();
+            ?? $this->waves()->where('is_active', true)->orderBy('sort_order')->first();
     }
 
     public function isOpen(): bool

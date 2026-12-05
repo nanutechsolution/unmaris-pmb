@@ -16,6 +16,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'role' => \App\Http\Middleware\CheckRole::class,
             'active' => EnsureActiveUser::class,
+            'staff' => \App\Http\Middleware\EnsureStaff::class,
+            'permission' => \App\Http\Middleware\EnsurePermission::class,
         ]);
 
         $middleware->web(append: [EnsureActiveUser::class]);

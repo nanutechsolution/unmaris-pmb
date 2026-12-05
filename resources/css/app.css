@@ -308,6 +308,83 @@
     .adm-list-row {
         @apply flex items-center gap-3 border-b border-slate-100 px-5 py-3.5 last:border-0;
     }
+
+    /* ------------------------------------------------------------------ */
+    /* Public portal                                                       */
+    /* ------------------------------------------------------------------ */
+    .public-container {
+        @apply mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8;
+    }
+
+    .public-eyebrow {
+        @apply text-xs font-bold uppercase tracking-[0.16em] text-unmaris-blue;
+    }
+
+    .public-title {
+        @apply text-3xl font-black tracking-tight text-slate-900 sm:text-4xl;
+    }
+
+    .public-section-title {
+        @apply text-2xl font-black tracking-tight text-slate-900 sm:text-3xl;
+    }
+
+    .public-card {
+        @apply rounded-2xl border border-slate-200 bg-white shadow-sm;
+    }
+
+    .public-prose {
+        @apply text-sm leading-relaxed text-slate-600;
+    }
+
+    .public-btn-primary {
+        @apply inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-unmaris-yellow px-6 py-3 text-sm font-bold text-unmaris-blue shadow-sm transition hover:bg-yellow-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-yellow-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60;
+    }
+
+    .public-btn-secondary {
+        @apply inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-white/70 bg-[#081a48] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#0d2a5c] focus:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-unmaris-blue;
+    }
+
+    .public-btn-outline {
+        @apply inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-6 py-3 text-sm font-semibold text-slate-700 transition hover:border-unmaris-blue hover:text-unmaris-blue focus:outline-none focus-visible:ring-2 focus-visible:ring-unmaris-blue focus-visible:ring-offset-2;
+    }
+
+    .public-link {
+        @apply rounded font-semibold text-unmaris-blue underline-offset-4 transition hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-unmaris-blue focus-visible:ring-offset-2;
+    }
+
+    /* Hero. Below 1024px the photo is the hero background and the copy sits on
+       a navy gradient at the top; the gradient clears before the faces. From
+       1024px the copy overlays the artwork's navy left zone. */
+    .public-hero {
+        min-height: 820px;
+    }
+
+    .public-hero-media {
+        object-position: center top;
+    }
+
+    .public-hero-scrim {
+        background: linear-gradient(180deg, #081a48 0%, rgba(8, 26, 72, 0.95) 20%, rgba(8, 26, 72, 0.78) 32%, rgba(8, 26, 72, 0.38) 42%, rgba(8, 26, 72, 0) 55%);
+    }
+
+    .public-hero-title {
+        font-size: clamp(2rem, 4.2vw, 3.5rem);
+        line-height: 1.06;
+    }
+
+    @media (min-width: 1024px) {
+        .public-hero {
+            min-height: min(82vh, 760px);
+        }
+
+        .public-hero-media {
+            object-position: right center;
+        }
+
+        .public-hero-scrim {
+            background: linear-gradient(90deg, rgba(15, 23, 42, 0.55) 0%, rgba(15, 23, 42, 0.28) 42%, rgba(15, 23, 42, 0) 72%);
+        }
+    }
 }
 
 @keyframes scale-in {
@@ -323,6 +400,21 @@
 
 .animate-scale-in {
     animation: scale-in 0.18s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html {
+        scroll-behavior: auto;
+    }
+
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
 }
 
 @media print {

@@ -2,10 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AcademicYear;
 use App\Models\AdmissionPath;
 use App\Models\AdmissionPeriod;
 use App\Models\Announcement;
-use App\Models\ContactPerson;
+use App\Models\CommitteeMember;
 use App\Models\DocumentRequirement;
 use App\Models\Faq;
 use App\Models\StudyProgram;
@@ -17,12 +18,20 @@ class PublicController extends Controller
 
     public function home()
     {
+        $period = $this->currentPeriod();
+
         return view('public.home', $this->baseData() + [
             'announcements' => Announcement::query()
-                ->where('is_published', true)
-                ->whereNotNull('published_at')
+                ->published()
                 ->latest('published_at')
                 ->take(3)
+                ->get(),
+            'fees' => $period?->fees()->with('admissionPath')->where('is_active', true)->get() ?? collect(),
+            'scheduleItems' => $period?->scheduleItems()->take(4)->get() ?? collect(),
+            'faqs' => Faq::query()
+                ->where('is_active', true)
+                ->orderBy('sort_order')
+                ->take(4)
                 ->get(),
         ]);
     }
@@ -87,8 +96,28 @@ class PublicController extends Controller
 
     public function contact()
     {
-        return view('public.contact', $this->baseData() + [
-            'contacts' => ContactPerson::where('is_active', true)->orderBy('sort_order')->get(),
+        return view('public.contact', $this->baseData());
+    }
+
+    public function announcements()
+    {
+        return view('public.announcements', $this->baseData() + [
+            'announcements' => Announcement::query()
+                ->published()
+                ->latest('published_at')
+                ->paginate(9),
+        ]);
+    }
+
+    public function announcement(string $slug)
+    {
+        $announcement = Announcement::query()
+            ->published()
+            ->where('slug', $slug)
+            ->firstOrFail();
+
+        return view('public.announcement', $this->baseData() + [
+            'announcement' => $announcement,
         ]);
     }
 
@@ -105,9 +134,40 @@ class PublicController extends Controller
         return [
             'settings' => $this->settings->all(),
             'period' => $period,
+            'activeWave' => $period?->activeWave(),
             'programs' => StudyProgram::active()->orderBy('sort_order')->orderBy('name')->get(),
             'paths' => AdmissionPath::active()->orderBy('sort_order')->get(),
-            'contacts' => ContactPerson::where('is_active', true)->orderBy('sort_order')->get(),
+            'contacts' => $this->publicContacts($period),
         ];
+    }
+
+    /**
+     * Active committee members of the active academic year that were
+     * explicitly flagged for the public contact page.
+     *
+     * @return \Illuminate\Support\Collection<int, CommitteeMember>
+     */
+    private function publicContacts(?AdmissionPeriod $period)
+    {
+        $academicYearId = $period?->academic_year_id ?? AcademicYear::active()?->id;
+
+        if (! $academicYearId) {
+            return collect();
+        }
+
+        return CommitteeMember::query()
+            ->with('user')
+            ->publicContact()
+            ->whereHas('committee', function ($query) use ($academicYearId) {
+                $query->where('academic_year_id', $academicYearId)
+                    ->where('is_active', true)
+                    ->whereNull('archived_at');
+            })
+            ->get()
+            ->sortBy(fn (CommitteeMember $member) => [
+                $member->position->weight(),
+                $member->user?->name ?? '',
+            ])
+            ->values();
     }
 }

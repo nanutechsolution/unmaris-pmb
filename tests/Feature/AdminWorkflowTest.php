@@ -41,6 +41,9 @@ test('administrator can open every admin page', function () {
         'admin.master.payment-methods',
         'admin.settings',
         'admin.users',
+        'admin.roles',
+        'admin.permissions',
+        'admin.assignments',
         'admin.logs',
     ];
 

@@ -7,6 +7,7 @@ enum Role: string
     case Admin = 'admin';
     case Akademik = 'akademik';
     case Keuangan = 'keuangan';
+    case External = 'external';
     case Camaba = 'camaba';
 
     public function label(): string
@@ -15,6 +16,7 @@ enum Role: string
             self::Admin => 'Administrator',
             self::Akademik => 'Staf Akademik',
             self::Keuangan => 'Staf Keuangan',
+            self::External => 'Pengguna Eksternal',
             self::Camaba => 'Calon Mahasiswa',
         };
     }
@@ -39,6 +41,7 @@ enum Role: string
                 Permission::ApplicationsView,
                 Permission::PaymentsVerify,
             ],
+            self::External => [],
             self::Camaba => [],
         };
     }
@@ -55,6 +58,11 @@ enum Role: string
     public function isStaff(): bool
     {
         return $this !== self::Camaba;
+    }
+
+    public function isExternal(): bool
+    {
+        return $this === self::External;
     }
 
     /** @return array<string, string> */

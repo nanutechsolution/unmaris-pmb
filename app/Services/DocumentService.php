@@ -2,7 +2,9 @@
 
 namespace App\Services;
 
+use App\Enums\AssignmentTaskType;
 use App\Enums\DocumentStatus;
+use App\Enums\Permission;
 use App\Enums\StatusStage;
 use App\Models\Application;
 use App\Models\ApplicationDocument;
@@ -108,6 +110,10 @@ class DocumentService
 
     public function reject(ApplicationDocument $document, User $actor, string $notes): ApplicationDocument
     {
+        if (! $actor->hasPermission(Permission::DocumentsReject)) {
+            throw new RuntimeException('Anda tidak memiliki izin untuk menolak dokumen.');
+        }
+
         if (trim($notes) === '') {
             throw new RuntimeException('Alasan penolakan wajib diisi.');
         }
@@ -117,6 +123,11 @@ class DocumentService
 
     private function review(ApplicationDocument $document, User $actor, DocumentStatus $status, ?string $notes): ApplicationDocument
     {
+        if (! $actor->hasPermission(Permission::DocumentsVerify)
+            || ! $actor->canPerformTask($document->application, AssignmentTaskType::DocumentVerification)) {
+            throw new RuntimeException('Anda tidak memiliki izin atau penugasan untuk memverifikasi dokumen ini.');
+        }
+
         return DB::transaction(function () use ($document, $actor, $status, $notes) {
             $document = $document->fresh(['application.user', 'activeVersion']);
 

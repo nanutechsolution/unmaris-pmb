@@ -149,6 +149,11 @@ class Application extends Model
         return $this->hasMany(ActivityLog::class)->latest('id');
     }
 
+    public function staffAssignments(): HasMany
+    {
+        return $this->hasMany(StaffAssignment::class);
+    }
+
     public function getProfileAttribute(): ApplicationProfile|ApplicantProfile|null
     {
         if ($this->snapshotProfile) {
@@ -204,6 +209,51 @@ class Application extends Model
     public function scopeForPeriod(Builder $query, ?int $periodId): Builder
     {
         return $periodId ? $query->where('admission_period_id', $periodId) : $query;
+    }
+
+    /**
+     * Restrict a query to the applications visible to a staff member. This is
+     * used by tables, dashboards, queues and reports so the same rules apply
+     * everywhere a list is rendered.
+     */
+    public function scopeVisibleTo(Builder $query, ?User $user): Builder
+    {
+        if (! $user || $user->isSuperAdmin() || $user->scope_mode === 'all') {
+            return $query;
+        }
+
+        if ($user->id === null) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        $scopes = $user->dataScopes()->get();
+
+        if ($scopes->contains(fn (UserDataScope $scope) => $scope->scope_type === UserDataScope::TYPE_ALL)) {
+            return $query;
+        }
+
+        return $query->where(function (Builder $query) use ($user, $scopes) {
+            $query->whereHas('staffAssignments', function (Builder $assignment) use ($user) {
+                $assignment->where('user_id', $user->id)
+                    ->whereIn('status', [
+                        \App\Enums\AssignmentStatus::Assigned->value,
+                        \App\Enums\AssignmentStatus::InProgress->value,
+                    ]);
+            });
+
+            foreach ($scopes as $scope) {
+                match ($scope->scope_type) {
+                    UserDataScope::TYPE_PERIOD => $query->orWhere('admission_period_id', $scope->scope_id),
+                    UserDataScope::TYPE_WAVE => $query->orWhere('admission_wave_id', $scope->scope_id),
+                    UserDataScope::TYPE_STUDY_PROGRAM => $query->orWhere(function (Builder $program) use ($scope) {
+                        $program->where('study_program_choice_1_id', $scope->scope_id)
+                            ->orWhere('study_program_choice_2_id', $scope->scope_id)
+                            ->orWhere('accepted_study_program_id', $scope->scope_id);
+                    }),
+                    default => null,
+                };
+            }
+        });
     }
 
     public function scopeSearch(Builder $query, ?string $term): Builder

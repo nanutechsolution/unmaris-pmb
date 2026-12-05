@@ -10,13 +10,13 @@ class DatabaseSeeder extends Seeder
     {
         $this->call([
             AdminUserSeeder::class,
+            AccessSeeder::class,
             StudyProgramSeeder::class,
             AdmissionPathSeeder::class,
             DocumentRequirementSeeder::class,
             PaymentMethodSeeder::class,
             AdmissionPeriodSeeder::class,
             SiteSettingSeeder::class,
-            ContactPersonSeeder::class,
             FaqSeeder::class,
         ]);
     }

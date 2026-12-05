@@ -61,6 +61,8 @@
 
                     <div class="hidden h-8 w-px bg-slate-200 sm:block"></div>
 
+                    <livewire:auth.role-switcher />
+
                     <div x-data="{ open: false }" @click.outside="open = false" class="relative">
                         <button type="button" @click="open = !open"
                             class="flex items-center gap-2 rounded-lg p-1 pr-1.5 transition hover:bg-slate-100"
@@ -71,7 +73,7 @@
                                     {{ auth()->user()->name ?? 'Admin' }}
                                 </span>
                                 <span class="block text-[10px] font-medium uppercase tracking-wide text-slate-400">
-                                    {{ auth()->user()->role ?? 'admin' }}
+                                    {{ auth()->user()->activeRole()?->displayName() ?? auth()->user()->role?->label() ?? 'Pengguna' }}
                                 </span>
                             </span>
                             <x-admin.icon name="chevron-down" class="hidden h-4 w-4 text-slate-400 sm:block" />

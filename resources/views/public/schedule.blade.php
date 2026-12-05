@@ -2,28 +2,30 @@
 @section('title', 'Jadwal Penerimaan')
 
 @section('content')
-    <div class="border-b border-slate-200 bg-white">
-        <div class="mx-auto w-full max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-            <p class="text-xs font-bold uppercase tracking-[0.14em] text-unmaris-blue">PMB UNMARIS</p>
-            <h1 class="mt-1 text-3xl font-bold tracking-tight text-slate-900">Jadwal Penerimaan</h1>
-            <p class="mt-2 max-w-2xl text-sm text-slate-600">{{ $period?->name ?? 'Belum ada periode aktif' }}</p>
-        </div>
-    </div>
+    <x-public.page-header title="Jadwal Penerimaan"
+        :description="$period?->name ?? 'Belum ada periode penerimaan aktif.'" />
 
-    <div class="mx-auto w-full max-w-4xl px-4 py-10 sm:px-6 lg:px-8">
+    <section class="public-container max-w-4xl py-12 sm:py-16">
         @if ($period)
-            <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-                <dl class="grid gap-4 sm:grid-cols-3">
+            <div class="public-card p-5 sm:p-6">
+                <dl class="grid gap-5 sm:grid-cols-3">
                     <div>
-                        <dt class="text-xs font-semibold uppercase tracking-wide text-slate-400">Pendaftaran</dt>
+                        <dt class="text-xs font-semibold uppercase tracking-wide text-slate-500">Pendaftaran</dt>
                         <dd class="mt-1 text-sm font-bold text-slate-900">{{ $period->registration_start->translatedFormat('d M Y') }} – {{ $period->registration_end->translatedFormat('d M Y') }}</dd>
                     </div>
+                    @if ($activeWave)
+                        <div>
+                            <dt class="text-xs font-semibold uppercase tracking-wide text-slate-500">Gelombang Aktif</dt>
+                            <dd class="mt-1 text-sm font-bold text-slate-900">{{ $activeWave->name }}</dd>
+                            <dd class="mt-0.5 text-xs text-slate-500">{{ $activeWave->registration_start->translatedFormat('d M Y') }} – {{ $activeWave->registration_end->translatedFormat('d M Y') }}</dd>
+                        </div>
+                    @endif
                     <div>
-                        <dt class="text-xs font-semibold uppercase tracking-wide text-slate-400">Pengumuman</dt>
+                        <dt class="text-xs font-semibold uppercase tracking-wide text-slate-500">Pengumuman</dt>
                         <dd class="mt-1 text-sm font-bold text-slate-900">{{ $period->announcement_date?->translatedFormat('d M Y') ?? 'Menyusul' }}</dd>
                     </div>
                     <div>
-                        <dt class="text-xs font-semibold uppercase tracking-wide text-slate-400">Status</dt>
+                        <dt class="text-xs font-semibold uppercase tracking-wide text-slate-500">Status</dt>
                         <dd class="mt-1 text-sm font-bold {{ $period->isOpen() ? 'text-emerald-700' : 'text-amber-700' }}">{{ $period->isOpen() ? 'Pendaftaran dibuka' : 'Pendaftaran ditutup' }}</dd>
                     </div>
                 </dl>
@@ -31,8 +33,8 @@
 
             <ol class="mt-6 space-y-3">
                 @forelse ($items as $item)
-                    <li class="flex gap-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-                        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue-50 text-xs font-bold text-unmaris-blue">{{ $loop->iteration }}</span>
+                    <li class="flex gap-4 public-card p-5">
+                        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-royal-50 text-xs font-bold text-unmaris-blue">{{ $loop->iteration }}</span>
                         <div class="min-w-0">
                             <p class="text-sm font-bold text-slate-900">{{ $item->title }}</p>
                             <p class="mt-1 text-xs font-medium text-slate-500">
@@ -48,14 +50,23 @@
                         </div>
                     </li>
                 @empty
-                    <li class="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">Rincian jadwal belum diatur.</li>
+                    <li class="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">Rincian jadwal belum diatur.</li>
                 @endforelse
             </ol>
+
+            <div class="mt-10 flex flex-col items-start justify-between gap-4 rounded-2xl bg-unmaris-blue p-6 text-white sm:flex-row sm:items-center sm:p-8">
+                <div>
+                    <p class="text-lg font-bold">Jangan lewatkan jadwal pendaftaran.</p>
+                    <p class="mt-1 text-sm text-blue-100">Daftar lebih awal agar memiliki waktu cukup untuk melengkapi dokumen.</p>
+                </div>
+                <a href="{{ route('register') }}" class="public-btn-primary shrink-0">Daftar Sekarang</a>
+            </div>
         @else
-            <div class="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center">
+            <div class="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
                 <p class="text-sm font-semibold text-slate-700">Belum ada periode penerimaan aktif.</p>
                 <p class="mt-1 text-xs text-slate-500">Silakan hubungi panitia PMB untuk informasi jadwal.</p>
+                <a href="{{ route('public.contact') }}" class="mt-4 public-btn-outline">Hubungi Panitia</a>
             </div>
         @endif
-    </div>
+    </section>
 @endsection

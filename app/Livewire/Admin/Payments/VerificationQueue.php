@@ -93,6 +93,7 @@ class VerificationQueue extends Component
     public function render()
     {
         $payments = Payment::query()
+            ->whereHas('application', fn ($query) => $query->visibleTo(auth()->user()))
             ->with(['application.user', 'application.firstChoice', 'method', 'verifier'])
             ->when($this->status !== '', fn ($query) => $query->where('status', $this->status))
             ->when($this->search !== '', function ($query) {

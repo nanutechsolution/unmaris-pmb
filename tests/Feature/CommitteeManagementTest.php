@@ -537,6 +537,40 @@ test('manipulasi id tidak dapat mengakses atau mengubah kepanitiaan tahun lain',
         ->and($foreignMember->fresh()->status->value)->toBe('active');
 });
 
+test('admin dapat menandai anggota aktif sebagai kontak publik dan menolak anggota berakhir', function () {
+    $active = makeUser('akademik', ['name' => 'Kontak Aktif', 'nomor_hp' => '081234567890']);
+    $ended = makeUser('akademik', ['name' => 'Kontak Berakhir', 'nomor_hp' => '081298765432']);
+
+    $committee = committeeTestCommittee(AcademicYear::active(), 'Panitia Kontak Publik');
+    $activeMember = committeeTestMember($committee, $active, 'ketua');
+    $endedMember = committeeTestMember($committee, $ended, 'anggota', [
+        'status' => 'ended',
+        'ended_at' => '2027-01-01',
+    ]);
+
+    $this->actingAs(makeUser('admin'));
+
+    Livewire::test(CommitteeIndex::class)
+        ->set('academic_year', (string) AcademicYear::active()->id)
+        ->call('selectCommittee', $committee->id)
+        ->call('togglePublicContact', $activeMember->id)
+        ->assertHasNoErrors();
+
+    expect($activeMember->fresh()->is_public_contact)->toBeTrue();
+
+    Livewire::test(CommitteeIndex::class)
+        ->set('academic_year', (string) AcademicYear::active()->id)
+        ->call('selectCommittee', $committee->id)
+        ->call('togglePublicContact', $endedMember->id)
+        ->assertHasErrors(['action']);
+
+    expect($endedMember->fresh()->is_public_contact)->toBeFalse();
+
+    $this->assertDatabaseHas('activity_logs', [
+        'action' => 'committees.public_contact_toggled',
+    ]);
+});
+
 test('draft kosong tanpa SK boleh dihapus permanen', function () {
     $committee = committeeTestCommittee(AcademicYear::active(), 'Draft Kosong', [
         'is_active' => false,

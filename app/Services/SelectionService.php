@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\ApplicationStatus;
+use App\Enums\AssignmentTaskType;
 use App\Enums\Permission;
 use App\Enums\SelectionStatus;
 use App\Enums\StatusStage;
@@ -30,8 +31,17 @@ class SelectionService
             throw new RuntimeException('Pilih keputusan Lulus atau Tidak Lulus.');
         }
 
-        if (! $actor->hasPermission(Permission::SelectionManage)) {
-            throw new RuntimeException('Anda tidak memiliki izin untuk mengelola keputusan seleksi.');
+        if (! $actor->hasPermission(Permission::SelectionManage)
+            || ! $actor->canPerformTask($application, AssignmentTaskType::Selection)) {
+            throw new RuntimeException('Anda tidak memiliki izin atau penugasan untuk mengelola keputusan seleksi.');
+        }
+
+        if ($writtenScore !== null && ! $actor->hasPermission(Permission::SelectionAssess)) {
+            throw new RuntimeException('Anda tidak memiliki izin untuk menilai ujian tulis.');
+        }
+
+        if ($interviewScore !== null && ! $actor->hasPermission(Permission::WawancaraAssess)) {
+            throw new RuntimeException('Anda tidak memiliki izin untuk menilai wawancara.');
         }
 
         $correctionReason = $correctionReason !== null ? trim($correctionReason) : null;
@@ -170,8 +180,10 @@ class SelectionService
 
     public function announce(Application $application, User $actor): SelectionResult
     {
-        if (! $actor->hasPermission(Permission::SelectionManage)) {
-            throw new RuntimeException('Anda tidak memiliki izin untuk mengumumkan hasil seleksi.');
+        if (! $actor->hasPermission(Permission::SelectionManage)
+            || ! $actor->hasPermission(Permission::SelectionPublish)
+            || ! $actor->canPerformTask($application, AssignmentTaskType::Selection)) {
+            throw new RuntimeException('Anda tidak memiliki izin atau penugasan untuk mengumumkan hasil seleksi.');
         }
 
         return DB::transaction(function () use ($application, $actor) {

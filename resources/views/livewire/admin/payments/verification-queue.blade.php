@@ -63,7 +63,9 @@
                             @endif
                             @if ($payment->status === \App\Enums\PaymentStatus::Pending && $payment->hasProof())
                                 <button type="button" wire:click="openReview({{ $payment->id }}, 'verified')" class="adm-btn-primary adm-btn-sm">Verifikasi</button>
-                                <button type="button" wire:click="openReview({{ $payment->id }}, 'rejected')" class="adm-btn-danger-soft adm-btn-sm">Tolak</button>
+                                @can('payments.reject')
+                                    <button type="button" wire:click="openReview({{ $payment->id }}, 'rejected')" class="adm-btn-danger-soft adm-btn-sm">Tolak</button>
+                                @endcan
                             @elseif ($payment->verifier)
                                 <span class="text-[11px] text-slate-400">oleh {{ $payment->verifier->name }}</span>
                             @endif

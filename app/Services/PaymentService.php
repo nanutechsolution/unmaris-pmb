@@ -2,7 +2,9 @@
 
 namespace App\Services;
 
+use App\Enums\AssignmentTaskType;
 use App\Enums\PaymentStatus;
+use App\Enums\Permission;
 use App\Enums\StatusStage;
 use App\Models\Application;
 use App\Models\Payment;
@@ -103,6 +105,11 @@ class PaymentService
 
     public function verify(Payment $payment, User $actor, ?string $notes = null): Payment
     {
+        if (! $actor->hasPermission(Permission::PaymentsVerify)
+            || ! $actor->canPerformTask($payment->application, AssignmentTaskType::PaymentVerification)) {
+            throw new RuntimeException('Anda tidak memiliki izin atau penugasan untuk memverifikasi pembayaran ini.');
+        }
+
         return DB::transaction(function () use ($payment, $actor, $notes) {
             $payment = $payment->fresh(['application.user']);
             $submission = $this->ensureLegacySubmission($payment);
@@ -156,6 +163,11 @@ class PaymentService
 
     public function reject(Payment $payment, User $actor, string $reason): Payment
     {
+        if (! $actor->hasPermission(Permission::PaymentsReject)
+            || ! $actor->canPerformTask($payment->application, AssignmentTaskType::PaymentVerification)) {
+            throw new RuntimeException('Anda tidak memiliki izin atau penugasan untuk menolak pembayaran ini.');
+        }
+
         if (trim($reason) === '') {
             throw new RuntimeException('Alasan penolakan wajib diisi.');
         }

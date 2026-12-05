@@ -2,38 +2,33 @@
 @section('title', 'Pertanyaan Umum')
 
 @section('content')
-    <div class="border-b border-slate-200 bg-white">
-        <div class="mx-auto w-full max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-            <p class="text-xs font-bold uppercase tracking-[0.14em] text-unmaris-blue">PMB UNMARIS</p>
-            <h1 class="mt-1 text-3xl font-bold tracking-tight text-slate-900">Pertanyaan Umum</h1>
-            <p class="mt-2 max-w-2xl text-sm text-slate-600">Jawaban singkat untuk pertanyaan yang sering diajukan calon mahasiswa.</p>
-        </div>
-    </div>
+    <x-public.page-header title="Pertanyaan Umum"
+        description="Jawaban singkat untuk pertanyaan yang sering diajukan calon mahasiswa." />
 
-    <div class="mx-auto w-full max-w-4xl px-4 py-10 sm:px-6 lg:px-8">
+    <section class="public-container max-w-4xl py-12 sm:py-16">
         <div class="space-y-3">
             @forelse ($faqs as $category => $items)
-                <p class="pt-2 text-xs font-bold uppercase tracking-wide text-slate-400">{{ ucfirst($category) }}</p>
+                <p class="pt-2 text-xs font-bold uppercase tracking-wide text-slate-500">{{ ucfirst($category) }}</p>
                 @foreach ($items as $faq)
-                    <details class="group rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-                        <summary class="cursor-pointer list-none text-sm font-bold text-slate-900 marker:hidden">
+                    <details class="group public-card p-5">
+                        <summary class="cursor-pointer list-none rounded text-sm font-bold text-slate-900 marker:hidden focus:outline-none focus-visible:ring-2 focus-visible:ring-unmaris-blue focus-visible:ring-offset-2">
                             <span class="flex items-center justify-between gap-4">
                                 {{ $faq->question }}
-                                <span class="text-slate-400 transition group-open:rotate-45">+</span>
+                                <span class="text-slate-400 transition group-open:rotate-45" aria-hidden="true">+</span>
                             </span>
                         </summary>
                         <p class="mt-3 text-sm leading-relaxed text-slate-600">{{ $faq->answer }}</p>
                     </details>
                 @endforeach
             @empty
-                <div class="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">FAQ belum tersedia.</div>
+                <div class="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">FAQ belum tersedia.</div>
             @endforelse
         </div>
 
-        <div class="mt-8 rounded-xl bg-unmaris-blue p-6 text-white">
-            <p class="font-bold">Pertanyaan Anda belum terjawab?</p>
-            <p class="mt-1 text-sm text-blue-100">Hubungi panitia PMB melalui halaman kontak.</p>
-            <a href="{{ route('public.contact') }}" class="mt-4 inline-flex rounded-lg bg-unmaris-yellow px-5 py-2.5 text-sm font-bold text-unmaris-blue hover:bg-yellow-400">Lihat Kontak</a>
+        <div class="mt-10 rounded-2xl bg-unmaris-blue p-6 text-white sm:p-8">
+            <p class="text-lg font-bold">Pertanyaan Anda belum terjawab?</p>
+            <p class="mt-1 text-sm text-blue-100">Hubungi panitia PMB melalui halaman kontak atau WhatsApp resmi.</p>
+            <a href="{{ route('public.contact') }}" class="mt-4 public-btn-primary">Lihat Kontak</a>
         </div>
-    </div>
+    </section>
 @endsection

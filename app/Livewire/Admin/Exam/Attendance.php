@@ -68,6 +68,7 @@ class Attendance extends Component
 
         $participants = $schedule
             ? ExamParticipant::query()
+                ->whereHas('application', fn ($query) => $query->visibleTo(auth()->user()))
                 ->with(['application.user', 'application.firstChoice', 'examSession', 'checker', 'histories.actor'])
                 ->whereHas('examSession', fn ($query) => $query->where('exam_schedule_id', $schedule->id))
                 ->when($this->status !== '', fn ($query) => $query->where('status', $this->status))

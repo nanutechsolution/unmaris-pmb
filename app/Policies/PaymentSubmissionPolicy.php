@@ -10,7 +10,26 @@ class PaymentSubmissionPolicy
 {
     public function view(User $user, PaymentSubmission $submission): bool
     {
-        return $user->id === $submission->application->user_id
-            || $user->hasPermission(Permission::PaymentsVerify);
+        $application = $submission->application;
+
+        if ($user->id === $application?->user_id) {
+            return true;
+        }
+
+        return $user->canAccessApplication($application)
+            && ($user->hasPermission(Permission::PaymentsView)
+                || $user->hasPermission(Permission::PaymentsVerify));
+    }
+
+    public function download(User $user, PaymentSubmission $submission): bool
+    {
+        $application = $submission->application;
+
+        if ($user->id === $application?->user_id) {
+            return true;
+        }
+
+        return $user->hasPermission(Permission::PaymentsView)
+            && $user->canAccessApplication($application);
     }
 }

@@ -40,11 +40,24 @@ class LoginForm extends Form
             ]);
         }
 
-        if (! auth()->user()->is_active) {
+        $user = auth()->user();
+
+        if (! $user->is_active || $user->accountExpired()) {
+            $reason = ! $user->is_active
+                ? 'Akun Anda dinonaktifkan. Hubungi panitia PMB.'
+                : 'Masa akses akun Anda telah berakhir. Hubungi panitia PMB.';
+
+            \App\Support\Audit::log(
+                'auth.access_revoked',
+                $reason,
+                ['reason' => $user->is_active ? 'expired' : 'inactive'],
+                $user,
+            );
+
             Auth::logout();
 
             throw ValidationException::withMessages([
-                'form.credentials' => 'Akun Anda dinonaktifkan. Hubungi panitia PMB.',
+                'form.credentials' => $reason,
             ]);
         }
 

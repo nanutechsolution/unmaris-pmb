@@ -87,7 +87,7 @@ class Participants extends Component
             return;
         }
 
-        $result = $service->previewAutoPlacement($schedule, $this->filters());
+        $result = $service->previewAutoPlacement($schedule, $this->filters(), auth()->user());
 
         $this->preview = collect($result['assignments'])->map(fn (array $row) => [
             'application_id' => $row['application']->id,
@@ -232,7 +232,7 @@ class Participants extends Component
 
         $candidates = $schedule
             ? app(ExamPlacementService::class)
-                ->candidatesForSchedule($schedule, $this->filters())
+                ->candidatesForSchedule($schedule, $this->filters(), auth()->user())
                 ->paginate(15, ['*'], 'candidatesPage')
             : null;
 
@@ -248,6 +248,7 @@ class Participants extends Component
 
         $participants = $schedule
             ? ExamParticipant::query()
+                ->whereHas('application', fn ($query) => $query->visibleTo(auth()->user()))
                 ->with(['application.user', 'application.firstChoice', 'examSession', 'replacedBy', 'histories.actor'])
                 ->whereHas('examSession', fn ($query) => $query->where('exam_schedule_id', $schedule->id))
                 ->when($this->search !== '', function ($query) {

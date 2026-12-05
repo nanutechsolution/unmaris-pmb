@@ -3,7 +3,9 @@
 namespace App\Services;
 
 use App\Enums\ApplicationStatus;
+use App\Enums\AssignmentTaskType;
 use App\Enums\ExamParticipantStatus;
+use App\Enums\Permission;
 use App\Enums\ExamSessionStatus;
 use App\Enums\ExamType;
 use App\Models\Application;
@@ -80,14 +82,14 @@ class ExamPlacementService
      * @param  array<string, mixed>  $filters
      * @return array<string, mixed>
      */
-    public function previewAutoPlacement(ExamSchedule $schedule, array $filters = []): array
+    public function previewAutoPlacement(ExamSchedule $schedule, array $filters = [], ?User $viewer = null): array
     {
         $schedule = $schedule->fresh(['sessions']);
         $sessions = $schedule->sessions
             ->where('status', ExamSessionStatus::Active)
             ->values();
 
-        $applications = $this->candidatesForSchedule($schedule, $filters)->get();
+        $applications = $this->candidatesForSchedule($schedule, $filters, $viewer)->get();
 
         $remaining = [];
         foreach ($sessions as $session) {
@@ -158,7 +160,7 @@ class ExamPlacementService
                 ->lockForUpdate()
                 ->get();
 
-            $applications = $this->candidatesForSchedule($schedule, $filters)->get();
+            $applications = $this->candidatesForSchedule($schedule, $filters, $actor)->get();
 
             $assigned = 0;
             $skipped = [];
@@ -219,6 +221,11 @@ class ExamPlacementService
             $session = ExamSession::query()->with('examSchedule')->lockForUpdate()->findOrFail($session->id);
             $schedule = $session->examSchedule;
 
+            if (! $actor->hasPermission(Permission::ExamSchedulesManage)
+                || ! $actor->canPerformTask($application, $this->taskForExam($schedule->exam_type))) {
+                throw new RuntimeException('Anda tidak memiliki izin atau penugasan untuk menempatkan peserta ini.');
+            }
+
             $this->assertSessionUsable($session);
 
             $eligibility = $this->eligibilityFor($application, $schedule);
@@ -245,6 +252,11 @@ class ExamPlacementService
     ): ExamParticipant {
         if (trim($reason) === '') {
             throw new RuntimeException('Alasan penjadwalan ulang wajib diisi.');
+        }
+
+        if (! $actor->hasPermission(Permission::ExamSchedulesManage)
+            || ! $actor->canPerformTask($participant->application, $this->taskForExam($participant->exam_type))) {
+            throw new RuntimeException('Anda tidak memiliki izin atau penugasan untuk menjadwalkan ulang peserta ini.');
         }
 
         return DB::transaction(function () use ($participant, $newSession, $actor, $reason) {
@@ -335,6 +347,11 @@ class ExamPlacementService
 
         if (! in_array($status, $allowed, true)) {
             throw new RuntimeException('Status kehadiran tidak valid.');
+        }
+
+        if (! $actor->hasPermission(Permission::ExamAttendanceManage)
+            || ! $actor->canPerformTask($participant->application, $this->taskForExam($participant->exam_type))) {
+            throw new RuntimeException('Anda tidak memiliki izin atau penugasan untuk mencatat kehadiran peserta ini.');
         }
 
         return DB::transaction(function () use ($participant, $status, $actor, $notes) {
@@ -445,9 +462,10 @@ class ExamPlacementService
     }
 
     /** @param array<string, mixed> $filters */
-    public function candidatesForSchedule(ExamSchedule $schedule, array $filters): Builder
+    public function candidatesForSchedule(ExamSchedule $schedule, array $filters, ?User $viewer = null): Builder
     {
         return Application::query()
+            ->visibleTo($viewer)
             ->with(['user', 'firstChoice', 'admissionPeriod', 'admissionWave', 'admissionPath'])
             ->where('status', ApplicationStatus::Verified->value)
             ->where('admission_period_id', $schedule->admission_period_id)
@@ -468,6 +486,13 @@ class ExamPlacementService
             })
             ->orderBy('submitted_at')
             ->orderBy('id');
+    }
+
+    private function taskForExam(ExamType $type): AssignmentTaskType
+    {
+        return $type === ExamType::Interview
+            ? AssignmentTaskType::Interview
+            : AssignmentTaskType::WrittenExam;
     }
 
     private function createParticipant(

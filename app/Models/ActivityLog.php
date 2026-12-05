@@ -12,9 +12,13 @@ class ActivityLog extends Model
     protected $fillable = [
         'user_id',
         'application_id',
+        'subject_type',
+        'subject_id',
         'action',
         'description',
         'metadata',
+        'before',
+        'after',
         'ip_address',
         'user_agent',
         'created_at',
@@ -22,6 +26,8 @@ class ActivityLog extends Model
 
     protected $casts = [
         'metadata' => 'array',
+        'before' => 'array',
+        'after' => 'array',
         'created_at' => 'datetime',
     ];
 

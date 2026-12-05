@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\Role;
+use App\Enums\UserType;
 use App\Models\ApplicantEducation;
 use App\Models\ApplicantFamily;
 use App\Models\ApplicantProfile;
@@ -8,8 +9,10 @@ use App\Models\Application;
 use App\Models\ApplicationDocument;
 use App\Models\DocumentRequirement;
 use App\Models\Payment;
+use App\Models\Role as RoleModel;
 use App\Models\User;
 use App\Services\ApplicationService;
+use App\Support\AccessCatalog;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
@@ -37,10 +40,23 @@ function seedPmb(): void
 function makeUser(string $role = 'camaba', array $attributes = []): User
 {
     $user = User::factory()->create($attributes);
+    $legacyRole = Role::from($role);
+    $isStaff = $legacyRole->isStaff();
+
     $user->forceFill([
-        'role' => Role::from($role),
+        'role' => $legacyRole,
         'is_active' => $attributes['is_active'] ?? true,
+        'user_type' => $isStaff ? UserType::Internal : UserType::Camaba,
+        'scope_mode' => $isStaff ? 'all' : 'scoped',
     ])->save();
+
+    if ($isStaff) {
+        $roles = AccessCatalog::rolesForLegacyRole($legacyRole);
+
+        if ($roles !== [] && RoleModel::query()->whereIn('name', $roles)->exists()) {
+            $user->syncRoles($roles);
+        }
+    }
 
     return $user->fresh();
 }

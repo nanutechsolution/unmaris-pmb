@@ -11,6 +11,7 @@ use App\Models\Committee;
 use App\Models\CommitteeMember;
 use App\Models\User;
 use App\Services\CommitteeService;
+use App\Support\Audit;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
@@ -86,8 +87,8 @@ class Index extends Component
     {
         Gate::authorize('committees.manage');
 
-        $committee = Committee::query()->findOrFail($id);
-        abort_unless((int) $this->academic_year === $committee->academic_year_id, 404);
+        $committee = Committee::query()->find($id);
+        abort_unless($committee && (int) $this->academic_year === $committee->academic_year_id, 404);
 
         $this->selectedId = $committee->id;
         $this->resetMemberForm();
@@ -338,7 +339,8 @@ class Index extends Component
             return;
         }
 
-        $member = $committee->members()->findOrFail($memberId);
+        $member = $committee->members()->find($memberId);
+        abort_unless($member, 404);
 
         if (! $member->isActive()) {
             $this->addError('action', 'Penugasan yang sudah berakhir tidak dapat diubah. Riwayat jabatannya tetap tersimpan.');
@@ -350,6 +352,48 @@ class Index extends Component
         $member->save();
 
         session()->flash('status', 'Jabatan '.$member->user->name.' berhasil diperbarui.');
+    }
+
+    public function togglePublicContact(int $memberId): void
+    {
+        Gate::authorize('committees.manage');
+
+        $committee = $this->selectedCommittee();
+
+        if ($committee->isArchived()) {
+            $this->addError('action', 'Kepanitiaan diarsipkan. Kontak publik tidak dapat diubah.');
+
+            return;
+        }
+
+        $member = $committee->members()->find($memberId);
+        abort_unless($member, 404);
+
+        if (! $member->isActive()) {
+            $this->addError('action', 'Hanya anggota aktif yang dapat ditampilkan sebagai kontak publik.');
+
+            return;
+        }
+
+        $member->forceFill(['is_public_contact' => ! $member->is_public_contact])->save();
+
+        $name = $member->user?->name ?? 'Anggota';
+
+        Audit::log(
+            'committees.public_contact_toggled',
+            ($member->is_public_contact ? 'Menampilkan ' : 'Menyembunyikan ').$name.' pada kontak publik.',
+            [
+                'committee_id' => $committee->id,
+                'member_id' => $member->id,
+                'is_public_contact' => $member->is_public_contact,
+            ],
+            subjectType: Committee::class,
+            subjectId: $committee->id,
+        );
+
+        session()->flash('status', $member->is_public_contact
+            ? $name.' ditampilkan di halaman kontak publik.'
+            : $name.' disembunyikan dari halaman kontak publik.');
     }
 
     public function endMember(int $memberId): void
@@ -364,7 +408,8 @@ class Index extends Component
             return;
         }
 
-        $member = $committee->members()->findOrFail($memberId);
+        $member = $committee->members()->find($memberId);
+        abort_unless($member, 404);
 
         if (! $member->isActive()) {
             $this->addError('action', 'Penugasan ini sudah berakhir.');
@@ -559,9 +604,13 @@ class Index extends Component
 
     private function committeeInCurrentYear(int $id): Committee
     {
-        return Committee::query()
+        $committee = Committee::query()
             ->where('academic_year_id', $this->academic_year)
-            ->findOrFail($id);
+            ->find($id);
+
+        abort_unless($committee, 404);
+
+        return $committee;
     }
 
     private function firstCommitteeId(): ?int

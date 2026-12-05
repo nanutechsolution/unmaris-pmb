@@ -64,7 +64,9 @@
                             @endif
                             @if ($document->status === \App\Enums\DocumentStatus::Pending)
                                 <button type="button" wire:click="openReview({{ $document->id }}, 'approved')" class="adm-btn-primary adm-btn-sm">Setujui</button>
-                                <button type="button" wire:click="openReview({{ $document->id }}, 'rejected')" class="adm-btn-danger-soft adm-btn-sm">Tolak</button>
+                                @can('documents.reject')
+                                    <button type="button" wire:click="openReview({{ $document->id }}, 'rejected')" class="adm-btn-danger-soft adm-btn-sm">Tolak</button>
+                                @endcan
                             @elseif ($document->verifier)
                                 <span class="text-[11px] text-slate-400">oleh {{ $document->verifier->name }}</span>
                             @endif

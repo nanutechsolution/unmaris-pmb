@@ -97,6 +97,7 @@ class VerificationQueue extends Component
     public function render()
     {
         $documents = ApplicationDocument::query()
+            ->whereHas('application', fn ($query) => $query->visibleTo(auth()->user()))
             ->with(['application.user', 'application.firstChoice', 'requirement', 'verifier'])
             ->whereNotNull('file_path')
             ->when($this->status !== '', fn ($query) => $query->where('status', $this->status))

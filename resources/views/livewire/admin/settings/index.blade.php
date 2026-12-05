@@ -6,7 +6,7 @@
     @endif
 
     <div class="flex flex-wrap gap-2 border-b border-slate-200 pb-1">
-        @foreach (['identity' => 'Identitas & Pembayaran', 'announcements' => 'Pengumuman', 'faqs' => 'FAQ', 'contacts' => 'Kontak Panitia'] as $key => $label)
+        @foreach (['identity' => 'Identitas & Pembayaran', 'announcements' => 'Pengumuman', 'faqs' => 'FAQ'] as $key => $label)
             <button type="button" wire:click="$set('tab', '{{ $key }}')"
                     class="adm-tab {{ $tab === $key ? 'adm-tab-active' : '' }}">{{ $label }}</button>
         @endforeach
@@ -199,74 +199,4 @@
         @endif
     @endif
 
-    @if ($tab === 'contacts')
-        <x-admin.card title="Kontak Panitia" subtitle="Nomor yang dapat dihubungi calon mahasiswa." :padding="false">
-            <div class="flex justify-end border-b border-slate-100 px-5 py-3">
-                <button type="button" wire:click="createContact" class="adm-btn-primary adm-btn-sm"><x-admin.icon name="plus" class="h-3.5 w-3.5" /> Tambah</button>
-            </div>
-            @if ($contacts->isEmpty())
-                <x-admin.empty-state icon="chat" title="Belum ada kontak" description="Tambahkan kontak panitia PMB." />
-            @else
-                <div class="divide-y divide-slate-100">
-                    @foreach ($contacts as $item)
-                        <div class="flex items-center justify-between gap-3 px-5 py-3" wire:key="contact-{{ $item->id }}">
-                            <div class="min-w-0">
-                                <p class="text-sm font-semibold text-slate-900">{{ $item->name }} <span class="font-normal text-slate-500">· {{ $item->position ?? 'Panitia' }}</span></p>
-                                <p class="text-xs text-slate-500">{{ $item->phone }}@if ($item->email) · {{ $item->email }}@endif</p>
-                            </div>
-                            <div class="flex shrink-0 items-center gap-2">
-                                <x-admin.badge :tone="$item->is_active ? 'green' : 'slate'" dot>{{ $item->is_active ? 'Aktif' : 'Nonaktif' }}</x-admin.badge>
-                                <button type="button" wire:click="editContact({{ $item->id }})" class="adm-btn-secondary adm-btn-sm">Edit</button>
-                                <button type="button" wire:click="deleteContact({{ $item->id }})" wire:confirm="Hapus kontak ini?" class="adm-btn-danger-soft adm-btn-sm">Hapus</button>
-                            </div>
-                        </div>
-                    @endforeach
-                </div>
-            @endif
-        </x-admin.card>
-
-        @if ($contactForm)
-            <div class="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/60 p-0 backdrop-blur-sm sm:items-center sm:p-4">
-                <div class="w-full max-w-lg overflow-hidden rounded-t-2xl bg-white shadow-2xl sm:rounded-2xl">
-                    <div class="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
-                        <h2 class="text-sm font-bold text-slate-900">{{ $contactEditingId ? 'Edit Kontak' : 'Tambah Kontak' }}</h2>
-                        <button type="button" wire:click="resetContact" class="adm-btn-icon" aria-label="Tutup"><x-admin.icon name="x" class="h-5 w-5" /></button>
-                    </div>
-                    <div class="grid gap-4 px-5 py-4 sm:grid-cols-2">
-                        <div class="sm:col-span-2">
-                            <label class="adm-label" for="c-name">Nama</label>
-                            <input id="c-name" type="text" wire:model="contact.name" class="adm-input">
-                            @error('contact.name') <span class="adm-error">{{ $message }}</span> @enderror
-                        </div>
-                        <div>
-                            <label class="adm-label" for="c-position">Jabatan</label>
-                            <input id="c-position" type="text" wire:model="contact.position" class="adm-input">
-                            @error('contact.position') <span class="adm-error">{{ $message }}</span> @enderror
-                        </div>
-                        <div>
-                            <label class="adm-label" for="c-phone">WhatsApp</label>
-                            <input id="c-phone" type="text" wire:model="contact.phone" class="adm-input" placeholder="628xxxxxxxxxx">
-                            @error('contact.phone') <span class="adm-error">{{ $message }}</span> @enderror
-                        </div>
-                        <div class="sm:col-span-2">
-                            <label class="adm-label" for="c-email">Email</label>
-                            <input id="c-email" type="email" wire:model="contact.email" class="adm-input">
-                            @error('contact.email') <span class="adm-error">{{ $message }}</span> @enderror
-                        </div>
-                        <div>
-                            <label class="adm-label" for="c-sort">Urutan</label>
-                            <input id="c-sort" type="number" min="0" wire:model="contact.sort_order" class="adm-input">
-                        </div>
-                        <label class="flex items-center gap-2 self-end pb-2 text-sm text-slate-700">
-                            <input type="checkbox" wire:model="contact.is_active" class="adm-checkbox"> Tampilkan
-                        </label>
-                    </div>
-                    <div class="flex flex-col-reverse gap-2 border-t border-slate-100 px-5 py-4 sm:flex-row sm:justify-end">
-                        <button type="button" wire:click="resetContact" class="adm-btn-secondary">Batal</button>
-                        <button type="button" wire:click="saveContact" wire:loading.attr="disabled" class="adm-btn-primary">Simpan</button>
-                    </div>
-                </div>
-            </div>
-        @endif
-    @endif
 </div>

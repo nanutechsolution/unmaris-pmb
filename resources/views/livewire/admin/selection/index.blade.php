@@ -64,7 +64,7 @@
                             <button type="button" wire:click="openDecision({{ $application->id }})" class="adm-btn-secondary adm-btn-sm">
                                 {{ $selection && $selection->status->value !== 'pending' ? 'Ubah Keputusan' : 'Tetapkan Keputusan' }}
                             </button>
-                            @if ($selection && $selection->status->value !== 'pending' && ! $selection->announced_at)
+                            @if ($canPublish && $selection && $selection->status->value !== 'pending' && ! $selection->announced_at)
                                 <button type="button" wire:click="announce({{ $application->id }})" wire:loading.attr="disabled" class="adm-btn-primary adm-btn-sm">
                                     Umumkan
                                 </button>

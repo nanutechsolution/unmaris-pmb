@@ -45,6 +45,8 @@ class AdminUserSeeder extends Seeder
         $user->forceFill([
             'name' => $user->name ?: $name,
             'role' => Role::Admin,
+            'user_type' => \App\Enums\UserType::Internal,
+            'scope_mode' => 'all',
             'is_active' => true,
             'email_verified_at' => $user->email_verified_at ?? now(),
         ])->save();

@@ -50,8 +50,15 @@ class Index extends Component
 
     public function render()
     {
+        $user = auth()->user();
+        $scoped = $user && ! $user->isSuperAdmin() && $user->scope_mode !== 'all';
+
         $logs = ActivityLog::query()
             ->with(['user', 'application'])
+            ->when($scoped, fn ($query) => $query->where(function ($query) use ($user) {
+                $query->whereNull('application_id')
+                    ->orWhereHas('application', fn ($application) => $application->visibleTo($user));
+            }))
             ->when($this->action !== '', fn ($query) => $query->where('action', $this->action))
             ->when($this->userId !== '', fn ($query) => $query->where('user_id', (int) $this->userId))
             ->when($this->dateFrom !== '', fn ($query) => $query->whereDate('created_at', '>=', $this->dateFrom))

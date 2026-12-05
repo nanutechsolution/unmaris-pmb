@@ -13,6 +13,7 @@ test('public pages render with database driven content', function () {
         'public.fees',
         'public.schedule',
         'public.guide',
+        'public.announcements',
         'public.faq',
         'public.contact',
     ];

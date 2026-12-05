@@ -1,13 +1,21 @@
 @php
     $user = auth()->user();
-    $role = $user->role;
-    $isAdmin = $role === \App\Enums\Role::Admin;
+    $canViewApplications = $user->hasPermission(\App\Enums\Permission::ApplicationsViewAny);
     $canVerifyPayments = $user->hasPermission(\App\Enums\Permission::PaymentsVerify);
     $canVerifyDocuments = $user->hasPermission(\App\Enums\Permission::DocumentsVerify);
     $canManageSelection = $user->hasPermission(\App\Enums\Permission::SelectionManage);
     $canManageExam = $user->hasPermission(\App\Enums\Permission::ExamSchedulesManage);
     $canManageAttendance = $user->hasPermission(\App\Enums\Permission::ExamAttendanceManage);
     $canViewLogs = $user->hasPermission(\App\Enums\Permission::ActivityView);
+    $canManageMaster = $user->hasPermission(\App\Enums\Permission::MasterManage);
+    $canManageCommittees = $user->hasPermission(\App\Enums\Permission::CommitteesManage);
+    $canManageSettings = $user->hasPermission(\App\Enums\Permission::SettingsUpdate);
+    $canViewUsers = $user->hasPermission(\App\Enums\Permission::UsersView);
+    $canManageRoles = $user->hasPermission(\App\Enums\Permission::RolesManage);
+    $canManagePermissions = $user->hasPermission(\App\Enums\Permission::PermissionsManage);
+    $canViewAssignments = $user->hasPermission(\App\Enums\Permission::AssignmentsView);
+    $hasMasterSection = $canManageMaster || $canManageCommittees;
+    $hasSystemSection = $canManageSettings || $canViewUsers || $canManageRoles || $canManagePermissions || $canViewAssignments || $canViewLogs;
 @endphp
 
 <aside x-cloak class="adm-sidebar lg:translate-x-0" :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full'">
@@ -32,7 +40,9 @@
         <x-admin.nav-link :href="route('admin.dashboard')" icon="home" :active="request()->routeIs('admin.dashboard')">Dashboard</x-admin.nav-link>
 
         <p class="adm-nav-section">Pendaftaran</p>
-        <x-admin.nav-link :href="route('admin.applications.index')" icon="users" :active="request()->routeIs('admin.applications.*')">Data Pendaftar</x-admin.nav-link>
+        @if ($canViewApplications)
+            <x-admin.nav-link :href="route('admin.applications.index')" icon="users" :active="request()->routeIs('admin.applications.*')">Data Pendaftar</x-admin.nav-link>
+        @endif
         @if ($canVerifyPayments)
             <x-admin.nav-link :href="route('admin.payments.index')" icon="banknotes" :active="request()->routeIs('admin.payments.*')">Verifikasi Pembayaran</x-admin.nav-link>
         @endif
@@ -49,25 +59,40 @@
             <x-admin.nav-link :href="route('admin.exam.attendance')" icon="clipboard" :active="request()->routeIs('admin.exam.attendance')">Kehadiran Ujian</x-admin.nav-link>
         @endif
 
-        @if ($isAdmin)
+        @if ($hasMasterSection)
             <p class="adm-nav-section">Master PMB</p>
-            <x-admin.nav-link :href="route('admin.master.programs')" icon="building" :active="request()->routeIs('admin.master.programs')">Program Studi</x-admin.nav-link>
-            <x-admin.nav-link :href="route('admin.master.periods')" icon="calendar" :active="request()->routeIs('admin.master.periods')">Periode & Gelombang</x-admin.nav-link>
-            <x-admin.nav-link :href="route('admin.committees.index')" icon="users" :active="request()->routeIs('admin.committees.*')">Kepanitiaan</x-admin.nav-link>
-            <x-admin.nav-link :href="route('admin.master.paths')" icon="adjustments" :active="request()->routeIs('admin.master.paths')">Jalur & Biaya</x-admin.nav-link>
-            <x-admin.nav-link :href="route('admin.master.requirements')" icon="clipboard" :active="request()->routeIs('admin.master.requirements')">Persyaratan Dokumen</x-admin.nav-link>
-            <x-admin.nav-link :href="route('admin.master.payment-methods')" icon="receipt" :active="request()->routeIs('admin.master.payment-methods')">Rekening Pembayaran</x-admin.nav-link>
-
-            <p class="adm-nav-section">Sistem</p>
-            <x-admin.nav-link :href="route('admin.settings')" icon="cog" :active="request()->routeIs('admin.settings')">Pengaturan Situs</x-admin.nav-link>
-            <x-admin.nav-link :href="route('admin.users')" icon="shield" :active="request()->routeIs('admin.users')">Manajemen Pengguna</x-admin.nav-link>
+            @if ($canManageMaster)
+                <x-admin.nav-link :href="route('admin.master.programs')" icon="building" :active="request()->routeIs('admin.master.programs')">Program Studi</x-admin.nav-link>
+                <x-admin.nav-link :href="route('admin.master.periods')" icon="calendar" :active="request()->routeIs('admin.master.periods')">Periode & Gelombang</x-admin.nav-link>
+                <x-admin.nav-link :href="route('admin.master.paths')" icon="adjustments" :active="request()->routeIs('admin.master.paths')">Jalur & Biaya</x-admin.nav-link>
+                <x-admin.nav-link :href="route('admin.master.requirements')" icon="clipboard" :active="request()->routeIs('admin.master.requirements')">Persyaratan Dokumen</x-admin.nav-link>
+                <x-admin.nav-link :href="route('admin.master.payment-methods')" icon="receipt" :active="request()->routeIs('admin.master.payment-methods')">Rekening Pembayaran</x-admin.nav-link>
+            @endif
+            @if ($canManageCommittees)
+                <x-admin.nav-link :href="route('admin.committees.index')" icon="users" :active="request()->routeIs('admin.committees.*')">Kepanitiaan</x-admin.nav-link>
+            @endif
         @endif
 
-        @if ($canViewLogs)
-            @unless ($isAdmin)
-                <p class="adm-nav-section">Sistem</p>
-            @endunless
-            <x-admin.nav-link :href="route('admin.logs')" icon="document" :active="request()->routeIs('admin.logs')">Log Aktivitas</x-admin.nav-link>
+        @if ($hasSystemSection)
+            <p class="adm-nav-section">Sistem</p>
+            @if ($canManageSettings)
+                <x-admin.nav-link :href="route('admin.settings')" icon="cog" :active="request()->routeIs('admin.settings')">Pengaturan Situs</x-admin.nav-link>
+            @endif
+            @if ($canViewUsers)
+                <x-admin.nav-link :href="route('admin.users')" icon="shield" :active="request()->routeIs('admin.users')">Manajemen Pengguna</x-admin.nav-link>
+            @endif
+            @if ($canManageRoles)
+                <x-admin.nav-link :href="route('admin.roles')" icon="shield" :active="request()->routeIs('admin.roles')">Role & Izin</x-admin.nav-link>
+            @endif
+            @if ($canManagePermissions)
+                <x-admin.nav-link :href="route('admin.permissions')" icon="document" :active="request()->routeIs('admin.permissions')">Katalog Izin</x-admin.nav-link>
+            @endif
+            @if ($canViewAssignments)
+                <x-admin.nav-link :href="route('admin.assignments')" icon="clipboard" :active="request()->routeIs('admin.assignments')">Penugasan Petugas</x-admin.nav-link>
+            @endif
+            @if ($canViewLogs)
+                <x-admin.nav-link :href="route('admin.logs')" icon="document" :active="request()->routeIs('admin.logs')">Log Aktivitas</x-admin.nav-link>
+            @endif
         @endif
     </nav>
 

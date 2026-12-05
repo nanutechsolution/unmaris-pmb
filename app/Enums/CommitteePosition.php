@@ -35,6 +35,21 @@ enum CommitteePosition: string
         };
     }
 
+    /**
+     * Display order for public contact lists: leadership first, members last.
+     */
+    public function weight(): int
+    {
+        return match ($this) {
+            self::Ketua => 1,
+            self::WakilKetua => 2,
+            self::Sekretaris => 3,
+            self::Bendahara => 4,
+            self::Koordinator => 5,
+            self::Anggota => 6,
+        };
+    }
+
     /** @return array<string, string> */
     public static function options(): array
     {

@@ -111,6 +111,8 @@ class Show extends Component
 
         return view('livewire.admin.applications.show', [
             'canVerify' => $user->hasPermission(\App\Enums\Permission::ApplicationsVerify),
+            'canViewSensitive' => $user->id === $this->application->user_id
+                || $user->hasPermission(\App\Enums\Permission::ApplicationsViewSensitive),
             'canSelect' => $user->hasPermission(\App\Enums\Permission::SelectionManage),
             'canVerifyPayments' => $user->hasPermission(\App\Enums\Permission::PaymentsVerify),
             'canVerifyDocuments' => $user->hasPermission(\App\Enums\Permission::DocumentsVerify),

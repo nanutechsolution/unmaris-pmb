@@ -51,6 +51,7 @@ class Index extends Component
     public function render()
     {
         $applications = Application::query()
+            ->visibleTo(auth()->user())
             ->with(['user', 'firstChoice', 'secondChoice', 'admissionPath', 'admissionWave', 'payment', 'selection'])
             ->search($this->search)
             ->status($this->status ?: null)

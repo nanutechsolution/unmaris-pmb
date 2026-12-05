@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\ActiveRoleController;
 use App\Http\Controllers\CommitteeDecreeController;
 use App\Http\Controllers\ExamCardController;
 use App\Http\Controllers\PrivateFileController;
@@ -7,6 +8,7 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\PublicController;
 use App\Livewire\Admin\Applications\Index as AdminApplicationsIndex;
 use App\Livewire\Admin\Applications\Show as AdminApplicationsShow;
+use App\Livewire\Admin\Assignments\Index as AssignmentsIndex;
 use App\Livewire\Admin\Committees\Index as CommitteeIndex;
 use App\Livewire\Admin\Dashboard as AdminDashboard;
 use App\Livewire\Admin\Documents\VerificationQueue;
@@ -21,6 +23,8 @@ use App\Livewire\Admin\Master\PeriodManager;
 use App\Livewire\Admin\Master\ProgramManager;
 use App\Livewire\Admin\Master\RequirementManager;
 use App\Livewire\Admin\Payments\VerificationQueue as PaymentQueue;
+use App\Livewire\Admin\Permissions\Index as PermissionsIndex;
+use App\Livewire\Admin\Roles\Index as RolesIndex;
 use App\Livewire\Admin\Selection\Index as SelectionIndex;
 use App\Livewire\Admin\Settings\Index as SettingsIndex;
 use App\Livewire\Admin\Users\Index as UsersIndex;
@@ -44,6 +48,8 @@ Route::get('/persyaratan', [PublicController::class, 'requirements'])->name('pub
 Route::get('/biaya', [PublicController::class, 'fees'])->name('public.fees');
 Route::get('/jadwal', [PublicController::class, 'schedule'])->name('public.schedule');
 Route::get('/panduan', [PublicController::class, 'guide'])->name('public.guide');
+Route::get('/pengumuman', [PublicController::class, 'announcements'])->name('public.announcements');
+Route::get('/pengumuman/{slug}', [PublicController::class, 'announcement'])->name('public.announcement');
 Route::get('/faq', [PublicController::class, 'faq'])->name('public.faq');
 Route::get('/kontak', [PublicController::class, 'contact'])->name('public.contact');
 
@@ -82,37 +88,62 @@ Route::middleware(['auth', 'verified', 'active', 'role:camaba'])
 | Panel petugas PMB
 |--------------------------------------------------------------------------
 */
-Route::middleware(['auth', 'verified', 'active', 'role:admin,akademik,keuangan'])
+Route::middleware(['auth', 'verified', 'active', 'staff'])
     ->prefix('admin')
     ->name('admin.')
     ->group(function () {
-        Route::get('/dashboard', AdminDashboard::class)->name('dashboard');
-        Route::get('/pendaftar', AdminApplicationsIndex::class)->name('applications.index');
-        Route::get('/pendaftar/{application}', AdminApplicationsShow::class)->name('applications.show');
-        Route::get('/verifikasi-pembayaran', PaymentQueue::class)->name('payments.index');
-        Route::get('/verifikasi-dokumen', VerificationQueue::class)->name('documents.index');
+        Route::post('/switch-role', [ActiveRoleController::class, 'update'])->name('switch-role');
 
-        Route::middleware('role:admin,akademik')->group(function () {
-            Route::get('/seleksi', SelectionIndex::class)->name('selection.index');
-            Route::get('/log-aktivitas', AdminLogs::class)->name('logs');
+        Route::get('/dashboard', AdminDashboard::class)
+            ->middleware('permission:applications.viewAny')->name('dashboard');
+        Route::get('/pendaftar', AdminApplicationsIndex::class)
+            ->middleware('permission:applications.viewAny')->name('applications.index');
+        Route::get('/pendaftar/{application}', AdminApplicationsShow::class)
+            ->middleware('permission:applications.view')->name('applications.show');
+        Route::get('/verifikasi-pembayaran', PaymentQueue::class)
+            ->middleware('permission:payments.view')->name('payments.index');
+        Route::get('/verifikasi-dokumen', VerificationQueue::class)
+            ->middleware('permission:documents.view')->name('documents.index');
 
-            Route::get('/ujian/pengaturan', ExamSettings::class)->name('exam.settings');
-            Route::get('/ujian/jadwal', ExamSchedules::class)->name('exam.schedules.index');
-            Route::get('/ujian/peserta', ExamParticipants::class)->name('exam.participants');
-            Route::get('/ujian/kehadiran', ExamAttendance::class)->name('exam.attendance');
-        });
+        Route::get('/seleksi', SelectionIndex::class)
+            ->middleware('permission:selection.manage')->name('selection.index');
+        Route::get('/log-aktivitas', AdminLogs::class)
+            ->middleware('permission:activity.view')->name('logs');
 
-        Route::middleware('role:admin')->group(function () {
-            Route::get('/master/program-studi', ProgramManager::class)->name('master.programs');
-            Route::get('/master/periode', PeriodManager::class)->name('master.periods');
-            Route::get('/kepanitiaan', CommitteeIndex::class)->name('committees.index');
-            Route::get('/kepanitiaan/sk/{decree}', CommitteeDecreeController::class)->name('committees.decree');
-            Route::get('/master/jalur', PathManager::class)->name('master.paths');
-            Route::get('/master/persyaratan', RequirementManager::class)->name('master.requirements');
-            Route::get('/master/pembayaran', PaymentMethodManager::class)->name('master.payment-methods');
-            Route::get('/pengaturan', SettingsIndex::class)->name('settings');
-            Route::get('/pengguna', UsersIndex::class)->name('users');
-        });
+        Route::get('/ujian/pengaturan', ExamSettings::class)
+            ->middleware('permission:exam.schedules.manage')->name('exam.settings');
+        Route::get('/ujian/jadwal', ExamSchedules::class)
+            ->middleware('permission:exam.schedules.manage')->name('exam.schedules.index');
+        Route::get('/ujian/peserta', ExamParticipants::class)
+            ->middleware('permission:exam.schedules.manage')->name('exam.participants');
+        Route::get('/ujian/kehadiran', ExamAttendance::class)
+            ->middleware('permission:exam.attendance.manage')->name('exam.attendance');
+
+        Route::get('/master/program-studi', ProgramManager::class)
+            ->middleware('permission:master.manage')->name('master.programs');
+        Route::get('/master/periode', PeriodManager::class)
+            ->middleware('permission:master.manage')->name('master.periods');
+        Route::get('/kepanitiaan', CommitteeIndex::class)
+            ->middleware('permission:committees.manage')->name('committees.index');
+        Route::get('/kepanitiaan/sk/{decree}', CommitteeDecreeController::class)
+            ->middleware('permission:committees.manage')->name('committees.decree');
+        Route::get('/master/jalur', PathManager::class)
+            ->middleware('permission:master.manage')->name('master.paths');
+        Route::get('/master/persyaratan', RequirementManager::class)
+            ->middleware('permission:master.manage')->name('master.requirements');
+        Route::get('/master/pembayaran', PaymentMethodManager::class)
+            ->middleware('permission:master.manage')->name('master.payment-methods');
+        Route::get('/pengaturan', SettingsIndex::class)
+            ->middleware('permission:settings.view,settings.update')->name('settings');
+
+        Route::get('/pengguna', UsersIndex::class)
+            ->middleware('permission:users.view')->name('users');
+        Route::get('/role', RolesIndex::class)
+            ->middleware('permission:roles.manage')->name('roles');
+        Route::get('/permission', PermissionsIndex::class)
+            ->middleware('permission:permissions.manage')->name('permissions');
+        Route::get('/penugasan', AssignmentsIndex::class)
+            ->middleware('permission:assignments.view')->name('assignments');
     });
 
 /*

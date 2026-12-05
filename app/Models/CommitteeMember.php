@@ -16,6 +16,7 @@ class CommitteeMember extends Model
         'active_user_id',
         'position',
         'status',
+        'is_public_contact',
         'joined_at',
         'ended_at',
         'notes',
@@ -24,6 +25,7 @@ class CommitteeMember extends Model
     protected $casts = [
         'position' => CommitteePosition::class,
         'status' => CommitteeMemberStatus::class,
+        'is_public_contact' => 'boolean',
         'joined_at' => 'date',
         'ended_at' => 'date',
     ];
@@ -55,9 +57,33 @@ class CommitteeMember extends Model
         return $query->where('status', CommitteeMemberStatus::Active->value);
     }
 
+    public function scopePublicContact(Builder $query): Builder
+    {
+        return $query->where('is_public_contact', true)->where('status', CommitteeMemberStatus::Active->value);
+    }
+
     public function isActive(): bool
     {
         return $this->status === CommitteeMemberStatus::Active;
+    }
+
+    /**
+     * The WhatsApp number in the 62-prefixed form expected by wa.me. Returns
+     * null when the linked user has no usable number.
+     */
+    public function whatsappNumber(): ?string
+    {
+        $digits = preg_replace('/\D+/', '', (string) $this->user?->nomor_hp) ?? '';
+
+        if ($digits === '') {
+            return null;
+        }
+
+        if (str_starts_with($digits, '0')) {
+            $digits = '62'.substr($digits, 1);
+        }
+
+        return $digits;
     }
 
     /**

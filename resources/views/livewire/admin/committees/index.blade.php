@@ -144,6 +144,10 @@
                                                     @if ($member->user?->role) &middot; {{ $member->user->role->label() }} @endif
                                                 </p>
                                                 <p class="text-xs text-slate-500">
+                                                    HP: {{ $member->user?->nomor_hp ?: 'belum diisi' }}
+                                                    @if ($member->is_public_contact) &middot; tampil di kontak publik @endif
+                                                </p>
+                                                <p class="text-xs text-slate-500">
                                                     Mulai {{ $member->joined_at?->translatedFormat('d M Y') ?? '-' }}
                                                     @if ($member->ended_at) &middot; Berakhir {{ $member->ended_at->translatedFormat('d M Y') }} @endif
                                                 </p>
@@ -159,7 +163,15 @@
                                                 @endforeach
                                             </select>
                                             @if ($member->isActive() && ! $selectedCommittee->isArchived())
+                                                <button type="button"
+                                                        wire:click="togglePublicContact({{ $member->id }})"
+                                                        class="{{ $member->is_public_contact ? 'adm-btn-primary' : 'adm-btn-secondary' }} adm-btn-sm"
+                                                        title="{{ $member->is_public_contact ? 'Sembunyikan dari halaman kontak publik' : 'Tampilkan di halaman kontak publik' }}">
+                                                    {{ $member->is_public_contact ? 'Kontak Publik' : 'Jadikan Kontak Publik' }}
+                                                </button>
                                                 <button type="button" wire:click="endMember({{ $member->id }})" wire:confirm="Akhiri penugasan anggota ini? Riwayat tetap tersimpan." class="adm-btn-danger-soft adm-btn-sm">Akhiri</button>
+                                            @elseif ($member->is_public_contact)
+                                                <x-admin.badge tone="green">Kontak Publik</x-admin.badge>
                                             @endif
                                         </div>
                                     </div>

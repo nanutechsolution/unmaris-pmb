@@ -150,6 +150,7 @@ class Index extends Component
     public function render()
     {
         $applications = Application::query()
+            ->visibleTo(auth()->user())
             ->with(['user', 'firstChoice', 'secondChoice', 'acceptedProgram', 'selection', 'payment', 'documents.requirement'])
             ->whereIn('status', [
                 ApplicationStatus::Verified->value,
@@ -177,6 +178,7 @@ class Index extends Component
             'programs' => StudyProgram::active()->orderBy('name')->get(),
             'editing' => $this->editingId ? Application::with(['user', 'selection', 'firstChoice', 'secondChoice', 'acceptedProgram'])->find($this->editingId) : null,
             'statuses' => SelectionStatus::options(),
+            'canPublish' => auth()->user()->hasPermission(\App\Enums\Permission::SelectionPublish),
         ]);
     }
 }

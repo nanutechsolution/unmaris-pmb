@@ -3,7 +3,6 @@
 namespace App\Livewire\Admin\Settings;
 
 use App\Models\Announcement;
-use App\Models\ContactPerson;
 use App\Models\Faq;
 use App\Services\ActivityLogger;
 use App\Services\SettingService;
@@ -34,21 +33,17 @@ class Index extends Component
     /** @var array<string, mixed> */
     public array $faq = [];
 
-    public bool $contactForm = false;
-
-    public ?int $contactEditingId = null;
-
-    /** @var array<string, mixed> */
-    public array $contact = [];
-
     public function mount(): void
     {
-        Gate::authorize('settings.manage');
+        abort_unless(
+            Gate::any(['settings.view', 'settings.update']),
+            403,
+            'Anda tidak memiliki izin untuk membuka pengaturan.',
+        );
 
         $this->fillSettings();
         $this->resetAnnouncement();
         $this->resetFaq();
-        $this->resetContact();
     }
 
     private function fillSettings(): void
@@ -69,7 +64,7 @@ class Index extends Component
 
     public function saveSettings(SettingService $service): void
     {
-        Gate::authorize('settings.manage');
+        Gate::authorize('settings.update');
 
         $this->settings['campus_whatsapp'] = preg_replace('/\D+/', '', $this->settings['campus_whatsapp']) ?? '';
 
@@ -100,14 +95,14 @@ class Index extends Component
 
     public function createAnnouncement(): void
     {
-        Gate::authorize('settings.manage');
+        Gate::authorize('settings.update');
         $this->resetAnnouncement();
         $this->announcementForm = true;
     }
 
     public function editAnnouncement(int $id): void
     {
-        Gate::authorize('settings.manage');
+        Gate::authorize('settings.update');
 
         $item = Announcement::findOrFail($id);
         $this->announcementEditingId = $item->id;
@@ -122,7 +117,7 @@ class Index extends Component
 
     public function saveAnnouncement(): void
     {
-        Gate::authorize('settings.manage');
+        Gate::authorize('settings.update');
 
         $validated = $this->validate([
             'announcement.title' => ['required', 'string', 'max:255'],
@@ -165,7 +160,7 @@ class Index extends Component
 
     public function toggleAnnouncement(int $id): void
     {
-        Gate::authorize('settings.manage');
+        Gate::authorize('settings.update');
 
         $item = Announcement::findOrFail($id);
         $item->forceFill([
@@ -178,7 +173,7 @@ class Index extends Component
 
     public function deleteAnnouncement(int $id): void
     {
-        Gate::authorize('settings.manage');
+        Gate::authorize('settings.update');
 
         Announcement::findOrFail($id)->delete();
         session()->flash('status', 'Pengumuman berhasil dihapus.');
@@ -186,14 +181,14 @@ class Index extends Component
 
     public function createFaq(): void
     {
-        Gate::authorize('settings.manage');
+        Gate::authorize('settings.update');
         $this->resetFaq();
         $this->faqForm = true;
     }
 
     public function editFaq(int $id): void
     {
-        Gate::authorize('settings.manage');
+        Gate::authorize('settings.update');
 
         $item = Faq::findOrFail($id);
         $this->faqEditingId = $item->id;
@@ -209,7 +204,7 @@ class Index extends Component
 
     public function saveFaq(): void
     {
-        Gate::authorize('settings.manage');
+        Gate::authorize('settings.update');
 
         $validated = $this->validate([
             'faq.category' => ['required', 'string', 'max:50'],
@@ -236,75 +231,10 @@ class Index extends Component
 
     public function deleteFaq(int $id): void
     {
-        Gate::authorize('settings.manage');
+        Gate::authorize('settings.update');
 
         Faq::findOrFail($id)->delete();
         session()->flash('status', 'FAQ berhasil dihapus.');
-    }
-
-    public function createContact(): void
-    {
-        Gate::authorize('settings.manage');
-        $this->resetContact();
-        $this->contactForm = true;
-    }
-
-    public function editContact(int $id): void
-    {
-        Gate::authorize('settings.manage');
-
-        $item = ContactPerson::findOrFail($id);
-        $this->contactEditingId = $item->id;
-        $this->contact = [
-            'name' => $item->name,
-            'position' => $item->position,
-            'phone' => $item->phone,
-            'email' => $item->email,
-            'sort_order' => $item->sort_order,
-            'is_active' => (bool) $item->is_active,
-        ];
-        $this->contactForm = true;
-    }
-
-    public function saveContact(): void
-    {
-        Gate::authorize('settings.manage');
-
-        $this->contact['phone'] = preg_replace('/\D+/', '', (string) $this->contact['phone']) ?? '';
-
-        $validated = $this->validate([
-            'contact.name' => ['required', 'string', 'max:150'],
-            'contact.position' => ['nullable', 'string', 'max:100'],
-            'contact.phone' => ['required', 'string', 'regex:/^[0-9]{10,15}$/'],
-            'contact.email' => ['nullable', 'email', 'max:255'],
-            'contact.sort_order' => ['nullable', 'integer', 'min:0', 'max:999'],
-            'contact.is_active' => ['boolean'],
-        ], [
-            'contact.phone.regex' => 'Nomor WhatsApp harus berupa angka 10-15 digit, contoh 6281216156883.',
-        ]);
-
-        ContactPerson::updateOrCreate(
-            ['id' => $this->contactEditingId],
-            [
-                'name' => $validated['contact']['name'],
-                'position' => $validated['contact']['position'] ?: null,
-                'phone' => $validated['contact']['phone'],
-                'email' => $validated['contact']['email'] ?: null,
-                'sort_order' => (int) ($validated['contact']['sort_order'] ?? 0),
-                'is_active' => (bool) $validated['contact']['is_active'],
-            ],
-        );
-
-        session()->flash('status', $this->contactEditingId ? 'Kontak berhasil diperbarui.' : 'Kontak berhasil ditambahkan.');
-        $this->resetContact();
-    }
-
-    public function deleteContact(int $id): void
-    {
-        Gate::authorize('settings.manage');
-
-        ContactPerson::findOrFail($id)->delete();
-        session()->flash('status', 'Kontak berhasil dihapus.');
     }
 
     public function resetAnnouncement(): void
@@ -334,27 +264,11 @@ class Index extends Component
         $this->resetErrorBag();
     }
 
-    public function resetContact(): void
-    {
-        $this->contactEditingId = null;
-        $this->contactForm = false;
-        $this->contact = [
-            'name' => '',
-            'position' => 'Panitia PMB',
-            'phone' => '',
-            'email' => '',
-            'sort_order' => 0,
-            'is_active' => true,
-        ];
-        $this->resetErrorBag();
-    }
-
     public function render()
     {
         return view('livewire.admin.settings.index', [
             'announcements' => Announcement::query()->latest('created_at')->get(),
             'faqs' => Faq::query()->orderBy('sort_order')->get(),
-            'contacts' => ContactPerson::query()->orderBy('sort_order')->get(),
         ]);
     }
 }
