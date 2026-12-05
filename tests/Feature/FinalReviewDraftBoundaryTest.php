@@ -82,16 +82,17 @@ test('camaba cannot see or modify another camaba draft via dashboard or livewire
 
     expect(Application::query()->where('user_id', $other->id)->count())->toBe(0);
 
-    // Tamper attempt: point the wizard component at the owner's application
-    // and try to save choices onto it. The owner's record must not change.
+    // Tamper attempt: point the stage-2 component at the owner's application
+    // and try to confirm choices onto it. The owner's record must not change
+    // because confirmation always operates on the authenticated applicant.
     $tamperProgram = StudyProgram::active()->orderBy('sort_order')->skip(3)->firstOrFail();
 
-    Livewire::test(Wizard::class)
+    Livewire::test(\App\Livewire\Camaba\Start::class)
         ->assertSet('study_program_choice_1_id', null)
         ->set('application', $ownerApp->fresh())
         ->set('admission_path_id', $path->id)
         ->set('study_program_choice_1_id', $tamperProgram->id)
-        ->call('saveChoices');
+        ->call('confirm');
 
     $ownerAfter = $ownerApp->fresh();
 

@@ -27,6 +27,16 @@ class AdmissionPath extends Model
         return $this->hasMany(AdmissionSelectionSetting::class);
     }
 
+    public function pathPrograms(): HasMany
+    {
+        return $this->hasMany(AdmissionPathProgram::class);
+    }
+
+    public function commissionRules(): HasMany
+    {
+        return $this->hasMany(ReferralCommissionRule::class);
+    }
+
     public function examSchedules(): HasMany
     {
         return $this->hasMany(ExamSchedule::class);

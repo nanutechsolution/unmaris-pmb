@@ -6,6 +6,7 @@ use App\Enums\ApplicationStatus;
 use App\Enums\DocumentStatus;
 use App\Enums\ExamType;
 use App\Enums\PaymentStatus;
+use App\Enums\RegistrationSource;
 use App\Enums\SelectionStatus;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -26,8 +27,12 @@ class Application extends Model
 
     protected $casts = [
         'status' => ApplicationStatus::class,
+        // registration_source stays a plain string: the media-source enum
+        // changed over time and historical values must remain readable.
         'submitted_at' => 'datetime',
         'verified_at' => 'datetime',
+        'referrer_recorded_at' => 'datetime',
+        'referrer_verified_at' => 'datetime',
     ];
 
     /**
@@ -103,6 +108,26 @@ class Application extends Model
     public function acceptedProgram(): BelongsTo
     {
         return $this->belongsTo(StudyProgram::class, 'accepted_study_program_id');
+    }
+
+    public function referralCategory(): BelongsTo
+    {
+        return $this->belongsTo(ReferralCategory::class);
+    }
+
+    public function referrer(): BelongsTo
+    {
+        return $this->belongsTo(Referrer::class);
+    }
+
+    public function referrerLinkReviews(): HasMany
+    {
+        return $this->hasMany(ReferrerLinkReview::class)->latest('id');
+    }
+
+    public function referralCommission(): HasOne
+    {
+        return $this->hasOne(ReferralCommission::class);
     }
 
     public function verifier(): BelongsTo
@@ -291,6 +316,66 @@ class Application extends Model
         return $this->study_program_choice_1_id !== null;
     }
 
+    public function registrationSourceLabel(): string
+    {
+        return RegistrationSource::labelFor($this->registration_source);
+    }
+
+    /**
+     * Whether an officer has recorded a referrer for this registration.
+     * Applicants never fill this in themselves.
+     */
+    public function hasReferrer(): bool
+    {
+        return filled($this->referrer_name)
+            && $this->referral_category_id !== null;
+    }
+
+    public function referrerRecorder(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'referrer_recorded_by');
+    }
+
+    public function referrerVerifier(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'referrer_verified_by');
+    }
+
+    /**
+     * Whether the configured path/program availability includes the chosen
+     * programs. Periods whose availability was never configured fall back
+     * to "any active program" so historical records keep working.
+     */
+    public function choiceIsAvailableOnPath(): bool
+    {
+        if (! $this->admission_path_id || ! $this->study_program_choice_1_id) {
+            return false;
+        }
+
+        $configured = AdmissionPathProgram::query()
+            ->where('admission_period_id', $this->admission_period_id)
+            ->where('admission_path_id', $this->admission_path_id)
+            ->exists();
+
+        if (! $configured) {
+            $program1 = StudyProgram::query()->whereKey($this->study_program_choice_1_id)->where('is_active', true)->exists();
+            $program2 = ! $this->study_program_choice_2_id
+                || StudyProgram::query()->whereKey($this->study_program_choice_2_id)->where('is_active', true)->exists();
+
+            return $program1 && $program2;
+        }
+
+        $available = fn (?int $programId): bool => $programId === null || AdmissionPathProgram::query()
+            ->available()
+            ->where('admission_period_id', $this->admission_period_id)
+            ->where('admission_path_id', $this->admission_path_id)
+            ->where('study_program_id', $programId)
+            ->exists();
+
+        return $available($this->study_program_choice_1_id)
+            && $available($this->study_program_choice_2_id);
+    }
+
     public function isFinal(): bool
     {
         return $this->status->isFinal();
@@ -477,6 +562,18 @@ class Application extends Model
             $blockers[] = 'Pilihan program studi kedua harus berbeda dari pilihan pertama.';
         }
 
+        if ($this->admission_path_id && $this->study_program_choice_1_id && ! $this->choiceIsAvailableOnPath()) {
+            $blockers[] = 'Pilihan program studi tidak tersedia pada jalur yang dipilih.';
+        }
+
+        // Registration payment must be verified by an officer before the
+        // application can be submitted (invoice is created at stage 2).
+        if (! $this->payment) {
+            $blockers[] = 'Tagihan pendaftaran belum dibuat.';
+        } elseif ($this->payment->status !== PaymentStatus::Verified) {
+            $blockers[] = 'Pembayaran pendaftaran belum terverifikasi.';
+        }
+
         $missingDocuments = $this->missingRequiredDocuments();
         if ($missingDocuments->isNotEmpty()) {
             $blockers[] = 'Dokumen wajib belum diunggah: '.$missingDocuments->pluck('name')->implode(', ').'.';
@@ -537,6 +634,7 @@ class Application extends Model
 
         return [
             ['key' => 'account', 'label' => 'Akun & email', 'state' => 'done', 'hint' => 'Akun terverifikasi'],
+            ['key' => 'registration', 'label' => 'Jalur & program studi', 'state' => $this->admission_path_id && $this->study_program_choice_1_id ? 'done' : 'action', 'hint' => $this->admission_path_id && $this->study_program_choice_1_id ? ($this->admissionPath?->name ?? '-').' · '.($this->firstChoice?->name ?? '-') : 'Mulai pendaftaran untuk memilih jalur'],
             ['key' => 'profile', 'label' => 'Data pribadi', 'state' => $profile ? 'done' : 'action', 'hint' => $profile ? 'Lengkap' : 'Lengkapi identitas dan alamat'],
             ['key' => 'education', 'label' => 'Pendidikan', 'state' => $education ? 'done' : 'action', 'hint' => $education ? 'Lengkap' : 'Isi asal sekolah'],
             ['key' => 'family', 'label' => 'Orang tua/wali', 'state' => $family ? 'done' : 'action', 'hint' => $family ? 'Lengkap' : 'Isi data orang tua'],
@@ -545,7 +643,7 @@ class Application extends Model
                 PaymentStatus::Verified => 'done',
                 PaymentStatus::Pending => 'pending',
                 PaymentStatus::Rejected => 'action',
-                default => $docs ? 'action' : 'pending',
+                default => $this->hasSelectedFirstChoice() ? 'action' : 'pending',
             }, 'hint' => match ($payment) {
                 PaymentStatus::Verified => 'Terverifikasi',
                 PaymentStatus::Pending => 'Menunggu verifikasi',
@@ -569,7 +667,17 @@ class Application extends Model
             return ['label' => 'Lihat hasil seleksi', 'route' => 'camaba.hasil'];
         }
         if ($this->status === ApplicationStatus::Draft) {
-            return ['label' => 'Lengkapi formulir pendaftaran', 'route' => 'camaba.formulir'];
+            if (! $this->admission_path_id || ! $this->study_program_choice_1_id) {
+                return ['label' => 'Mulai pendaftaran: pilih jalur dan program studi', 'route' => 'camaba.mulai'];
+            }
+            if ($this->payment?->status !== PaymentStatus::Verified) {
+                return ['label' => 'Selesaikan pembayaran pendaftaran', 'route' => 'camaba.pembayaran'];
+            }
+            if (! $this->profileComplete() || ! $this->educationComplete() || ! $this->familyComplete()) {
+                return ['label' => 'Lengkapi formulir pendaftaran', 'route' => 'camaba.formulir'];
+            }
+
+            return ['label' => 'Unggah dokumen dan ajukan pendaftaran', 'route' => 'camaba.dokumen'];
         }
         if ($this->status === ApplicationStatus::NeedsRevision) {
             return ['label' => 'Perbaiki data/dokumen yang ditolak', 'route' => 'camaba.formulir'];

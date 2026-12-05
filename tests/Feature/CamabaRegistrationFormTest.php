@@ -1,5 +1,6 @@
 <?php
 
+use App\Livewire\Camaba\Start;
 use App\Livewire\Camaba\Wizard;
 use App\Models\ApplicantProfile;
 use App\Models\Application;
@@ -343,9 +344,12 @@ test('tanda bintang wajib tampil konsisten pada setiap langkah', function () {
         ->and($html)->toContain('Status Ayah <span class="ml-0.5 font-bold text-red-600"');
 
     $component->call('goTo', 4);
-    $html = $component->html();
-    expect($html)->toContain('Jalur Penerimaan <span class="ml-0.5 font-bold text-red-600"')
-        ->and($html)->toContain('Pilihan Program Studi 2 (opsional)</label>');
+    $component->assertSee('Ringkasan Pendaftaran');
+
+    // Required marks for path/program choices now live on the stage-2 page.
+    $startHtml = Livewire::test(Start::class)->html();
+    expect($startHtml)->toContain('Pilihan Program Studi 1')
+        ->and($startHtml)->toContain('font-bold text-red-600');
 });
 
 test('wizard tetap bisa menyimpan dan lanjut ke ringkasan setelah perubahan formulir', function () {
@@ -353,9 +357,17 @@ test('wizard tetap bisa menyimpan dan lanjut ke ringkasan setelah perubahan form
     $this->actingAs($camaba);
     seedCamabaWilayah();
 
+    // Choices are confirmed at stage 2 (Start), before the wizard.
+    $applicationForChoices = app(ApplicationService::class)->startDraftFor($camaba);
     $path = \App\Models\AdmissionPath::active()->firstOrFail();
     $program = \App\Models\StudyProgram::active()->orderBy('sort_order')->firstOrFail();
     $secondProgram = \App\Models\StudyProgram::active()->whereKeyNot($program->id)->firstOrFail();
+    app(ApplicationService::class)->saveChoices($applicationForChoices, [
+        'admission_path_id' => $path->id,
+        'admission_wave_id' => null,
+        'study_program_choice_1_id' => $program->id,
+        'study_program_choice_2_id' => $secondProgram->id,
+    ]);
 
     $component = fillWizardProfile(Livewire::test(Wizard::class))
         ->call('saveProfile')
@@ -376,12 +388,7 @@ test('wizard tetap bisa menyimpan dan lanjut ke ringkasan setelah perubahan form
         ->call('saveFamily')
         ->assertHasNoErrors()
         ->assertSet('step', 4)
-        ->set('admission_path_id', $path->id)
-        ->set('study_program_choice_1_id', $program->id)
-        ->set('study_program_choice_2_id', $secondProgram->id)
-        ->call('saveChoices')
-        ->assertHasNoErrors()
-        ->assertSet('step', 5);
+        ->assertSee('Ringkasan Pendaftaran');
 
     $application = Application::query()->where('user_id', $camaba->id)->firstOrFail();
 

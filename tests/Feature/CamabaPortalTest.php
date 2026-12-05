@@ -48,6 +48,15 @@ test('registration wizard saves each step', function () {
     $secondProgram = StudyProgram::active()->whereKeyNot($program->id)->firstOrFail();
     $wave = \App\Models\AdmissionWave::where('is_active', true)->first();
 
+    // Choices are confirmed at stage 2 before the wizard runs.
+    $started = app(ApplicationService::class)->startDraftFor($camaba);
+    app(ApplicationService::class)->saveChoices($started, [
+        'admission_path_id' => $path->id,
+        'admission_wave_id' => $wave?->id,
+        'study_program_choice_1_id' => $program->id,
+        'study_program_choice_2_id' => $secondProgram->id,
+    ]);
+
     Livewire::test(Wizard::class)
         ->set('nik', '1234567890123456')
         ->set('birth_place', 'Tambolaka')
@@ -81,13 +90,7 @@ test('registration wizard saves each step', function () {
         ->call('saveFamily')
         ->assertHasNoErrors()
         ->assertSet('step', 4)
-        ->set('admission_path_id', $path->id)
-        ->set('admission_wave_id', $wave?->id)
-        ->set('study_program_choice_1_id', $program->id)
-        ->set('study_program_choice_2_id', $secondProgram->id)
-        ->call('saveChoices')
-        ->assertHasNoErrors()
-        ->assertSet('step', 5);
+        ->assertSee('Ringkasan Pendaftaran');
 
     $application = Application::where('user_id', $camaba->id)->firstOrFail();
 
@@ -126,7 +129,7 @@ test('complete application can be submitted and receives a number and invoice', 
         ->and($application->submitted_at)->not->toBeNull()
         ->and($application->payment)->not->toBeNull()
         ->and((float) $application->payment->amount)->toBe(200000.0)
-        ->and($application->payment->status)->toBe(PaymentStatus::Unpaid);
+        ->and($application->payment->status)->toBe(PaymentStatus::Verified);
 });
 
 test('applicant can upload a required document to private storage', function () {
@@ -169,7 +172,7 @@ test('document upload rejects a disallowed file format without creating a record
     expect(ApplicationDocument::where('application_id', $application->id)->count())->toBe(0);
 });
 
-test('applicant can upload payment proof after submission', function () {
+test('applicant can upload payment proof before submission and submit after verification', function () {
     Storage::fake('local');
 
     $camaba = makeCamaba();
@@ -179,7 +182,14 @@ test('applicant can upload payment proof after submission', function () {
     $application = $service->draftFor($camaba);
     completeApplicantData($application);
     attachRequiredDocuments($application);
-    $application = $service->submit($application);
+
+    // Simulate the not-yet-paid invoice of the new stage-3 flow.
+    $application->fresh()->payment->forceFill([
+        'status' => PaymentStatus::Unpaid,
+        'proof_path' => null,
+        'paid_at' => null,
+        'verified_at' => null,
+    ])->save();
 
     $method = PaymentMethod::active()->firstOrFail();
 
@@ -193,9 +203,19 @@ test('applicant can upload payment proof after submission', function () {
     $payment = $application->fresh()->payment;
 
     expect($payment->status)->toBe(PaymentStatus::Pending)
-        ->and($payment->proof_path)->not->toBeNull();
+        ->and($payment->proof_path)->not->toBeNull()
+        ->and($application->fresh()->status)->toBe(ApplicationStatus::Draft);
 
     Storage::disk('local')->assertExists($payment->proof_path);
+
+    $admin = makeUser('admin');
+    $this->actingAs($admin);
+    app(PaymentService::class)->verify($payment->fresh(), $admin);
+
+    $submitted = $service->submit($application->fresh());
+
+    expect($submitted->status)->toBe(ApplicationStatus::Submitted)
+        ->and($submitted->payment->status)->toBe(PaymentStatus::Verified);
 });
 
 test('applicant cannot upload another payment proof while the first is pending', function () {
@@ -208,7 +228,13 @@ test('applicant cannot upload another payment proof while the first is pending',
     $application = $service->draftFor($camaba);
     completeApplicantData($application);
     attachRequiredDocuments($application);
-    $application = $service->submit($application);
+
+    $application->fresh()->payment->forceFill([
+        'status' => PaymentStatus::Unpaid,
+        'proof_path' => null,
+        'paid_at' => null,
+        'verified_at' => null,
+    ])->save();
 
     $method = PaymentMethod::active()->firstOrFail();
 

@@ -20,11 +20,9 @@
             <x-camaba.alert tone="success">{{ $statusMessage }}</x-camaba.alert>
         @endif
 
-        @if (! $application->isSubmitted())
-            <x-camaba.alert tone="warning" title="Belum dapat membayar">Ajukan pendaftaran terlebih dahulu. Tagihan dibuat otomatis setelah pendaftaran diajukan.</x-camaba.alert>
-            <x-camaba.button href="{{ route('camaba.dokumen') }}" variant="primary">Kembali ke Dokumen</x-camaba.button>
-        @elseif (! $application->payment)
-            <x-camaba.alert tone="warning" title="Tagihan belum tersedia">Tagihan pembayaran belum dibuat. Hubungi panitia PMB.</x-camaba.alert>
+        @if (! $application->payment)
+            <x-camaba.alert tone="warning" title="Tagihan belum tersedia">Tagihan dibuat setelah Anda mengonfirmasi jalur dan program studi pada langkah Mulai Pendaftaran.</x-camaba.alert>
+            <x-camaba.button href="{{ route('camaba.mulai') }}" variant="primary">Mulai Pendaftaran</x-camaba.button>
         @else
             @php $payment = $application->payment; @endphp
 
@@ -166,7 +164,15 @@
                 </x-camaba.alert>
             @else
                 <x-camaba.alert tone="success" title="Pembayaran terverifikasi">Pembayaran Anda telah diverifikasi. Lanjutkan memantau status pendaftaran pada beranda.</x-camaba.alert>
-                <x-camaba.button href="{{ route('camaba.dashboard') }}" variant="primary">Kembali ke Beranda</x-camaba.button>
+                <div class="flex flex-col gap-2 sm:flex-row">
+                    @if ($payment->receipt_number)
+                        <a href="{{ route('camaba.pembayaran.receipt', $payment) }}" target="_blank" rel="noopener"
+                           class="inline-flex min-h-[44px] items-center justify-center rounded-lg bg-unmaris-blue px-5 py-2.5 text-sm font-bold text-white transition hover:bg-blue-900">
+                            Unduh Kuitansi ({{ $payment->receipt_number }})
+                        </a>
+                    @endif
+                    <x-camaba.button href="{{ route('camaba.dashboard') }}" variant="secondary">Kembali ke Beranda</x-camaba.button>
+                </div>
             @endif
         @endif
     @endif

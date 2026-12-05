@@ -75,6 +75,43 @@
         </x-admin.card>
     </div>
 
+    <x-admin.card title="Ketersediaan Program Studi per Jalur" subtitle="Program studi yang dapat dipilih pendaftar pada masing-masing jalur dalam periode terpilih." class="mt-6">
+        @if ($periods->isEmpty())
+            <p class="text-sm text-slate-500">Belum ada periode penerimaan.</p>
+        @else
+            <div class="max-w-sm">
+                <label class="adm-label" for="availability-period">Periode</label>
+                <select id="availability-period" wire:model.live="availabilityPeriodId" class="adm-select">
+                    @foreach ($periods as $period)
+                        <option value="{{ $period->id }}">{{ $period->name }}</option>
+                    @endforeach
+                </select>
+            </div>
+
+            <div class="mt-5 space-y-5">
+                @foreach ($paths as $path)
+                    <div wire:key="availability-path-{{ $path->id }}">
+                        <p class="text-sm font-semibold text-slate-900">{{ $path->name }}</p>
+                        <div class="mt-2 flex flex-wrap gap-2">
+                            @forelse ($programs as $program)
+                                <label class="inline-flex cursor-pointer items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium transition {{ ($programAvailability[$path->id][$program->id] ?? false) ? 'border-royal-200 bg-royal-50 text-royal-800' : 'border-slate-200 bg-white text-slate-500' }}">
+                                    <input type="checkbox"
+                                           wire:click="toggleProgram({{ $path->id }}, {{ $program->id }})"
+                                           @checked($programAvailability[$path->id][$program->id] ?? false)
+                                           class="adm-checkbox">
+                                    {{ $program->name }} ({{ $program->degree }})
+                                </label>
+                            @empty
+                                <p class="text-xs text-slate-500">Belum ada program studi aktif.</p>
+                            @endforelse
+                        </div>
+                    </div>
+                @endforeach
+            </div>
+            <p class="mt-4 text-xs text-slate-500">Program yang tidak dicentang tidak dapat dipilih pendaftar pada jalur tersebut. Jalur tanpa program sama sekali tidak ditawarkan.</p>
+        @endif
+    </x-admin.card>
+
     @if ($showForm)
         <div class="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/60 p-0 backdrop-blur-sm sm:items-center sm:p-4">
             <div class="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-2xl bg-white shadow-2xl sm:rounded-2xl">

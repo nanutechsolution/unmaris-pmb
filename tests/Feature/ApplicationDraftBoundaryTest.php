@@ -58,7 +58,7 @@ test('starting the form creates a draft without default path wave or program', f
 
     $this->get(route('camaba.dashboard'))
         ->assertOk()
-        ->assertSee('belum memilih program studi')
+        ->assertSee('belum memulai pendaftaran')
         ->assertDontSee($defaultProgram->name);
 });
 

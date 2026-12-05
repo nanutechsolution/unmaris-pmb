@@ -18,5 +18,15 @@ class AdmissionPathSeeder extends Seeder
                 'sort_order' => 1,
             ],
         );
+
+        AdmissionPath::updateOrCreate(
+            ['code' => 'ekstensi'],
+            [
+                'name' => 'Ekstensi',
+                'description' => 'Jalur ekstensi untuk kelas karyawan dengan jadwal perkuliahan khusus.',
+                'is_active' => true,
+                'sort_order' => 2,
+            ],
+        );
     }
 }

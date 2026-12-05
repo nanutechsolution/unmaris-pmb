@@ -3,8 +3,10 @@
 namespace App\Livewire\Admin\Applications;
 
 use App\Enums\ApplicationStatus;
+use App\Models\AdmissionPath;
 use App\Models\AdmissionPeriod;
 use App\Models\Application;
+use App\Models\StudyProgram;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Url;
@@ -25,6 +27,12 @@ class Index extends Component
     #[Url(history: true)]
     public string $period = '';
 
+    #[Url(history: true)]
+    public string $path = '';
+
+    #[Url(history: true)]
+    public string $program = '';
+
     public function mount(): void
     {
         Gate::authorize('applications.viewAny');
@@ -36,14 +44,14 @@ class Index extends Component
 
     public function updating(string $property): void
     {
-        if (in_array($property, ['search', 'status', 'period'], true)) {
+        if (in_array($property, ['search', 'status', 'period', 'path', 'program'], true)) {
             $this->resetPage();
         }
     }
 
     public function clearFilters(): void
     {
-        $this->reset('search', 'status');
+        $this->reset('search', 'status', 'path', 'program');
         $this->period = (string) (AdmissionPeriod::current()?->id ?? '');
         $this->resetPage();
     }
@@ -56,12 +64,16 @@ class Index extends Component
             ->search($this->search)
             ->status($this->status ?: null)
             ->forPeriod($this->period !== '' ? (int) $this->period : null)
+            ->when($this->path !== '', fn ($query) => $query->where('admission_path_id', $this->path))
+            ->when($this->program !== '', fn ($query) => $query->where('study_program_choice_1_id', $this->program))
             ->latest('created_at')
             ->paginate(15);
 
         return view('livewire.admin.applications.index', [
             'applications' => $applications,
             'periods' => AdmissionPeriod::query()->orderByDesc('registration_start')->get(),
+            'paths' => AdmissionPath::query()->orderBy('sort_order')->get(),
+            'programs' => StudyProgram::query()->orderBy('sort_order')->orderBy('name')->get(),
             'statuses' => ApplicationStatus::options(),
         ]);
     }

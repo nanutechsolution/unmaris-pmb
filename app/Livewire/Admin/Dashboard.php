@@ -5,6 +5,7 @@ namespace App\Livewire\Admin;
 use App\Enums\ApplicationStatus;
 use App\Enums\DocumentStatus;
 use App\Enums\PaymentStatus;
+use App\Enums\RegistrationSource;
 use App\Models\ActivityLog;
 use App\Models\AdmissionPeriod;
 use App\Models\Application;
@@ -30,6 +31,7 @@ class Dashboard extends Component
         $canVerifyDocuments = $user->hasPermission(\App\Enums\Permission::DocumentsVerify);
         $canSelect = $user->hasPermission(\App\Enums\Permission::SelectionManage);
         $canViewLogs = $user->hasPermission(\App\Enums\Permission::ActivityView);
+        $canManageReferrals = $user->hasPermission(\App\Enums\Permission::ReferralsManage);
 
         $period = AdmissionPeriod::current();
 
@@ -62,6 +64,19 @@ class Dashboard extends Component
 
         if ($canVerifyPayments) {
             $stats[] = ['label' => 'Pembayaran Pending', 'value' => number_format((clone $payments)->where('status', PaymentStatus::Pending->value)->count(), 0, ',', '.'), 'hint' => 'Bukti transfer menunggu dicek', 'icon' => 'banknotes', 'tone' => 'yellow', 'href' => route('admin.payments.index')];
+            $verifiedTotal = (clone $payments)->where('status', PaymentStatus::Verified->value)->sum('amount');
+            $stats[] = ['label' => 'Pembayaran Terverifikasi', 'value' => 'Rp '.number_format((float) $verifiedTotal, 0, ',', '.'), 'hint' => 'Total biaya pendaftaran terverifikasi', 'icon' => 'banknotes', 'tone' => 'green', 'href' => route('admin.payments.index')];
+            $cashToday = (clone $payments)
+                ->where('status', PaymentStatus::Verified->value)
+                ->whereHas('method', fn ($query) => $query->where('is_cash', true))
+                ->whereDate('verified_at', today());
+            $stats[] = ['label' => 'Tunai Hari Ini', 'value' => 'Rp '.number_format((float) (clone $cashToday)->sum('amount'), 0, ',', '.'), 'hint' => (clone $cashToday)->count().' transaksi tunai hari ini (rekonsiliasi kas)', 'icon' => 'banknotes', 'tone' => 'blue', 'href' => route('admin.payments.index')];
+        }
+
+        $commissionMetrics = null;
+        if ($canManageReferrals) {
+            $commissionMetrics = app(\App\Services\CommissionReportService::class)
+                ->dashboardMetrics($user, $period?->id);
         }
 
         if ($canVerifyDocuments) {
@@ -98,6 +113,57 @@ class Dashboard extends Component
             ? ActivityLog::query()->with(['user', 'application'])->latest('id')->take(10)->get()
             : collect();
 
+        $breakdown = function (string $column, string $relation, string $fallback) use ($applications) {
+            return (clone $applications)
+                ->with($relation)
+                ->selectRaw("{$column}, COUNT(*) as total")
+                ->groupBy($column)
+                ->orderByDesc('total')
+                ->get()
+                ->map(fn ($row) => [
+                    'label' => $row->{$relation}?->name ?? $fallback,
+                    'total' => (int) $row->total,
+                ])
+                ->values();
+        };
+
+        $breakdowns = [
+            'Per Jalur Masuk' => $breakdown('admission_path_id', 'admissionPath', 'Jalur belum dipilih'),
+            'Per Program Studi' => $breakdown('study_program_choice_1_id', 'firstChoice', 'Belum memilih'),
+            'Per Sumber Pendaftaran' => (clone $applications)
+                ->selectRaw('registration_source as bucket, COUNT(*) as total')
+                ->groupBy('registration_source')
+                ->orderByDesc('total')
+                ->get()
+                ->map(fn ($row) => [
+                    'label' => RegistrationSource::labelFor($row->bucket),
+                    'total' => (int) $row->total,
+                ])
+                ->values(),
+            'Per Kategori Pemberi Referensi' => (clone $applications)
+                ->whereNotNull('referral_category_name')
+                ->selectRaw('referral_category_name as bucket, COUNT(*) as total')
+                ->groupBy('referral_category_name')
+                ->orderByDesc('total')
+                ->get()
+                ->map(fn ($row) => ['label' => $row->bucket, 'total' => (int) $row->total])
+                ->values(),
+            'Penerimaan per Metode (Rp)' => collect([
+                ['label' => 'Transfer (bank)', 'total' => (int) (clone $payments)->where('status', PaymentStatus::Verified->value)->whereHas('method', fn ($query) => $query->where('is_cash', false))->sum('amount')],
+                ['label' => 'Tunai (cash)', 'total' => (int) (clone $payments)->where('status', PaymentStatus::Verified->value)->whereHas('method', fn ($query) => $query->where('is_cash', true))->sum('amount')],
+            ])->filter(fn ($row) => $row['total'] > 0)->values(),
+            'Penerimaan per Petugas (Rp)' => (clone $payments)
+                ->with('verifier')
+                ->where('status', PaymentStatus::Verified->value)
+                ->whereNotNull('verified_by')
+                ->selectRaw('verified_by, SUM(amount) as total')
+                ->groupBy('verified_by')
+                ->orderByDesc('total')
+                ->get()
+                ->map(fn ($row) => ['label' => $row->verifier?->name ?? 'Petugas', 'total' => (int) $row->total])
+                ->values(),
+        ];
+
         return view('livewire.admin.dashboard', [
             'period' => $period,
             'stats' => $stats,
@@ -109,6 +175,9 @@ class Dashboard extends Component
             'canVerifyPayments' => $canVerifyPayments,
             'canVerifyDocuments' => $canVerifyDocuments,
             'canViewLogs' => $canViewLogs,
+            'canManageReferrals' => $canManageReferrals,
+            'commissionMetrics' => $commissionMetrics,
+            'breakdowns' => $breakdowns,
         ]);
     }
 }

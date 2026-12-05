@@ -50,7 +50,7 @@
             </div>
         @else
             <x-camaba.card>
-                <x-camaba.stepper :steps="[1 => 'Pribadi', 2 => 'Pendidikan', 3 => 'Keluarga', 4 => 'Pilihan', 5 => 'Ringkasan']" :current="$step" />
+                <x-camaba.stepper :steps="[1 => 'Pribadi', 2 => 'Pendidikan', 3 => 'Keluarga', 4 => 'Ringkasan']" :current="$step" />
             </x-camaba.card>
 
             @if ($errors->any())
@@ -353,65 +353,7 @@
                 </x-camaba.card>
             @elseif ($step === 4)
                 <x-camaba.card>
-                    <h2 class="text-sm font-bold text-slate-900">4. Jalur dan Program Studi</h2>
-                    <div class="mt-4 grid gap-4 sm:grid-cols-2">
-                        <div>
-                            <label class="mb-1.5 block text-xs font-bold uppercase tracking-wide text-slate-500">Gelombang</label>
-                            <select wire:model="admission_wave_id" class="block w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm focus:border-unmaris-blue focus:outline-none focus:ring-1 focus:ring-unmaris-blue @error('admission_wave_id') border-red-500 focus:border-red-500 focus:ring-red-500 @enderror">
-                                <option value="">Tidak memilih gelombang</option>
-                                @foreach ($waves as $wave)
-                                    <option value="{{ $wave->id }}">{{ $wave->name }} ({{ $wave->registration_start->translatedFormat('d M') }} – {{ $wave->registration_end->translatedFormat('d M Y') }})</option>
-                                @endforeach
-                            </select>
-                            @error('admission_wave_id')
-                                <p class="mt-1.5 text-xs font-medium text-red-600">{{ $message }}</p>
-                            @enderror
-                        </div>
-                        <div>
-                            <label class="mb-1.5 block text-xs font-bold uppercase tracking-wide text-slate-500">Jalur Penerimaan <x-camaba.required /></label>
-                            <select wire:model="admission_path_id" class="block w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm focus:border-unmaris-blue focus:outline-none focus:ring-1 focus:ring-unmaris-blue @error('admission_path_id') border-red-500 focus:border-red-500 focus:ring-red-500 @enderror">
-                                <option value="">Pilih jalur</option>
-                                @foreach ($paths as $path)
-                                    <option value="{{ $path->id }}">{{ $path->name }}</option>
-                                @endforeach
-                            </select>
-                            @error('admission_path_id')
-                                <p class="mt-1.5 text-xs font-medium text-red-600">{{ $message }}</p>
-                            @enderror
-                        </div>
-                        <div>
-                            <label class="mb-1.5 block text-xs font-bold uppercase tracking-wide text-slate-500">Pilihan Program Studi 1 <x-camaba.required /></label>
-                            <select wire:model="study_program_choice_1_id" class="block w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm focus:border-unmaris-blue focus:outline-none focus:ring-1 focus:ring-unmaris-blue @error('study_program_choice_1_id') border-red-500 focus:border-red-500 focus:ring-red-500 @enderror">
-                                <option value="">Pilih program studi</option>
-                                @foreach ($programs as $program)
-                                    <option value="{{ $program->id }}">{{ $program->name }} ({{ $program->degree }})</option>
-                                @endforeach
-                            </select>
-                            @error('study_program_choice_1_id')
-                                <p class="mt-1.5 text-xs font-medium text-red-600">{{ $message }}</p>
-                            @enderror
-                        </div>
-                        <div>
-                            <label class="mb-1.5 block text-xs font-bold uppercase tracking-wide text-slate-500">Pilihan Program Studi 2 (opsional)</label>
-                            <select wire:model="study_program_choice_2_id" class="block w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm focus:border-unmaris-blue focus:outline-none focus:ring-1 focus:ring-unmaris-blue @error('study_program_choice_2_id') border-red-500 focus:border-red-500 focus:ring-red-500 @enderror">
-                                <option value="">Tidak memilih</option>
-                                @foreach ($programs as $program)
-                                    <option value="{{ $program->id }}">{{ $program->name }} ({{ $program->degree }})</option>
-                                @endforeach
-                            </select>
-                            @error('study_program_choice_2_id')
-                                <p class="mt-1.5 text-xs font-medium text-red-600">{{ $message }}</p>
-                            @enderror
-                        </div>
-                    </div>
-                    <div class="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-between">
-                        <button type="button" wire:click="goTo(3)" class="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">Kembali</button>
-                        <button type="button" wire:click="saveChoices" wire:loading.attr="disabled" class="inline-flex min-h-[44px] items-center justify-center rounded-lg bg-unmaris-blue px-5 py-2.5 text-sm font-bold text-white hover:bg-blue-900 disabled:opacity-60">Simpan & Lanjut</button>
-                    </div>
-                </x-camaba.card>
-            @else
-                <x-camaba.card>
-                    <h2 class="text-sm font-bold text-slate-900">5. Ringkasan Pendaftaran</h2>
+                    <h2 class="text-sm font-bold text-slate-900">4. Ringkasan Pendaftaran</h2>
                     <div class="mt-4 grid gap-4 sm:grid-cols-2">
                         <div class="rounded-lg bg-slate-50 p-4">
                             <p class="text-xs font-bold uppercase tracking-wide text-slate-400">Data Pribadi</p>
@@ -433,17 +375,20 @@
                             <p class="text-xs text-slate-500">Ibu &middot; {{ $application->family?->mother_occupation ?? '-' }}</p>
                         </div>
                         <div class="rounded-lg bg-slate-50 p-4">
-                            <p class="text-xs font-bold uppercase tracking-wide text-slate-400">Pilihan</p>
+                            <p class="text-xs font-bold uppercase tracking-wide text-slate-400">Pilihan & Pembayaran</p>
                             <p class="mt-2 text-sm font-semibold text-slate-800">{{ $application->firstChoice?->name ?? '-' }}</p>
                             <p class="text-xs text-slate-500">{{ $application->firstChoice?->degree ?? '-' }} &middot; {{ $application->admissionPath?->name ?? '-' }}</p>
                             <p class="mt-1 text-xs text-slate-500">Pilihan 2: {{ $application->secondChoice?->name ?? 'Tidak memilih' }}</p>
+                            <p class="mt-1 text-xs text-slate-500">Biaya pendaftaran: {{ $application->payment ? 'Rp '.number_format((float) $application->payment->amount, 0, ',', '.') : 'Belum diterbitkan' }}</p>
+                            <p class="mt-1 text-xs text-slate-500">Status pembayaran: {{ $application->payment?->status->label() ?? 'Belum ada tagihan' }}</p>
+                            <p class="mt-1 text-xs text-slate-500">Sumber informasi: {{ $application->registrationSourceLabel() }}@if ($application->registration_source_notes) &middot; {{ $application->registration_source_notes }} @endif</p>
                         </div>
                     </div>
 
-                    <x-camaba.alert tone="info" class="mt-4">Langkah berikutnya adalah mengunggah dokumen wajib, lalu mengajukan pendaftaran.</x-camaba.alert>
+                    <x-camaba.alert tone="info" class="mt-4">Langkah berikutnya adalah mengunggah dokumen wajib, lalu mengajukan pendaftaran. Pastikan pembayaran pendaftaran Anda sudah terverifikasi panitia.</x-camaba.alert>
 
                     <div class="mt-5 flex flex-col gap-2 sm:flex-row sm:justify-between">
-                        <button type="button" wire:click="goTo(4)" class="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">Kembali</button>
+                        <button type="button" wire:click="goTo(3)" class="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">Kembali</button>
                         <x-camaba.button href="{{ route('camaba.dokumen') }}" variant="primary">Lanjut ke Dokumen</x-camaba.button>
                     </div>
                 </x-camaba.card>

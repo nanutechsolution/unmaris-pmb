@@ -2,6 +2,7 @@
     $user = auth()->user();
     $canViewApplications = $user->hasPermission(\App\Enums\Permission::ApplicationsViewAny);
     $canVerifyPayments = $user->hasPermission(\App\Enums\Permission::PaymentsVerify);
+    $canManageReferrals = $user->hasPermission(\App\Enums\Permission::ReferralsManage);
     $canVerifyDocuments = $user->hasPermission(\App\Enums\Permission::DocumentsVerify);
     $canManageSelection = $user->hasPermission(\App\Enums\Permission::SelectionManage);
     $canManageExam = $user->hasPermission(\App\Enums\Permission::ExamSchedulesManage);
@@ -48,6 +49,9 @@
         @endif
         @if ($canVerifyDocuments)
             <x-admin.nav-link :href="route('admin.documents.index')" icon="document-check" :active="request()->routeIs('admin.documents.*')">Verifikasi Dokumen</x-admin.nav-link>
+        @endif
+        @if ($canManageReferrals)
+            <x-admin.nav-link :href="route('admin.referrals.index')" icon="banknotes" :active="request()->routeIs('admin.referrals.*')">Referensi & Komisi</x-admin.nav-link>
         @endif
         @if ($canManageSelection)
             <x-admin.nav-link :href="route('admin.selection.index')" icon="target" :active="request()->routeIs('admin.selection.*')">Seleksi & Kelulusan</x-admin.nav-link>

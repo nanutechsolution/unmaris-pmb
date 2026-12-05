@@ -102,24 +102,33 @@
 
             <div class="space-y-4">
                 <x-camaba.card>
-                    <h2 class="text-sm font-bold text-slate-900">Ringkasan Pilihan
+                    <h2 class="text-sm font-bold text-slate-900">Pendaftaran Anda
                         @if ($application->isDraft())
                             <span class="ml-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-700">Draf — belum diajukan</span>
                         @endif
                     </h2>
                     @if ($application->isDraft() && ! $application->hasSelectedFirstChoice())
-                        <p class="mt-3 text-xs leading-relaxed text-slate-600">Anda belum memilih program studi. Pilihan akan tampil di sini setelah Anda memilih dan menyimpannya pada formulir.</p>
-                        <a href="{{ route('camaba.formulir') }}" class="mt-4 inline-flex text-xs font-bold text-unmaris-blue hover:underline">Lengkapi formulir &rarr;</a>
+                        <p class="mt-3 text-xs leading-relaxed text-slate-600">Anda belum memulai pendaftaran. Pilih jalur masuk dan program studi agar tagihan biaya pendaftaran diterbitkan.</p>
+                        <a href="{{ route('camaba.mulai') }}" class="mt-4 inline-flex text-xs font-bold text-unmaris-blue hover:underline">Mulai pendaftaran &rarr;</a>
                     @else
                         <dl class="mt-3 space-y-3 text-sm">
+                            <div><dt class="text-xs text-slate-500">Jalur Masuk</dt><dd class="mt-0.5 font-semibold text-slate-800">{{ $application->admissionPath?->name ?? 'Belum memilih' }}</dd></div>
                             <div><dt class="text-xs text-slate-500">Pilihan 1</dt><dd class="mt-0.5 font-semibold text-slate-800">{{ $application->firstChoice?->name ?? 'Belum memilih' }} ({{ $application->firstChoice?->degree ?? '-' }})</dd></div>
                             <div><dt class="text-xs text-slate-500">Pilihan 2</dt><dd class="mt-0.5 font-semibold text-slate-800">{{ $application->secondChoice?->name ?? 'Tidak memilih' }}</dd></div>
                             <div><dt class="text-xs text-slate-500">Gelombang</dt><dd class="mt-0.5 font-semibold text-slate-800">{{ $application->admissionWave?->name ?? 'Belum memilih' }}</dd></div>
+                            <div><dt class="text-xs text-slate-500">Biaya Pendaftaran</dt><dd class="mt-0.5 font-semibold text-slate-800">{{ $application->payment ? 'Rp '.number_format((float) $application->payment->amount, 0, ',', '.') : 'Tagihan belum dibuat' }}</dd></div>
+                            <div><dt class="text-xs text-slate-500">Sumber Informasi</dt><dd class="mt-0.5 font-semibold text-slate-800">{{ $application->registrationSourceLabel() }}@if ($application->registration_source_notes) &middot; {{ $application->registration_source_notes }} @endif</dd></div>
                         </dl>
                         @if ($application->isDraft())
-                            <p class="mt-3 text-xs leading-relaxed text-slate-500">Pilihan ini masih berupa draf dan belum dikirim. Pendaftaran baru dianggap final setelah Anda mengajukannya.</p>
+                            <p class="mt-3 text-xs leading-relaxed text-slate-500">Pendaftaran ini masih berupa draf dan belum dikirim. Pendaftaran baru dianggap final setelah Anda mengajukannya.</p>
+                            @if ($application->payment?->status->value !== 'verified')
+                                <a href="{{ route('camaba.pembayaran') }}" class="mt-4 inline-flex text-xs font-bold text-unmaris-blue hover:underline">Lanjutkan pembayaran &rarr;</a>
+                            @else
+                                <a href="{{ route('camaba.formulir') }}" class="mt-4 inline-flex text-xs font-bold text-unmaris-blue hover:underline">Lanjutkan formulir &rarr;</a>
+                            @endif
+                        @else
+                            <a href="{{ route('camaba.formulir') }}" class="mt-4 inline-flex text-xs font-bold text-unmaris-blue hover:underline">Lihat formulir &rarr;</a>
                         @endif
-                        <a href="{{ route('camaba.formulir') }}" class="mt-4 inline-flex text-xs font-bold text-unmaris-blue hover:underline">{{ $application->isDraft() ? 'Lanjutkan formulir' : 'Lihat formulir' }} &rarr;</a>
                     @endif
                 </x-camaba.card>
 

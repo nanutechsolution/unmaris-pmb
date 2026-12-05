@@ -5,7 +5,9 @@ namespace App\Livewire\Admin\Applications;
 use App\Enums\ApplicationStatus;
 use App\Livewire\Concerns\ThrottlesActions;
 use App\Models\Application;
+use App\Models\ReferralCategory;
 use App\Services\ApplicationService;
+use App\Services\PaymentService;
 use App\Services\WorkflowService;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Layout;
@@ -27,11 +29,172 @@ class Show extends Component
     /** @var array<string, mixed> */
     public array $correctionForm = [];
 
+    // Internal referrer form (officer-recorded only).
+    public string $referrerName = '';
+
+    public ?int $referralCategoryId = null;
+
+    public string $referrerIdentity = '';
+
+    public string $referrerInternalId = '';
+
+    public string $referrerNotes = '';
+
+    public bool $referrerVerified = false;
+
+    public bool $showClearReferrer = false;
+
+    public string $clearReferrerReason = '';
+
+    // Cash payment form.
+    public string $cashPaidAt = '';
+
+    public string $cashNotes = '';
+
+    public bool $showCashCancel = false;
+
+    public string $cashCancelReason = '';
+
     public function mount(Application $application): void
     {
         Gate::authorize('view', $application);
 
         $this->application = $application->load($this->relations());
+        $this->fillReferrerForm();
+        $this->cashPaidAt = now()->format('Y-m-d\TH:i');
+    }
+
+    private function fillReferrerForm(): void
+    {
+        $this->referrerName = (string) ($this->application->referrer_name ?? '');
+        $this->referralCategoryId = $this->application->referral_category_id;
+        $this->referrerIdentity = (string) ($this->application->referrer_identity ?? '');
+        $this->referrerInternalId = (string) ($this->application->referrer_internal_id ?? '');
+        $this->referrerNotes = (string) ($this->application->referrer_notes ?? '');
+        $this->referrerVerified = $this->application->referrer_verified_at !== null;
+    }
+
+    public function saveReferrer(ApplicationService $service): void
+    {
+        Gate::authorize('verify', $this->application);
+
+        $this->validate([
+            'referrerName' => ['required', 'string', 'max:255'],
+            'referralCategoryId' => ['required', \Illuminate\Validation\Rule::exists('referral_categories', 'id')->where('is_active', true)],
+            'referrerIdentity' => ['nullable', 'string', 'max:100'],
+            'referrerInternalId' => ['nullable', 'string', 'max:100'],
+            'referrerNotes' => ['nullable', 'string', 'max:500'],
+        ], [
+            'referrerName.required' => 'Nama pemberi referensi wajib diisi.',
+            'referralCategoryId.required' => 'Kategori pemberi referensi wajib dipilih.',
+        ]);
+
+        try {
+            $service->recordReferrer($this->application, [
+                'referrer_name' => $this->referrerName,
+                'referral_category_id' => $this->referralCategoryId,
+                'referrer_identity' => $this->referrerIdentity,
+                'referrer_internal_id' => $this->referrerInternalId,
+                'referrer_notes' => $this->referrerNotes,
+                'referrer_verified' => $this->referrerVerified,
+            ], auth()->user());
+            session()->flash('status', 'Pemberi referensi berhasil dicatat.');
+        } catch (\RuntimeException $exception) {
+            $this->addError('referrer', $exception->getMessage());
+
+            return;
+        }
+
+        $this->reloadApplication();
+        $this->fillReferrerForm();
+    }
+
+    public function clearReferrer(ApplicationService $service): void
+    {
+        Gate::authorize('verify', $this->application);
+
+        $this->validate([
+            'clearReferrerReason' => ['required', 'string', 'max:500'],
+        ], [
+            'clearReferrerReason.required' => 'Alasan penghapusan referensi wajib diisi.',
+        ]);
+
+        try {
+            $service->clearReferrer($this->application, auth()->user(), $this->clearReferrerReason);
+            session()->flash('status', 'Pemberi referensi dihapus.');
+        } catch (\RuntimeException $exception) {
+            $this->addError('referrer', $exception->getMessage());
+
+            return;
+        }
+
+        $this->showClearReferrer = false;
+        $this->clearReferrerReason = '';
+        $this->reloadApplication();
+        $this->fillReferrerForm();
+    }
+
+    public function recordCash(PaymentService $service): void
+    {
+        $payment = $this->application->payment;
+        if (! $payment) {
+            $this->addError('cash', 'Tagihan pembayaran belum tersedia untuk pendaftar ini.');
+
+            return;
+        }
+
+        Gate::authorize('verify', $payment);
+
+        $this->validate([
+            'cashPaidAt' => ['required', 'date'],
+            'cashNotes' => ['nullable', 'string', 'max:500'],
+        ], [
+            'cashPaidAt.required' => 'Waktu pembayaran tunai wajib diisi.',
+        ]);
+
+        try {
+            $recorded = $service->recordCash($payment, auth()->user(), [
+                'paid_at' => $this->cashPaidAt,
+                'notes' => $this->cashNotes ?: null,
+            ]);
+            session()->flash('status', 'Pembayaran tunai tercatat lunas. Kuitansi '.$recorded->receipt_number.' diterbitkan.');
+        } catch (\RuntimeException $exception) {
+            $this->addError('cash', $exception->getMessage());
+
+            return;
+        }
+
+        $this->cashNotes = '';
+        $this->reloadApplication();
+    }
+
+    public function cancelCash(PaymentService $service): void
+    {
+        $payment = $this->application->payment;
+        if (! $payment) {
+            return;
+        }
+
+        Gate::authorize('verify', $payment);
+
+        $this->validate([
+            'cashCancelReason' => ['required', 'string', 'max:500'],
+        ], [
+            'cashCancelReason.required' => 'Alasan pembatalan pembayaran tunai wajib diisi.',
+        ]);
+
+        try {
+            $service->cancelCashPayment($payment, auth()->user(), $this->cashCancelReason);
+            session()->flash('status', 'Pembayaran tunai dibatalkan dan tercatat di audit log.');
+        } catch (\RuntimeException $exception) {
+            $this->addError('cash', $exception->getMessage());
+
+            return;
+        }
+
+        $this->showCashCancel = false;
+        $this->cashCancelReason = '';
+        $this->reloadApplication();
     }
 
     public function syncVerification(WorkflowService $workflow): void
@@ -124,6 +287,10 @@ class Show extends Component
                 || $user->hasPermission(\App\Enums\Permission::ApplicationsViewSensitive),
             'canSelect' => $user->hasPermission(\App\Enums\Permission::SelectionManage),
             'canVerifyPayments' => $user->hasPermission(\App\Enums\Permission::PaymentsVerify),
+            'referralCategories' => ReferralCategory::query()
+                ->where(fn ($query) => $query->where('is_active', true)
+                    ->orWhere('id', $this->application->referral_category_id))
+                ->orderBy('sort_order')->orderBy('name')->get(),
             'canVerifyDocuments' => $user->hasPermission(\App\Enums\Permission::DocumentsVerify),
             'progress' => $this->application->progress(),
             'correctionSectionLabels' => $this->correctionSectionLabels(),
@@ -179,6 +346,10 @@ class Show extends Component
             'admissionPeriod.academicYear',
             'admissionPath',
             'admissionWave',
+            'referralCategory',
+            'referrerRecorder',
+            'referrerVerifier',
+            'referralCommission',
             'firstChoice',
             'secondChoice',
             'acceptedProgram',

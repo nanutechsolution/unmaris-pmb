@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Enums\RegistrationSource;
 use Illuminate\Validation\Rule;
 
 class ApplicationRules
@@ -109,6 +110,8 @@ class ApplicationRules
             'mother_occupation.required' => 'Pekerjaan ibu wajib diisi.',
             'admission_path_id.required' => 'Jalur penerimaan wajib dipilih.',
             'study_program_choice_1_id.required' => 'Pilihan program studi pertama wajib dipilih.',
+            'registration_source.required' => 'Sumber informasi wajib dipilih.',
+            'registration_source_notes.required' => 'Keterangan sumber informasi wajib diisi untuk pilihan Lainnya.',
         ];
     }
 
@@ -157,6 +160,36 @@ class ApplicationRules
             'admission_wave_id' => 'Gelombang',
             'study_program_choice_1_id' => 'Pilihan program studi pertama',
             'study_program_choice_2_id' => 'Pilihan program studi kedua',
+            'registration_source' => 'Sumber informasi',
+            'registration_source_notes' => 'Keterangan sumber informasi',
+            'referrer_name' => 'Nama pemberi referensi',
+            'referral_category_id' => 'Kategori pemberi referensi',
+            'referrer_identity' => 'Nomor kontak pemberi referensi',
+            'referrer_internal_id' => 'Identitas internal pemberi referensi (NIM/NIP)',
+            'referrer_notes' => 'Catatan referensi',
+        ];
+    }
+
+    /**
+     * Stage-2 rules: path/programs plus registration source and referrer.
+     * Availability of the chosen programs on the path is additionally
+     * enforced in ApplicationService::startApplication().
+     *
+     * @return array<string, mixed>
+     */
+    public static function start(int $periodId, ?string $source = null): array
+    {
+        return [
+            'admission_path_id' => ['required', Rule::exists('admission_paths', 'id')->where('is_active', true)],
+            'admission_wave_id' => ['nullable', Rule::exists('admission_waves', 'id')->where('admission_period_id', $periodId)],
+            'study_program_choice_1_id' => ['required', Rule::exists('study_programs', 'id')->where('is_active', true)],
+            'study_program_choice_2_id' => ['nullable', 'different:study_program_choice_1_id', Rule::exists('study_programs', 'id')->where('is_active', true)],
+            'registration_source' => ['required', Rule::in(collect(RegistrationSource::cases())->pluck('value')->all())],
+            'registration_source_notes' => [
+                $source === RegistrationSource::Lainnya->value ? 'required' : 'nullable',
+                'string',
+                'max:500',
+            ],
         ];
     }
 }

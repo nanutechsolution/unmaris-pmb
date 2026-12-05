@@ -13,6 +13,8 @@ class Payment extends Model
         'application_id',
         'active_submission_id',
         'invoice_number',
+        'receipt_number',
+        'receipt_issued_at',
         'amount',
         'payment_method_id',
         'proof_path',
@@ -28,6 +30,7 @@ class Payment extends Model
         'amount' => 'decimal:2',
         'paid_at' => 'date',
         'verified_at' => 'datetime',
+        'receipt_issued_at' => 'datetime',
     ];
 
     public function application(): BelongsTo

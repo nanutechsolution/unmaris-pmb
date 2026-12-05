@@ -37,6 +37,7 @@ final class AccessCatalog
                 Permission::PaymentsView,
                 Permission::PaymentsVerify,
                 Permission::PaymentsReject,
+                Permission::ReferralsManage,
             ],
             'Seleksi' => [
                 Permission::SelectionView,
@@ -182,6 +183,7 @@ final class AccessCatalog
                     Permission::PaymentsView,
                     Permission::PaymentsVerify,
                     Permission::PaymentsReject,
+                    Permission::ReferralsManage,
                     Permission::SelectionView,
                     Permission::SelectionAssess,
                     Permission::SelectionManage,
@@ -240,6 +242,7 @@ final class AccessCatalog
                     Permission::PaymentsView,
                     Permission::PaymentsVerify,
                     Permission::PaymentsReject,
+                    Permission::ReferralsManage,
                     Permission::AssignmentsView,
                 ),
                 'system' => false,

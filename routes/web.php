@@ -3,6 +3,7 @@
 use App\Http\Controllers\ActiveRoleController;
 use App\Http\Controllers\CommitteeDecreeController;
 use App\Http\Controllers\ExamCardController;
+use App\Http\Controllers\PaymentReceiptController;
 use App\Http\Controllers\PrivateFileController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\PublicController;
@@ -24,6 +25,13 @@ use App\Livewire\Admin\Master\ProgramManager;
 use App\Livewire\Admin\Master\RequirementManager;
 use App\Livewire\Admin\Payments\VerificationQueue as PaymentQueue;
 use App\Livewire\Admin\Permissions\Index as PermissionsIndex;
+use App\Livewire\Admin\Referrals\Index as ReferralsIndex;
+use App\Livewire\Admin\Referrals\LegacyMapping;
+use App\Livewire\Admin\Referrals\PayoutCreate;
+use App\Livewire\Admin\Referrals\Payouts;
+use App\Livewire\Admin\Referrals\PayoutShow;
+use App\Livewire\Admin\Referrals\Reconciliation;
+use App\Livewire\Admin\Referrals\Reports;
 use App\Livewire\Admin\Roles\Index as RolesIndex;
 use App\Livewire\Admin\Selection\Index as SelectionIndex;
 use App\Livewire\Admin\Settings\Index as SettingsIndex;
@@ -33,6 +41,7 @@ use App\Livewire\Camaba\Documents as CamabaDocuments;
 use App\Livewire\Camaba\ExamSchedule as CamabaExamSchedule;
 use App\Livewire\Camaba\Payment as CamabaPayment;
 use App\Livewire\Camaba\Result as CamabaResult;
+use App\Livewire\Camaba\Start as CamabaStart;
 use App\Livewire\Camaba\Wizard as CamabaWizard;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
@@ -75,9 +84,11 @@ Route::middleware(['auth', 'verified', 'active', 'applicant'])
     ->name('camaba.')
     ->group(function () {
         Route::get('/dashboard', CamabaDashboard::class)->name('dashboard');
+        Route::get('/mulai', CamabaStart::class)->name('mulai');
         Route::get('/formulir', CamabaWizard::class)->name('formulir');
         Route::get('/dokumen', CamabaDocuments::class)->name('dokumen');
         Route::get('/pembayaran', CamabaPayment::class)->name('pembayaran');
+        Route::get('/pembayaran/{payment}/kuitansi', PaymentReceiptController::class)->name('pembayaran.receipt');
         Route::get('/jadwal-ujian', CamabaExamSchedule::class)->name('exam-schedule');
         Route::get('/jadwal-ujian/{participant}/kartu', ExamCardController::class)->name('exam-card');
         Route::get('/hasil', CamabaResult::class)->name('hasil');
@@ -102,6 +113,26 @@ Route::middleware(['auth', 'verified', 'active', 'staff'])
             ->middleware('permission:applications.view')->name('applications.show');
         Route::get('/verifikasi-pembayaran', PaymentQueue::class)
             ->middleware('permission:payments.view')->name('payments.index');
+        Route::get('/referensi-komisi', ReferralsIndex::class)
+            ->middleware('permission:referrals.manage')->name('referrals.index');
+        Route::get('/referensi-komisi/pemetaan-referer', LegacyMapping::class)
+            ->middleware('permission:referrals.manage')->name('referrals.mapping');
+        Route::get('/referensi-komisi/laporan', Reports::class)
+            ->middleware('permission:referrals.manage')->name('referrals.reports');
+        Route::get('/referensi-komisi/laporan/ekspor', \App\Http\Controllers\CommissionReportExportController::class)
+            ->middleware('permission:referrals.manage')->name('referrals.reports.export');
+        Route::get('/referensi-komisi/rekonsiliasi', Reconciliation::class)
+            ->middleware('permission:referrals.manage')->name('referrals.reconciliation');
+        Route::get('/referensi-komisi/pembayaran/{payout}/bukti', [PrivateFileController::class, 'payoutProof'])
+            ->middleware('permission:referrals.manage')->name('referrals.payouts.proof');
+        Route::get('/referensi-komisi/pembayaran', Payouts::class)
+            ->middleware('permission:referrals.manage')->name('referrals.payouts');
+        Route::get('/referensi-komisi/pembayaran/buat', PayoutCreate::class)
+            ->middleware('permission:referrals.manage')->name('referrals.payouts.create');
+        Route::get('/referensi-komisi/pembayaran/{payout}', PayoutShow::class)
+            ->middleware('permission:referrals.manage')->name('referrals.payouts.show');
+        Route::get('/pembayaran/{payment}/kuitansi', PaymentReceiptController::class)
+            ->middleware('permission:payments.view')->name('payments.receipt');
         Route::get('/verifikasi-dokumen', VerificationQueue::class)
             ->middleware('permission:documents.view')->name('documents.index');
 

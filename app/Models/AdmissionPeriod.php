@@ -62,6 +62,11 @@ class AdmissionPeriod extends Model
         return $this->hasMany(Application::class);
     }
 
+    public function pathPrograms(): HasMany
+    {
+        return $this->hasMany(AdmissionPathProgram::class);
+    }
+
     public function scopeOpen(Builder $query): Builder
     {
         return $query->where('is_active', true)

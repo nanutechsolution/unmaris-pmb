@@ -4,7 +4,9 @@ namespace App\Livewire\Admin\Master;
 
 use App\Models\AdmissionFee;
 use App\Models\AdmissionPath;
+use App\Models\AdmissionPathProgram;
 use App\Models\AdmissionPeriod;
+use App\Models\StudyProgram;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
@@ -25,6 +27,11 @@ class PathManager extends Component
     /** @var array<int|string, mixed> */
     public array $feeForm = [];
 
+    public ?int $availabilityPeriodId = null;
+
+    /** @var array<int, array<int, bool>> pathId => [programId => available] */
+    public array $programAvailability = [];
+
     public function mount(): void
     {
         Gate::authorize('master.manage');
@@ -32,13 +39,72 @@ class PathManager extends Component
 
         $this->feePeriodId = AdmissionPeriod::current()?->id
             ?? AdmissionPeriod::query()->orderByDesc('registration_start')->value('id');
+        $this->availabilityPeriodId = $this->feePeriodId;
         $this->loadFees();
+        $this->loadAvailability();
     }
 
     public function selectFeePeriod(int $periodId): void
     {
         $this->feePeriodId = $periodId;
         $this->loadFees();
+    }
+
+    public function updatedFeePeriodId($value): void
+    {
+        $this->availabilityPeriodId = $value ? (int) $value : null;
+        $this->loadFees();
+        $this->loadAvailability();
+    }
+
+    public function updatedAvailabilityPeriodId($value): void
+    {
+        $this->loadAvailability();
+    }
+
+    private function loadAvailability(): void
+    {
+        $this->programAvailability = [];
+
+        if (! $this->availabilityPeriodId) {
+            return;
+        }
+
+        foreach (AdmissionPathProgram::query()
+            ->where('admission_period_id', $this->availabilityPeriodId)
+            ->get() as $row) {
+            $this->programAvailability[$row->admission_path_id][$row->study_program_id] = (bool) $row->is_active;
+        }
+    }
+
+    public function toggleProgram(int $pathId, int $programId): void
+    {
+        Gate::authorize('master.manage');
+
+        $periodId = $this->availabilityPeriodId ?? $this->feePeriodId;
+        if (! $periodId) {
+            session()->flash('status', 'Pilih periode terlebih dahulu.');
+
+            return;
+        }
+
+        $row = AdmissionPathProgram::query()
+            ->where('admission_period_id', $periodId)
+            ->where('admission_path_id', $pathId)
+            ->where('study_program_id', $programId)
+            ->first();
+
+        AdmissionPathProgram::updateOrCreate(
+            [
+                'admission_period_id' => $periodId,
+                'admission_path_id' => $pathId,
+                'study_program_id' => $programId,
+            ],
+            ['is_active' => ! ($row?->is_active ?? false)],
+        );
+
+        $this->loadAvailability();
+        session()->flash('status', 'Ketersediaan program studi pada jalur berhasil diperbarui.');
     }
 
     private function loadFees(): void
@@ -190,6 +256,7 @@ class PathManager extends Component
         return view('livewire.admin.master.path-manager', [
             'paths' => AdmissionPath::query()->withCount('fees')->orderBy('sort_order')->get(),
             'periods' => AdmissionPeriod::query()->orderByDesc('registration_start')->get(),
+            'programs' => StudyProgram::query()->active()->orderBy('sort_order')->orderBy('name')->get(),
         ]);
     }
 }

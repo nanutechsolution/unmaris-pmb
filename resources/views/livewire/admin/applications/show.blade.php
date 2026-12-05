@@ -71,6 +71,7 @@
                 <dl class="grid gap-4 sm:grid-cols-2">
                     <div><dt class="adm-eyebrow">Jalur</dt><dd class="mt-1 text-sm font-semibold text-slate-900">{{ $application->admissionPath?->name ?? '-' }}</dd></div>
                     <div><dt class="adm-eyebrow">Gelombang</dt><dd class="mt-1 text-sm text-slate-700">{{ $application->admissionWave?->name ?? '-' }}</dd></div>
+                    <div><dt class="adm-eyebrow">Sumber Informasi</dt><dd class="mt-1 text-sm text-slate-700">{{ $application->registrationSourceLabel() }}@if ($application->registration_source_notes) &middot; {{ $application->registration_source_notes }} @endif</dd></div>
                     <div><dt class="adm-eyebrow">Pilihan 1</dt><dd class="mt-1 text-sm font-semibold text-slate-900">{{ $application->firstChoice?->label() ?? '-' }}</dd></div>
                     <div><dt class="adm-eyebrow">Pilihan 2</dt><dd class="mt-1 text-sm text-slate-700">{{ $application->secondChoice?->label() ?? 'Tidak memilih' }}</dd></div>
                     @if ($application->acceptedProgram)
@@ -80,6 +81,81 @@
                         </div>
                     @endif
                 </dl>
+            </x-admin.card>
+
+            <x-admin.card title="Referensi Internal" subtitle="Diisi petugas PMB bila pendaftar dibawa/direkomendasikan seseorang. Calon mahasiswa tidak mengisi data ini.">
+                @if ($application->hasReferrer())
+                    <dl class="grid gap-3 text-sm sm:grid-cols-2">
+                        <div><dt class="adm-eyebrow">Nama Pemberi Referensi</dt><dd class="mt-1 font-semibold text-slate-800">{{ $application->referrer_name }}</dd></div>
+                        <div><dt class="adm-eyebrow">Kategori</dt><dd class="mt-1 text-slate-700">{{ $application->referral_category_name ?? $application->referralCategory?->name ?? '-' }}</dd></div>
+                        <div><dt class="adm-eyebrow">Nomor Kontak</dt><dd class="mt-1 text-slate-700">{{ $application->referrer_identity ?? '-' }}</dd></div>
+                        <div><dt class="adm-eyebrow">Identitas Internal (NIM/NIP)</dt><dd class="mt-1 text-slate-700">{{ $application->referrer_internal_id ?? '-' }}</dd></div>
+                        <div><dt class="adm-eyebrow">Dicatat Oleh</dt><dd class="mt-1 text-slate-700">{{ $application->referrerRecorder?->name ?? '-' }}@if ($application->referrer_recorded_at) &middot; {{ $application->referrer_recorded_at->translatedFormat('d M Y H:i') }} @endif</dd></div>
+                        <div><dt class="adm-eyebrow">Status Verifikasi Referensi</dt><dd class="mt-1">@if ($application->referrer_verified_at)<x-admin.badge tone="green" dot>Terverifikasi oleh {{ $application->referrerVerifier?->name ?? '-' }}</x-admin.badge>@else<x-admin.badge tone="amber" dot>Belum terverifikasi</x-admin.badge>@endif</dd></div>
+                        @if ($application->referrer_notes)
+                            <div class="sm:col-span-2"><dt class="adm-eyebrow">Catatan</dt><dd class="mt-1 text-slate-700">{{ $application->referrer_notes }}</dd></div>
+                        @endif
+                        @if ($application->referralCommission)
+                            <div class="sm:col-span-2"><dt class="adm-eyebrow">Komisi Referensi</dt><dd class="mt-1 text-slate-700">Rp {{ number_format((float) $application->referralCommission->amount, 0, ',', '.') }} &middot; {{ $application->referralCommission->status->label() }} <a href="{{ route('admin.referrals.index') }}" class="ml-1 font-semibold text-unmaris-blue hover:underline">Kelola di Referensi & Komisi &rarr;</a></dd></div>
+                        @endif
+                    </dl>
+                @else
+                    <p class="text-sm text-slate-500">Belum ada pemberi referensi tercatat untuk pendaftar ini.</p>
+                @endif
+
+                @if ($canVerify)
+                    @error('referrer') <x-admin.alert type="warning" class="mt-4">{{ $message }}</x-admin.alert> @enderror
+                    <div class="mt-5 border-t border-slate-100 pt-4">
+                        <p class="text-[11px] font-bold uppercase tracking-wide text-slate-400">{{ $application->hasReferrer() ? 'Koreksi Referensi' : 'Catat Pemberi Referensi' }}</p>
+                        <div class="mt-3 grid gap-3 sm:grid-cols-2">
+                            <div>
+                                <label class="adm-label" for="referrer-name">Nama Pemberi Referensi</label>
+                                <input id="referrer-name" type="text" wire:model="referrerName" class="adm-input">
+                                @error('referrerName') <span class="adm-error">{{ $message }}</span> @enderror
+                            </div>
+                            <div>
+                                <label class="adm-label" for="referral-category">Kategori Pemberi Referensi</label>
+                                <select id="referral-category" wire:model="referralCategoryId" class="adm-select">
+                                    <option value="">Pilih kategori</option>
+                                    @foreach ($referralCategories as $category)
+                                        <option value="{{ $category->id }}">{{ $category->name }}</option>
+                                    @endforeach
+                                </select>
+                                @error('referralCategoryId') <span class="adm-error">{{ $message }}</span> @enderror
+                            </div>
+                            <div>
+                                <label class="adm-label" for="referrer-identity">Nomor Kontak (opsional)</label>
+                                <input id="referrer-identity" type="text" wire:model="referrerIdentity" class="adm-input" placeholder="Contoh: 0812xxxxxxx">
+                            </div>
+                            <div>
+                                <label class="adm-label" for="referrer-internal-id">Identitas Internal / NIM / NIP (opsional)</label>
+                                <input id="referrer-internal-id" type="text" wire:model="referrerInternalId" class="adm-input">
+                            </div>
+                            <div class="sm:col-span-2">
+                                <label class="adm-label" for="referrer-notes">Catatan (opsional)</label>
+                                <input id="referrer-notes" type="text" wire:model="referrerNotes" class="adm-input">
+                            </div>
+                            <label class="flex items-center gap-2 text-sm text-slate-700 sm:col-span-2">
+                                <input type="checkbox" wire:model="referrerVerified" class="adm-checkbox">
+                                Referensi sudah diverifikasi petugas
+                            </label>
+                        </div>
+                        <div class="mt-3 flex flex-wrap gap-2">
+                            <button type="button" wire:click="saveReferrer" wire:loading.attr="disabled" class="adm-btn-primary adm-btn-sm">Simpan Referensi</button>
+                            @if ($application->hasReferrer() && $application->referralCommission?->status->value !== 'paid')
+                                <button type="button" wire:click="$toggle('showClearReferrer')" class="adm-btn-danger-soft adm-btn-sm">Hapus Referensi</button>
+                            @endif
+                        </div>
+                        @if ($showClearReferrer)
+                            <div class="mt-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3">
+                                <label class="adm-label" for="clear-referrer-reason">Alasan Penghapusan Referensi</label>
+                                <input id="clear-referrer-reason" type="text" wire:model="clearReferrerReason" class="adm-input mt-1" placeholder="Wajib diisi dan tercatat di audit log">
+                                @error('clearReferrerReason') <span class="adm-error">{{ $message }}</span> @enderror
+                                <button type="button" wire:click="clearReferrer" wire:confirm="Hapus referensi ini? Komisi yang belum dibayar akan ikut dibatalkan." class="adm-btn-danger adm-btn-sm mt-2">Konfirmasi Hapus</button>
+                            </div>
+                        @endif
+                    </div>
+                @endif
             </x-admin.card>
 
             <x-admin.card title="Dokumen Pendaftaran" subtitle="Berkas disimpan privat dan hanya dapat diakses petugas berwenang." :padding="false">
@@ -166,6 +242,9 @@
                     @if ($application->payment)
                         <dl class="space-y-2 text-sm">
                             <div class="flex justify-between gap-3"><dt class="text-slate-500">Invoice</dt><dd class="font-mono text-xs font-semibold">{{ $application->payment->invoice_number }}</dd></div>
+                            @if ($application->payment->receipt_number)
+                                <div class="flex justify-between gap-3"><dt class="text-slate-500">No. Kuitansi</dt><dd class="font-mono text-xs font-semibold">{{ $application->payment->receipt_number }}</dd></div>
+                            @endif
                             <div class="flex justify-between gap-3"><dt class="text-slate-500">Nominal</dt><dd class="font-bold">Rp {{ number_format((float) $application->payment->amount, 0, ',', '.') }}</dd></div>
                             <div class="flex justify-between gap-3"><dt class="text-slate-500">Status</dt><dd><x-admin.badge :tone="$application->payment->status->tone()" dot>{{ $application->payment->status->label() }}</x-admin.badge></dd></div>
                             <div class="flex justify-between gap-3"><dt class="text-slate-500">Tanggal bayar</dt><dd>{{ $application->payment->paid_at?->translatedFormat('d M Y') ?? '-' }}</dd></div>
@@ -214,11 +293,48 @@
                                 @if ($application->payment->hasProof())
                                     <a href="{{ route('files.payment', $application->payment) }}" target="_blank" rel="noopener" class="adm-btn-secondary adm-btn-sm">Lihat bukti</a>
                                 @endif
+                                @if ($application->payment->status->value === 'verified' && $application->payment->receipt_number)
+                                    <a href="{{ route('admin.payments.receipt', $application->payment) }}" target="_blank" rel="noopener" class="adm-btn-secondary adm-btn-sm">Unduh Kuitansi</a>
+                                @endif
                                 <a href="{{ route('admin.payments.index', ['search' => $application->payment->invoice_number]) }}" class="adm-btn-ghost adm-btn-sm">Antrean pembayaran</a>
                             </div>
+
+                            @if (in_array($application->payment->status->value, ['unpaid', 'rejected']))
+                                <div class="mt-4 border-t border-slate-100 pt-4">
+                                    <p class="text-[11px] font-bold uppercase tracking-wide text-slate-400">Catat Pembayaran Tunai</p>
+                                    <p class="mt-1 text-xs text-slate-500">Nominal mengikuti tagihan resmi: <strong>Rp {{ number_format((float) $application->payment->amount, 0, ',', '.') }}</strong>. Pencatatan langsung melunaskan tagihan dan menerbitkan kuitansi.</p>
+                                    @error('cash') <x-admin.alert type="warning" class="mt-2">{{ $message }}</x-admin.alert> @enderror
+                                    <div class="mt-3 grid gap-3">
+                                        <div>
+                                            <label class="adm-label" for="cash-paid-at">Waktu Pembayaran Tunai</label>
+                                            <input id="cash-paid-at" type="datetime-local" wire:model="cashPaidAt" class="adm-input">
+                                            @error('cashPaidAt') <span class="adm-error">{{ $message }}</span> @enderror
+                                        </div>
+                                        <div>
+                                            <label class="adm-label" for="cash-notes">Catatan (opsional)</label>
+                                            <input id="cash-notes" type="text" wire:model="cashNotes" class="adm-input" placeholder="Contoh: diterima di sekretariat PMB">
+                                        </div>
+                                    </div>
+                                    <button type="button" wire:click="recordCash" wire:loading.attr="disabled"
+                                            wire:confirm="Catat pembayaran tunai sebesar Rp {{ number_format((float) $application->payment->amount, 0, ',', '.') }}? Tagihan akan menjadi lunas dan kuitansi diterbitkan."
+                                            class="adm-btn-primary adm-btn-sm mt-3">Catat & Lunaskan Tunai</button>
+                                </div>
+                            @elseif ($application->payment->status->value === 'verified' && $application->payment->method?->is_cash)
+                                <div class="mt-4 border-t border-slate-100 pt-4">
+                                    <button type="button" wire:click="$toggle('showCashCancel')" class="adm-btn-danger-soft adm-btn-sm">Batalkan Pembayaran Tunai</button>
+                                    @if ($showCashCancel)
+                                        <div class="mt-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3">
+                                            <label class="adm-label" for="cash-cancel-reason">Alasan Pembatalan</label>
+                                            <input id="cash-cancel-reason" type="text" wire:model="cashCancelReason" class="adm-input mt-1" placeholder="Wajib diisi dan tercatat di audit log">
+                                            @error('cashCancelReason') <span class="adm-error">{{ $message }}</span> @enderror
+                                            <button type="button" wire:click="cancelCash" wire:confirm="Batalkan pembayaran tunai ini? Status tagihan kembali belum dibayar." class="adm-btn-danger adm-btn-sm mt-2">Konfirmasi Pembatalan</button>
+                                        </div>
+                                    @endif
+                                </div>
+                            @endif
                         @endif
                     @else
-                        <p class="text-sm text-slate-500">Tagihan dibuat setelah pendaftaran diajukan.</p>
+                        <p class="text-sm text-slate-500">Tagihan dibuat setelah calon mahasiswa mengonfirmasi jalur dan program studi pada tahap Mulai Pendaftaran.</p>
                     @endif
                 </x-admin.card>
 

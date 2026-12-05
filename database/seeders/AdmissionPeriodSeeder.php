@@ -67,7 +67,9 @@ class AdmissionPeriodSeeder extends Seeder
                 'admission_period_id' => $period->id,
                 'admission_path_id' => $path->id,
             ]);
-            $fee->amount = $amount;
+            // Jalur Ekstensi (kelas karyawan) dikenai biaya lebih tinggi;
+            // nominal tetap dapat diubah admin lewat master Jalur & Biaya.
+            $fee->amount = $path->code === 'ekstensi' ? 300000 : $amount;
             if (! $fee->exists) {
                 $fee->is_active = true;
             }

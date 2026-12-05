@@ -40,6 +40,11 @@ class StudyProgram extends Model
         return $this->hasMany(Application::class, 'accepted_study_program_id');
     }
 
+    public function pathPrograms(): HasMany
+    {
+        return $this->hasMany(AdmissionPathProgram::class);
+    }
+
     public function scopeActive(Builder $query): Builder
     {
         return $query->where('is_active', true);

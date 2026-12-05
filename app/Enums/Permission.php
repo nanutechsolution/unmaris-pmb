@@ -22,6 +22,9 @@ enum Permission: string
     case PaymentsVerify = 'payments.verify';
     case PaymentsReject = 'payments.reject';
 
+    // Referensi & komisi
+    case ReferralsManage = 'referrals.manage';
+
     // Seleksi
     case SelectionView = 'selection.view';
     case SelectionManage = 'selection.manage';
@@ -73,6 +76,7 @@ enum Permission: string
             self::PaymentsView => 'Melihat data pembayaran',
             self::PaymentsVerify => 'Memverifikasi pembayaran',
             self::PaymentsReject => 'Menolak pembayaran',
+            self::ReferralsManage => 'Mengelola referensi dan komisi referral',
             self::SelectionView => 'Melihat data seleksi',
             self::SelectionManage => 'Menetapkan keputusan seleksi',
             self::SelectionAssess => 'Menilai komponen seleksi',

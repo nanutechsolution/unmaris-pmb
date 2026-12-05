@@ -3,9 +3,6 @@
 namespace App\Livewire\Camaba;
 
 use App\Enums\ApplicationStatus;
-use App\Models\AdmissionPath;
-use App\Models\AdmissionWave;
-use App\Models\StudyProgram;
 use App\Models\WilayahDistrict;
 use App\Models\WilayahProvince;
 use App\Models\WilayahRegency;
@@ -561,26 +558,12 @@ class Wizard extends CamabaComponent
         $this->dispatch('saved');
     }
 
-    public function saveChoices(): void
-    {
-        $this->guardWritable();
-
-        $validated = $this->validate(
-            ApplicationRules::choices($this->application->admission_period_id),
-            ApplicationRules::messages(),
-            ApplicationRules::attributes(),
-        );
-
-        app(ApplicationService::class)->saveChoices($this->application, $validated);
-
-        $this->refreshApplication();
-        $this->step = 5;
-        $this->dispatch('saved');
-    }
+    // Jalur dan program studi dipilih pada Tahap 2 (halaman Mulai
+    // Pendaftaran) sebelum pembayaran, bukan lagi di wizard ini.
 
     public function goTo(int $step): void
     {
-        $this->step = max(1, min(5, $step));
+        $this->step = max(1, min(4, $step));
     }
 
     private function guardWritable(): void
@@ -605,12 +588,6 @@ class Wizard extends CamabaComponent
             $this->tahun_awal = min($this->tahun_awal, $storedYear);
         }
 
-        $periodId = $this->application?->admission_period_id;
-
-        return view('livewire.camaba.wizard', [
-            'paths' => AdmissionPath::active()->orderBy('sort_order')->get(),
-            'waves' => $periodId ? AdmissionWave::where('admission_period_id', $periodId)->where('is_active', true)->orderBy('sort_order')->get() : collect(),
-            'programs' => StudyProgram::active()->orderBy('sort_order')->orderBy('name')->get(),
-        ]);
+        return view('livewire.camaba.wizard');
     }
 }

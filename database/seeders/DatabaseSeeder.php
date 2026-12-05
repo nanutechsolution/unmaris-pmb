@@ -16,6 +16,8 @@ class DatabaseSeeder extends Seeder
             DocumentRequirementSeeder::class,
             PaymentMethodSeeder::class,
             AdmissionPeriodSeeder::class,
+            AdmissionPathProgramSeeder::class,
+            ReferralSeeder::class,
             SiteSettingSeeder::class,
             FaqSeeder::class,
         ]);

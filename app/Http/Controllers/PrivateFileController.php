@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\ApplicationDocument;
 use App\Models\ApplicationDocumentVersion;
+use App\Models\CommissionPayout;
 use App\Models\Payment;
 use App\Models\PaymentSubmission;
 use App\Support\Audit;
@@ -51,6 +52,26 @@ class PrivateFileController extends Controller
         return Storage::disk('local')->response(
             $payment->proof_path,
             'bukti-'.$payment->invoice_number.'.'.pathinfo($payment->proof_path, PATHINFO_EXTENSION),
+        );
+    }
+
+    public function payoutProof(CommissionPayout $payout)
+    {
+        $this->authorize('download', $payout);
+
+        abort_unless($payout->proof_path && Storage::disk('local')->exists($payout->proof_path), 404, 'Bukti pembayaran komisi tidak ditemukan.');
+
+        Audit::log(
+            'files.payout_proof_downloaded',
+            'Mengunduh bukti pembayaran komisi referer.',
+            ['payout_id' => $payout->id, 'payout_number' => $payout->payout_number],
+            subjectType: CommissionPayout::class,
+            subjectId: $payout->id,
+        );
+
+        return Storage::disk('local')->response(
+            $payout->proof_path,
+            'bukti-'.$payout->payout_number.'.'.pathinfo($payout->proof_path, PATHINFO_EXTENSION),
         );
     }
 

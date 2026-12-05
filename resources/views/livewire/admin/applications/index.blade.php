@@ -44,6 +44,26 @@
                 </select>
             </div>
 
+            <div class="adm-filter sm:w-44">
+                <label for="path" class="sr-only">Jalur masuk</label>
+                <select id="path" wire:model.live="path" class="adm-select">
+                    <option value="">Semua jalur</option>
+                    @foreach ($paths as $item)
+                        <option value="{{ $item->id }}">{{ $item->name }}</option>
+                    @endforeach
+                </select>
+            </div>
+
+            <div class="adm-filter sm:w-52">
+                <label for="program" class="sr-only">Program studi</label>
+                <select id="program" wire:model.live="program" class="adm-select">
+                    <option value="">Semua program studi</option>
+                    @foreach ($programs as $item)
+                        <option value="{{ $item->id }}">{{ $item->name }}</option>
+                    @endforeach
+                </select>
+            </div>
+
             <button type="button" wire:click="clearFilters" class="adm-btn-secondary">
                 <x-admin.icon name="refresh" class="h-4 w-4" /> Reset
             </button>

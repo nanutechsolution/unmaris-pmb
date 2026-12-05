@@ -17,21 +17,23 @@ use RuntimeException;
 
 class PaymentService
 {
-    public function __construct(private readonly WorkflowService $workflow) {}
+    public function __construct(
+        private readonly WorkflowService $workflow,
+        private readonly CommissionService $commissions,
+    ) {}
 
     public function uploadProof(Application $application, array $data, UploadedFile $file): Payment
     {
-        if (! $application->isSubmitted()) {
-            throw new RuntimeException('Ajukan pendaftaran terlebih dahulu sebelum melakukan pembayaran.');
-        }
-
+        // The invoice is created when the applicant confirms stage 2, so the
+        // proof may be uploaded before the final submission (which itself
+        // requires a verified payment). Final applications stay locked.
         if ($application->isFinal()) {
             throw new RuntimeException('Pendaftaran sudah final. Bukti pembayaran tidak dapat diunggah lagi.');
         }
 
         $payment = $application->payment;
         if (! $payment) {
-            throw new RuntimeException('Tagihan pembayaran belum tersedia. Hubungi panitia PMB.');
+            throw new RuntimeException('Tagihan pembayaran belum tersedia. Selesaikan pilihan jalur dan program studi terlebih dahulu.');
         }
 
         return DB::transaction(function () use ($application, $payment, $data, $file) {
@@ -143,6 +145,8 @@ class PaymentService
                 $payment->id,
                 $submission->id,
             );
+
+            $this->ensureReceipt($payment);
             $this->workflow->syncApplicationStatus($payment->application);
 
             $this->workflow->notify(
@@ -156,6 +160,10 @@ class PaymentService
                 'payment_id' => $payment->id,
                 'payment_submission_id' => $submission->id,
             ]);
+
+            // Commission entitlement is born only now — after the payment is
+            // verified — and only when a rule matches the referrer.
+            $this->commissions->generateForApplication($payment->application->fresh());
 
             return $payment->fresh();
         });
@@ -274,6 +282,196 @@ class PaymentService
 
             return $payment->fresh();
         });
+    }
+
+    /**
+     * Record an in-person cash payment directly as verified. The amount is
+     * always the official invoice amount — never a frontend-supplied value
+     * — and the transaction gets the next submission version plus an
+     * official receipt number, exactly like a verified transfer.
+     *
+     * @param  array<string, mixed>  $data  paid_at (datetime), notes (optional)
+     */
+    public function recordCash(Payment $payment, User $officer, array $data): Payment
+    {
+        if (! $officer->hasPermission(Permission::PaymentsVerify)
+            || ! $officer->canPerformTask($payment->application, AssignmentTaskType::PaymentVerification)) {
+            throw new RuntimeException('Anda tidak memiliki izin atau penugasan untuk mencatat pembayaran tunai.');
+        }
+
+        return DB::transaction(function () use ($payment, $officer, $data) {
+            $payment = Payment::query()->whereKey($payment->id)->lockForUpdate()->firstOrFail();
+            $payment->loadMissing('application.user');
+
+            if ($payment->status === PaymentStatus::Verified) {
+                throw new RuntimeException('Tagihan ini sudah lunas dan tidak dapat dicatat dua kali.');
+            }
+            if ($payment->status === PaymentStatus::Pending) {
+                throw new RuntimeException('Bukti transfer sedang menunggu verifikasi. Putuskan verifikasi transfer terlebih dahulu sebelum mencatat pembayaran tunai.');
+            }
+            if (isset($data['amount']) && (string) $data['amount'] !== ''
+                && bccomp((string) $data['amount'], (string) $payment->amount, 2) !== 0) {
+                throw new RuntimeException('Nominal pembayaran tunai tidak sesuai dengan tagihan resmi.');
+            }
+
+            $cashMethod = \App\Models\PaymentMethod::cash()->first();
+            if (! $cashMethod) {
+                throw new RuntimeException('Metode pembayaran tunai belum dikonfigurasi. Hubungi administrator.');
+            }
+
+            $paidAt = isset($data['paid_at']) && $data['paid_at'] !== ''
+                ? \Carbon\Carbon::parse($data['paid_at'])
+                : now();
+            if ($paidAt->isFuture()) {
+                throw new RuntimeException('Tanggal pembayaran tunai tidak boleh berada di masa depan.');
+            }
+
+            $this->ensureLegacySubmission($payment);
+
+            $version = ((int) $payment->submissions()->max('version_number')) + 1;
+            $note = trim((string) ($data['notes'] ?? ''));
+            $submission = PaymentSubmission::create([
+                'application_id' => $payment->application_id,
+                'payment_id' => $payment->id,
+                'version_number' => $version,
+                'amount' => $payment->amount,
+                'payment_method_id' => $cashMethod->id,
+                'paid_at' => $paidAt,
+                'proof_path' => null,
+                'submitted_at' => now(),
+                'status' => PaymentStatus::Verified,
+                'rejection_reason' => null,
+                'verified_at' => now(),
+                'verified_by' => $officer->id,
+                'notes' => 'Pembayaran tunai diterima oleh '.$officer->name.($note !== '' ? '. '.$note : ''),
+            ]);
+
+            $from = $payment->status;
+            $this->mirrorSubmission($payment, $submission);
+            $this->ensureReceipt($payment);
+
+            $this->workflow->record(
+                $payment->application,
+                StatusStage::Payment,
+                $from->value,
+                PaymentStatus::Verified->value,
+                'Pembayaran tunai dicatat petugas '.$officer->name.'. Kuitansi '.$payment->receipt_number.'.',
+                null,
+                $payment->id,
+                $submission->id,
+            );
+            $this->workflow->syncApplicationStatus($payment->application);
+
+            $this->workflow->notify(
+                $payment->application,
+                'Pembayaran Terverifikasi',
+                'Pembayaran tunai pendaftaran Anda telah dicatat dan terverifikasi. Kuitansi '.$payment->receipt_number.' tersedia untuk diunduh.',
+                route('camaba.pembayaran'),
+            );
+
+            ActivityLogger::log('payment.cash_recorded', 'Pembayaran tunai dicatat petugas '.$officer->name.'. Kuitansi '.$payment->receipt_number.'.', $payment->application, [
+                'payment_id' => $payment->id,
+                'payment_submission_id' => $submission->id,
+                'receipt_number' => $payment->receipt_number,
+                'amount' => (float) $payment->amount,
+            ]);
+
+            $this->commissions->generateForApplication($payment->application->fresh());
+
+            return $payment->fresh();
+        });
+    }
+
+    /**
+     * Cancel a confirmed cash payment with an audited reason. The verified
+     * submission is kept in history as rejected; an unpaid referral
+     * commission generated from it is cancelled alongside.
+     */
+    public function cancelCashPayment(Payment $payment, User $actor, string $reason): Payment
+    {
+        if (trim($reason) === '') {
+            throw new RuntimeException('Alasan pembatalan pembayaran tunai wajib diisi.');
+        }
+
+        if (! $actor->hasPermission(Permission::PaymentsVerify)
+            || ! $actor->canPerformTask($payment->application, AssignmentTaskType::PaymentVerification)) {
+            throw new RuntimeException('Anda tidak memiliki izin atau penugasan untuk membatalkan pembayaran tunai.');
+        }
+
+        return DB::transaction(function () use ($payment, $actor, $reason) {
+            $payment = Payment::query()->whereKey($payment->id)->lockForUpdate()->firstOrFail();
+            $payment->loadMissing(['application.user', 'activeSubmission']);
+
+            $submission = $payment->activeSubmission
+                ?? $this->ensureLegacySubmission($payment);
+
+            if (! $submission || $submission->status !== PaymentStatus::Verified || ! $submission->method?->is_cash) {
+                throw new RuntimeException('Hanya pembayaran tunai terverifikasi yang dapat dibatalkan melalui mekanisme ini.');
+            }
+
+            $commission = $payment->application->referralCommission;
+            if ($commission && $commission->status === \App\Enums\ReferralCommissionStatus::Paid) {
+                throw new RuntimeException('Komisi referral sudah dibayarkan. Selesaikan koreksi komisi terlebih dahulu sebelum membatalkan pembayaran.');
+            }
+
+            if ($commission) {
+                $this->commissions->cancel($commission, $actor, 'Pembayaran tunai dibatalkan: '.$reason);
+            }
+
+            $submission->forceFill([
+                'status' => PaymentStatus::Rejected,
+                'rejection_reason' => 'Dibatalkan petugas: '.$reason,
+                'verified_by' => $actor->id,
+            ])->save();
+            $this->mirrorSubmission($payment, $submission);
+
+            $this->workflow->record(
+                $payment->application,
+                StatusStage::Payment,
+                PaymentStatus::Verified->value,
+                PaymentStatus::Rejected->value,
+                'Pembayaran tunai dibatalkan: '.$reason,
+                null,
+                $payment->id,
+                $submission->id,
+            );
+            $this->workflow->syncApplicationStatus($payment->application);
+
+            $this->workflow->notify(
+                $payment->application,
+                'Pembayaran Dibatalkan',
+                'Pencatatan pembayaran tunai Anda dibatalkan oleh panitia. Alasan: '.$reason.' Hubungi panitia untuk menyelesaikan pembayaran.',
+                route('camaba.pembayaran'),
+            );
+
+            ActivityLogger::log('payment.cash_cancelled', 'Pembayaran tunai dibatalkan: '.$reason, $payment->application, [
+                'payment_id' => $payment->id,
+                'payment_submission_id' => $submission->id,
+                'receipt_number' => $payment->receipt_number,
+            ]);
+
+            return $payment->fresh();
+        });
+    }
+
+    /**
+     * Issue the official receipt number once, the first time a payment
+     * becomes verified (transfer or cash). Numbers are never reissued.
+     */
+    private function ensureReceipt(Payment $payment): void
+    {
+        if (filled($payment->receipt_number)) {
+            return;
+        }
+
+        do {
+            $number = 'KW-'.now()->format('Ymd').'-'.Str::upper(Str::random(6));
+        } while (Payment::query()->where('receipt_number', $number)->exists());
+
+        $payment->forceFill([
+            'receipt_number' => $number,
+            'receipt_issued_at' => now(),
+        ])->save();
     }
 
     /**

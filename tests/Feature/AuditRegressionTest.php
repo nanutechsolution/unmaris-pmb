@@ -587,10 +587,10 @@ test('an inactive study program cannot be selected in the application form', fun
     $program = StudyProgram::active()->firstOrFail();
     $program->forceFill(['is_active' => false])->save();
 
-    Livewire::test(Wizard::class)
+    Livewire::test(\App\Livewire\Camaba\Start::class)
         ->set('admission_path_id', $path->id)
         ->set('study_program_choice_1_id', $program->id)
-        ->call('saveChoices')
+        ->call('confirm')
         ->assertHasErrors('study_program_choice_1_id');
 });
 

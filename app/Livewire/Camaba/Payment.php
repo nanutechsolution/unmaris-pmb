@@ -28,7 +28,7 @@ class Payment extends CamabaComponent
         parent::mount();
 
         $this->payment_method_id = $this->application?->payment?->payment_method_id
-            ?? PaymentMethod::active()->first()?->id;
+            ?? PaymentMethod::transfer()->first()?->id;
         $this->paid_at = $this->application?->payment?->paid_at?->format('Y-m-d') ?? now()->format('Y-m-d');
     }
 
@@ -38,8 +38,14 @@ class Payment extends CamabaComponent
             return;
         }
 
-        if (! $this->application->isSubmitted()) {
-            $this->addError('proof', 'Ajukan pendaftaran terlebih dahulu sebelum melakukan pembayaran.');
+        if ($this->application->isFinal()) {
+            $this->addError('proof', 'Pendaftaran sudah final. Bukti pembayaran tidak dapat diunggah lagi.');
+
+            return;
+        }
+
+        if (! $this->application->payment) {
+            $this->addError('proof', 'Tagihan belum tersedia. Selesaikan pilihan jalur dan program studi terlebih dahulu.');
 
             return;
         }
@@ -73,8 +79,7 @@ class Payment extends CamabaComponent
     public function render()
     {
         return view('livewire.camaba.payment', [
-            'methods' => PaymentMethod::active()->get(),
+            'methods' => PaymentMethod::transfer()->get(),
         ]);
     }
 }
-

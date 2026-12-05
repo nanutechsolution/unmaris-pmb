@@ -179,6 +179,18 @@ function completeApplicantData(Application $application, int $offset = 0): void
                 'study_program_choice_2_id' => null,
             ]);
         }
+
+        // Submission now requires a verified payment (stage 3), so the
+        // helper leaves a verified invoice behind, as an officer would.
+        $payment = app(ApplicationService::class)->ensureInvoice($application->fresh());
+        if ($payment->status !== \App\Enums\PaymentStatus::Verified) {
+            $payment->forceFill([
+                'proof_path' => 'pmb/payments/'.$application->id.'/bukti.pdf',
+                'paid_at' => now()->toDateString(),
+                'status' => \App\Enums\PaymentStatus::Verified,
+                'verified_at' => now(),
+            ])->save();
+        }
     }
 
     $application->refresh();

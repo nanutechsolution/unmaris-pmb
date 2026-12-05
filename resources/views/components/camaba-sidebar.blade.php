@@ -5,6 +5,7 @@
     $application = auth()->user() ? app(\App\Services\ApplicationService::class)->currentFor(auth()->user()) : null;
     $menu = [
         ['route' => 'camaba.dashboard', 'label' => 'Beranda', 'icon' => 'home'],
+        ['route' => 'camaba.mulai', 'label' => 'Mulai Pendaftaran', 'icon' => 'ticket'],
         ['route' => 'camaba.formulir', 'label' => 'Formulir', 'icon' => 'document'],
         ['route' => 'camaba.dokumen', 'label' => 'Dokumen', 'icon' => 'folder'],
         ['route' => 'camaba.pembayaran', 'label' => 'Pembayaran', 'icon' => 'banknotes'],

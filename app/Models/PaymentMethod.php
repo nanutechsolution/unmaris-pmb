@@ -15,10 +15,11 @@ class PaymentMethod extends Model
         'account_holder',
         'instructions',
         'is_active',
+        'is_cash',
         'sort_order',
     ];
 
-    protected $casts = ['is_active' => 'boolean'];
+    protected $casts = ['is_active' => 'boolean', 'is_cash' => 'boolean'];
 
     public function payments(): HasMany
     {
@@ -28,5 +29,22 @@ class PaymentMethod extends Model
     public function scopeActive(Builder $query): Builder
     {
         return $query->where('is_active', true)->orderBy('sort_order');
+    }
+
+    /** Bank-transfer methods applicants can upload proof for. */
+    public function scopeTransfer(Builder $query): Builder
+    {
+        return $query->active()->where('is_cash', false);
+    }
+
+    /** The configured cash method, if any (officer-recorded payments). */
+    public function scopeCash(Builder $query): Builder
+    {
+        return $query->active()->where('is_cash', true);
+    }
+
+    public function isCash(): bool
+    {
+        return (bool) $this->is_cash;
     }
 }
