@@ -146,8 +146,9 @@ test('applicant can upload a required document to private storage', function () 
         ->where('document_requirement_id', $requirement->id)
         ->firstOrFail();
 
-    expect($document->status->value)->toBe('pending')
-        ->and($document->file_path)->not->toBeNull();
+    expect($document->status->value)->toBe('draft')
+        ->and($document->file_path)->not->toBeNull()
+        ->and($document->versionHistory()->count())->toBe(0);
 
     Storage::disk('local')->assertExists($document->file_path);
 });
@@ -299,6 +300,7 @@ test('private documents are only downloadable by the owner and authorized staff'
 
     $this->actingAs($owner);
     $application = app(ApplicationService::class)->draftFor($owner);
+    $application->forceFill(['status' => ApplicationStatus::Submitted, 'submitted_at' => now()])->save();
     $requirement = $application->allDocumentRequirements()->firstOrFail();
 
     Storage::disk('local')->put('pmb/documents/'.$application->id.'/berkas.pdf', 'contoh');

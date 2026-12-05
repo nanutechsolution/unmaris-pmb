@@ -17,6 +17,7 @@ class ApplicationDocumentVersion extends Model
         'mime_type',
         'size_kb',
         'uploaded_at',
+        'submitted_at',
         'uploaded_by',
         'status',
         'rejection_reason',
@@ -28,6 +29,7 @@ class ApplicationDocumentVersion extends Model
     protected $casts = [
         'status' => DocumentStatus::class,
         'uploaded_at' => 'datetime',
+        'submitted_at' => 'datetime',
         'verified_at' => 'datetime',
         'size_kb' => 'integer',
     ];

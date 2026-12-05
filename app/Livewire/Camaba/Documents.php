@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Camaba;
 
+use App\Enums\ApplicationStatus;
 use App\Livewire\Concerns\ThrottlesActions;
 use App\Models\ApplicationDocument;
 use App\Models\DocumentRequirement;
@@ -87,7 +88,10 @@ class Documents extends CamabaComponent
 
             $this->refreshApplication();
             $this->dispatch('document-uploaded', requirementId: $requirementId);
-            $this->statusMessage = $requirement->name.' berhasil diunggah. Menunggu verifikasi panitia.';
+
+            $this->statusMessage = $this->application?->status === ApplicationStatus::Draft
+                ? $requirement->name.' tersimpan sebagai draft. Berkas baru dikirim ke panitia setelah Anda mengajukan pendaftaran.'
+                : $requirement->name.' tersimpan. Kirim ulang pendaftaran agar panitia dapat memverifikasi berkas pengganti.';
         } catch (ValidationException $exception) {
             // Set the bag manually instead of rethrowing: this hook runs while
             // Livewire is finishing the temporary upload and an exception here

@@ -83,8 +83,13 @@
             </x-admin.card>
 
             <x-admin.card title="Dokumen Pendaftaran" subtitle="Berkas disimpan privat dan hanya dapat diakses petugas berwenang." :padding="false">
-                @if ($application->documents->isEmpty())
-                    <x-admin.empty-state icon="document" title="Belum ada dokumen" description="Pendaftar belum mengunggah dokumen apa pun." />
+                @php
+                    $visibleDocuments = $application->status === \App\Enums\ApplicationStatus::Draft
+                        ? collect()
+                        : $application->documents->where('status', '!=', \App\Enums\DocumentStatus::Draft);
+                @endphp
+                @if ($visibleDocuments->isEmpty())
+                    <x-admin.empty-state icon="document" title="Belum ada dokumen" description="Pendaftar belum mengirimkan dokumen apa pun." />
                 @else
                     <div class="overflow-x-auto">
                         <table class="adm-table">
@@ -98,7 +103,7 @@
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-slate-100">
-                                @foreach ($application->documents as $document)
+                                @foreach ($visibleDocuments as $document)
                                     @php
                                         $versions = $application->documentVersions
                                             ->where('document_requirement_id', $document->document_requirement_id)

@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\ApplicationStatus;
 use App\Enums\AssignmentStatus;
 use App\Enums\AssignmentTaskType;
 use App\Enums\Permission as PermissionEnum;
@@ -330,6 +331,7 @@ test('external accounts can read and download but never verify through policies'
     $this->seed(AccessSeeder::class);
 
     $application = app(ApplicationService::class)->draftFor(makeCamaba());
+    $application->forceFill(['status' => ApplicationStatus::Submitted, 'submitted_at' => now()])->save();
     $requirement = makeDocumentRequirement();
 
     $document = ApplicationDocument::create([

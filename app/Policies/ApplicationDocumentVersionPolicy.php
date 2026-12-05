@@ -2,6 +2,8 @@
 
 namespace App\Policies;
 
+use App\Enums\ApplicationStatus;
+use App\Enums\DocumentStatus;
 use App\Enums\Permission;
 use App\Models\ApplicationDocument;
 use App\Models\ApplicationDocumentVersion;
@@ -17,6 +19,11 @@ class ApplicationDocumentVersionPolicy
             return true;
         }
 
+        if ($application?->status === ApplicationStatus::Draft
+            || $version->status === DocumentStatus::Draft) {
+            return false;
+        }
+
         return $user->canAccessApplication($application)
             && ($user->hasPermission(Permission::DocumentsView)
                 || $user->hasPermission(Permission::DocumentsVerify))
@@ -30,6 +37,11 @@ class ApplicationDocumentVersionPolicy
 
         if ($user->id === $application?->user_id) {
             return true;
+        }
+
+        if ($application?->status === ApplicationStatus::Draft
+            || $version->status === DocumentStatus::Draft) {
+            return false;
         }
 
         return $user->hasPermission(Permission::DocumentsDownload)

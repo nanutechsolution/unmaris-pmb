@@ -45,6 +45,7 @@ class Dashboard extends Component
         $documents = ApplicationDocument::query()
             ->whereHas('application', fn ($query) => $query
                 ->visibleTo($user)
+                ->where('status', '!=', ApplicationStatus::Draft->value)
                 ->when($period, fn ($query) => $query->where('admission_period_id', $period->id)));
 
         $total = (clone $applications)->count();

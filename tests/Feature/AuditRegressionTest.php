@@ -380,7 +380,7 @@ test('a verified payment cannot be overwritten and correction requires an audite
         ->and(\App\Models\ActivityLog::where('action', 'payment.corrected')->exists())->toBeTrue();
 });
 
-test('re-uploading a rejected document creates a new version and keeps old files', function () {
+test('re-uploading a rejected document creates a new version and keeps submitted files', function () {
     Storage::fake('local');
 
     $admin = makeUser('admin');
@@ -395,39 +395,66 @@ test('re-uploading a rejected document creates a new version and keeps old files
     $legacyPath = $legacyDocument->file_path;
     Storage::disk('local')->put($legacyPath, 'berkas-lama');
 
-    $first = app(DocumentService::class)->upload(
+    // Draft upload replaces the draft file in place and creates no version.
+    $draft = app(DocumentService::class)->upload(
         $application->fresh(),
         $requirement,
         UploadedFile::fake()->create('awal.pdf', 100, 'application/pdf'),
     );
-    $firstVersionPath = $first->file_path;
+    $draftPath = $draft->file_path;
 
+    expect($draft->status)->toBe(DocumentStatus::Draft)
+        ->and($draft->versionHistory()->count())->toBe(0)
+        ->and($draftPath)->not->toBe($legacyPath);
+
+    Storage::disk('local')->assertMissing($legacyPath);
+    Storage::disk('local')->assertExists($draftPath);
+
+    // Finalizing the application snapshots the draft as version 1.
     $application = $service->submit($application->fresh());
+    $submitted = $application->documents()->where('document_requirement_id', $requirement->id)->firstOrFail();
+    $submittedVersion = $submitted->versionHistory()->firstOrFail();
 
-    app(DocumentService::class)->reject($first->fresh(), $admin, 'Hasil pindai tidak terbaca.');
+    expect($submitted->status)->toBe(DocumentStatus::Pending)
+        ->and($submittedVersion->version_number)->toBe(1)
+        ->and($submittedVersion->status)->toBe(DocumentStatus::Pending)
+        ->and($submittedVersion->submitted_at)->not->toBeNull();
+
+    app(DocumentService::class)->reject($submitted->fresh(), $admin, 'Hasil pindai tidak terbaca.');
 
     expect($application->fresh()->status)->toBe(ApplicationStatus::NeedsRevision);
 
     $this->actingAs($camaba);
 
-    $updated = app(DocumentService::class)->upload(
+    // A revision stays a draft until the applicant resubmits.
+    $revision = app(DocumentService::class)->upload(
         $application->fresh(),
         $requirement,
         UploadedFile::fake()->create('baru.pdf', 100, 'application/pdf'),
     );
+    $revisionVersion = $revision->activeVersion;
 
-    $versions = $updated->versionHistory()->get();
+    expect($revision->status)->toBe(DocumentStatus::Draft)
+        ->and($revisionVersion->version_number)->toBe(2)
+        ->and($revisionVersion->status)->toBe(DocumentStatus::Draft)
+        ->and($revisionVersion->submitted_at)->toBeNull();
 
-    expect($versions->count())->toBe(3)
-        ->and($versions->firstWhere('version_number', 1)->file_path)->toBe($legacyPath)
-        ->and($versions->firstWhere('version_number', 2)->status)->toBe(DocumentStatus::Rejected)
-        ->and($versions->firstWhere('version_number', 3)->status)->toBe(DocumentStatus::Pending)
-        ->and($updated->status)->toBe(DocumentStatus::Pending)
-        ->and($updated->file_path)->not->toBe($firstVersionPath);
+    // The rejected submission version and its file are preserved.
+    Storage::disk('local')->assertExists($draftPath);
+    Storage::disk('local')->assertExists($revision->file_path);
 
-    Storage::disk('local')->assertExists($legacyPath);
-    Storage::disk('local')->assertExists($firstVersionPath);
-    Storage::disk('local')->assertExists($updated->file_path);
+    $resubmitted = $service->submit($application->fresh());
+    $final = $resubmitted->documents()->where('document_requirement_id', $requirement->id)->firstOrFail();
+    $versions = $final->versionHistory()->get();
+
+    expect($final->status)->toBe(DocumentStatus::Pending)
+        ->and($versions->count())->toBe(2)
+        ->and($versions->firstWhere('version_number', 1)->status)->toBe(DocumentStatus::Rejected)
+        ->and($versions->firstWhere('version_number', 2)->status)->toBe(DocumentStatus::Pending)
+        ->and($versions->firstWhere('version_number', 2)->submitted_at)->not->toBeNull();
+
+    Storage::disk('local')->assertExists($draftPath);
+    Storage::disk('local')->assertExists($final->file_path);
 });
 
 test('document versions and payment submissions are downloadable only by authorized users', function () {

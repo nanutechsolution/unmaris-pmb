@@ -160,6 +160,15 @@ class SnapshotBackfillService
             ->orderBy('id')
             ->chunkById(100, function ($documents): void {
                 foreach ($documents as $document) {
+                    // Draft applications do not have official versions yet.
+                    $applicationStatus = DB::table('applications')
+                        ->where('id', $document->application_id)
+                        ->value('status');
+
+                    if ($applicationStatus === 'draft') {
+                        continue;
+                    }
+
                     $latest = DB::table('application_document_versions')
                         ->where('application_id', $document->application_id)
                         ->where('document_requirement_id', $document->document_requirement_id)

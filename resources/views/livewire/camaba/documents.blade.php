@@ -10,6 +10,12 @@
             <x-camaba.button href="{{ route('camaba.dashboard') }}" variant="secondary" class="mt-4">Kembali ke Beranda</x-camaba.button>
         </x-camaba.card>
     @else
+        @php
+            $isDraftStage = $application->status === \App\Enums\ApplicationStatus::Draft;
+            $isRevision = $application->status === \App\Enums\ApplicationStatus::NeedsRevision;
+            $isEditable = $application->isEditable();
+        @endphp
+
         <div class="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
             <div>
                 <p class="text-xs font-bold uppercase tracking-[0.14em] text-unmaris-blue">Unggah Berkas</p>
@@ -23,10 +29,16 @@
             <x-camaba.alert tone="success">{{ $statusMessage }}</x-camaba.alert>
         @endif
 
-        @if (! $application->isEditable())
+        @if ($isDraftStage)
+            <x-camaba.alert tone="info" title="Dokumen masih draft">
+                Unggah dan ganti berkas sebanyak yang diperlukan. Berkas baru dikirim ke panitia setelah Anda mengajukan pendaftaran.
+            </x-camaba.alert>
+        @elseif ($isRevision)
+            <x-camaba.alert tone="warning" title="Perbaiki dokumen">
+                Unggah berkas pengganti, lalu kirim ulang pendaftaran. Panitia hanya akan memeriksa berkas setelah Anda mengirim ulang.
+            </x-camaba.alert>
+        @elseif (! $isEditable)
             <x-camaba.alert tone="info" title="Dokumen terkunci">Pendaftaran sudah diajukan. Dokumen hanya dapat diunggah ulang jika panitia meminta perbaikan.</x-camaba.alert>
-        @else
-            <x-camaba.alert tone="info" title="Tips unggah">Gunakan file yang jelas dan tidak terpotong. Format dan ukuran maksimal mengikuti ketentuan tiap dokumen.</x-camaba.alert>
         @endif
 
         @error('uploads') <x-camaba.alert tone="danger">{{ $message }}</x-camaba.alert> @enderror
@@ -34,7 +46,15 @@
 
         <div class="space-y-3">
             @forelse ($requirements as $requirement)
-                @php $document = $application->documents->firstWhere('document_requirement_id', $requirement->id); @endphp
+                @php
+                    $document = $application->documents->firstWhere('document_requirement_id', $requirement->id);
+                    $versions = $application->documentVersions
+                        ->where('document_requirement_id', $requirement->id)
+                        ->sortByDesc('version_number');
+                    $showVersions = ! $isDraftStage && $versions->isNotEmpty();
+                    $lastRejected = $versions->firstWhere('status', \App\Enums\DocumentStatus::Rejected);
+                    $rejectionNote = $document?->notes ?: $lastRejected?->rejection_reason;
+                @endphp
                 <x-camaba.card wire:key="document-requirement-{{ $requirement->id }}">
                     <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                         <div class="min-w-0">
@@ -48,6 +68,7 @@
                                 @if ($document)
                                     <span @class([
                                         'rounded-full px-2 py-0.5 text-[10px] font-bold',
+                                        'bg-slate-100 text-slate-600' => $document->status->value === 'draft',
                                         'bg-emerald-50 text-emerald-700' => $document->status->value === 'approved',
                                         'bg-amber-50 text-amber-700' => $document->status->value === 'pending',
                                         'bg-red-50 text-red-700' => $document->status->value === 'rejected',
@@ -57,24 +78,25 @@
                             <p class="mt-1 text-xs leading-relaxed text-slate-600">{{ $requirement->description }}</p>
                             <p class="mt-1 text-[11px] text-slate-400">{{ strtoupper(str_replace(',', ', ', $requirement->allowed_extensions)) }} &middot; maks. {{ number_format($requirement->max_size_kb / 1024, 0) }} MB</p>
 
-                            @if ($document?->notes)
-                                <p class="mt-2 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">Catatan panitia: {{ $document->notes }}</p>
+                            @if ($rejectionNote && ! $isDraftStage)
+                                <p class="mt-2 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">Catatan panitia: {{ $rejectionNote }}</p>
                             @endif
 
-                            @php
-                                $versions = $application->documentVersions
-                                    ->where('document_requirement_id', $requirement->id)
-                                    ->sortByDesc('version_number');
-                            @endphp
-                            @if ($versions->isNotEmpty())
+                            @if ($showVersions)
                                 <details class="mt-2">
                                     <summary class="cursor-pointer text-[11px] font-semibold text-unmaris-blue">Riwayat versi ({{ $versions->count() }})</summary>
                                     <ul class="mt-1 space-y-0.5">
                                         @foreach ($versions as $version)
                                             <li class="text-[11px] text-slate-500">
                                                 v{{ $version->version_number }} · {{ $version->status->label() }}
+                                                @if ($version->submitted_at)
+                                                    · dikirim {{ $version->submitted_at->translatedFormat('d M Y H:i') }}
+                                                @endif
                                                 @if ($version->hasFile())
                                                     · <a href="{{ route('files.document.version', $version) }}" target="_blank" rel="noopener" class="font-semibold text-unmaris-blue hover:underline">lihat</a>
+                                                @endif
+                                                @if ($version->rejection_reason)
+                                                    <span class="block text-red-600">Catatan: {{ $version->rejection_reason }}</span>
                                                 @endif
                                             </li>
                                         @endforeach
@@ -91,7 +113,7 @@
                         @endif
                     </div>
 
-                    @if ($application->isEditable())
+                    @if ($isEditable)
                         <div class="mt-4 border-t border-slate-100 pt-4"
                              x-data="{ uploading: false, progress: 0 }"
                              x-on:livewire-upload-start="uploading = true; progress = 0"
@@ -134,7 +156,13 @@
                                 </div>
                             </div>
 
-                            <p x-show="! uploading" x-cloak class="mt-2 text-[11px] text-slate-400">Unggahan dimulai otomatis setelah file dipilih.</p>
+                            <p x-show="! uploading" x-cloak class="mt-2 text-[11px] text-slate-400">
+                                @if ($isDraftStage)
+                                    Berkas disimpan sebagai draft dan belum dikirim ke panitia.
+                                @else
+                                    Berkas pengganti akan dikirim setelah pendaftaran dikirim ulang.
+                                @endif
+                            </p>
 
                             @error('uploads.'.$requirement->id) <p class="mt-2 text-xs font-medium text-red-600">{{ $message }}</p> @enderror
                         </div>
@@ -148,20 +176,22 @@
             @endforelse
         </div>
 
-        @if ($application->isEditable())
+        @if ($isEditable)
             <x-camaba.card>
                 <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                     <div>
-                        <h2 class="text-sm font-bold text-slate-900">Ajukan Pendaftaran</h2>
-                        @if ($application->requiredDocumentsComplete())
-                            <p class="mt-1 text-xs text-slate-600">Semua dokumen wajib sudah diunggah. Anda dapat mengajukan pendaftaran sekarang.</p>
+                        <h2 class="text-sm font-bold text-slate-900">{{ $isRevision ? 'Kirim Ulang Pendaftaran' : 'Ajukan Pendaftaran' }}</h2>
+                        @if ($isRevision)
+                            <p class="mt-1 text-xs text-slate-600">Setelah dikirim ulang, data dan seluruh dokumen akan diperiksa kembali oleh panitia.</p>
+                        @elseif ($application->requiredDocumentsComplete())
+                            <p class="mt-1 text-xs text-slate-600">Semua dokumen wajib sudah diunggah. Dokumen akan dikirim ke panitia setelah Anda mengajukan pendaftaran.</p>
                         @else
                             <p class="mt-1 text-xs text-slate-600">Unggah seluruh dokumen wajib terlebih dahulu sebelum mengajukan pendaftaran.</p>
                         @endif
                     </div>
                     <button type="button" wire:click="submit" wire:loading.attr="disabled" @disabled(! $application->requiredDocumentsComplete())
                             class="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-lg bg-unmaris-blue px-5 py-2.5 text-sm font-bold text-white hover:bg-blue-900 disabled:cursor-not-allowed disabled:opacity-50">
-                        Ajukan Pendaftaran
+                        {{ $isRevision ? 'Kirim Ulang Pendaftaran' : 'Ajukan Pendaftaran' }}
                     </button>
                 </div>
             </x-camaba.card>

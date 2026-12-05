@@ -190,6 +190,11 @@ test('admin verification queue renders pending documents and payment records', f
     $application = makeSubmittedApplication($camaba, $admin);
     $document = $application->documents()->firstOrFail();
     $document->forceFill(['status' => 'pending'])->save();
+    $document->activeVersion?->forceFill([
+        'status' => 'pending',
+        'verified_at' => null,
+        'verified_by' => null,
+    ])->save();
 
     $this->actingAs($admin);
 

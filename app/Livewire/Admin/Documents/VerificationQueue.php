@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Admin\Documents;
 
+use App\Enums\ApplicationStatus;
 use App\Enums\DocumentStatus;
 use App\Models\ApplicationDocument;
 use App\Models\DocumentRequirement;
@@ -47,9 +48,16 @@ class VerificationQueue extends Component
 
     public function openReview(int $documentId, string $decision): void
     {
-        $document = ApplicationDocument::query()->with('requirement')->findOrFail($documentId);
+        $document = ApplicationDocument::query()->with('requirement', 'application')->findOrFail($documentId);
 
         Gate::authorize('verify', $document);
+
+        if ($document->status === DocumentStatus::Draft
+            || $document->application?->status === ApplicationStatus::Draft) {
+            $this->addError('review', 'Dokumen ini belum diajukan oleh pendaftar.');
+
+            return;
+        }
 
         $this->reviewingId = $document->id;
         $this->decision = $decision;
@@ -97,9 +105,12 @@ class VerificationQueue extends Component
     public function render()
     {
         $documents = ApplicationDocument::query()
-            ->whereHas('application', fn ($query) => $query->visibleTo(auth()->user()))
+            ->whereHas('application', fn ($query) => $query
+                ->visibleTo(auth()->user())
+                ->where('status', '!=', ApplicationStatus::Draft->value))
             ->with(['application.user', 'application.firstChoice', 'requirement', 'verifier'])
             ->whereNotNull('file_path')
+            ->where('status', '!=', DocumentStatus::Draft->value)
             ->when($this->status !== '', fn ($query) => $query->where('status', $this->status))
             ->when($this->requirement !== '', fn ($query) => $query->where('document_requirement_id', (int) $this->requirement))
             ->when($this->search !== '', function ($query) {
@@ -117,7 +128,7 @@ class VerificationQueue extends Component
         return view('livewire.admin.documents.verification-queue', [
             'documents' => $documents,
             'requirements' => DocumentRequirement::query()->orderBy('sort_order')->get(),
-            'statuses' => DocumentStatus::options(),
+            'statuses' => DocumentStatus::verificationOptions(),
             'reviewing' => $this->reviewingId ? ApplicationDocument::with(['requirement', 'application.user'])->find($this->reviewingId) : null,
         ]);
     }

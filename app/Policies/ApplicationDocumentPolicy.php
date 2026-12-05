@@ -2,7 +2,9 @@
 
 namespace App\Policies;
 
+use App\Enums\ApplicationStatus;
 use App\Enums\AssignmentTaskType;
+use App\Enums\DocumentStatus;
 use App\Enums\Permission;
 use App\Models\ApplicationDocument;
 use App\Models\User;
@@ -15,6 +17,11 @@ class ApplicationDocumentPolicy
 
         if ($user->id === $application?->user_id) {
             return true;
+        }
+
+        if ($application?->status === ApplicationStatus::Draft
+            || $document->status === DocumentStatus::Draft) {
+            return false;
         }
 
         return $user->canAccessApplication($application)
@@ -30,6 +37,11 @@ class ApplicationDocumentPolicy
 
         if ($user->id === $application?->user_id) {
             return true;
+        }
+
+        if ($application?->status === ApplicationStatus::Draft
+            || $document->status === DocumentStatus::Draft) {
+            return false;
         }
 
         return $user->hasPermission(Permission::DocumentsDownload)

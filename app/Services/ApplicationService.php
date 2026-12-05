@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\ApplicationStatus;
+use App\Enums\DocumentStatus;
 use App\Enums\PaymentStatus;
 use App\Enums\StatusStage;
 use App\Models\AdmissionFee;
@@ -26,6 +27,7 @@ class ApplicationService
     public function __construct(
         private readonly WorkflowService $workflow,
         private readonly SettingService $settings,
+        private readonly DocumentService $documents,
     ) {}
 
     public function openPeriod(): ?AdmissionPeriod
@@ -178,7 +180,10 @@ class ApplicationService
     public function submit(Application $application): Application
     {
         return DB::transaction(function () use ($application) {
-            $application = $application->fresh(['user.profile', 'user.education', 'user.family', 'payment', 'documents.requirement', 'selection']);
+            // Lock the row so double clicks or concurrent requests cannot
+            // create duplicate versions or submission records.
+            $application = Application::query()->lockForUpdate()->findOrFail($application->id);
+            $application->load(['user.profile', 'user.education', 'user.family', 'payment', 'documents.requirement', 'selection']);
 
             $this->guardEditable($application);
 
@@ -196,6 +201,18 @@ class ApplicationService
                 $errors[] = 'Seluruh dokumen wajib belum diunggah.';
             }
 
+            $requiredIds = $application->requiredDocumentRequirements()->pluck('id');
+            $rejected = $application->documents()
+                ->whereIn('document_requirement_id', $requiredIds)
+                ->where('status', DocumentStatus::Rejected->value)
+                ->with('requirement')
+                ->get();
+
+            if ($rejected->isNotEmpty()) {
+                $names = $rejected->pluck('requirement.name')->filter()->implode(', ');
+                $errors[] = 'Dokumen berikut masih perlu diperbaiki: '.$names.'.';
+            }
+
             if ($errors !== []) {
                 throw new RuntimeException(implode(' ', $errors));
             }
@@ -211,6 +228,10 @@ class ApplicationService
                     'registration_number' => $this->generateNumber('PMB', 6, 'applications', 'registration_number'),
                 ])->save();
             }
+
+            // Draft files become official versions only at this point. This is
+            // also where draft revision files are promoted to pending.
+            $this->documents->finalizeForSubmission($application);
 
             $from = $application->status;
             $application->forceFill([
