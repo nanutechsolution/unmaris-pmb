@@ -7,9 +7,7 @@ use App\Enums\DocumentStatus;
 use App\Enums\PaymentStatus;
 use App\Enums\StatusStage;
 use App\Models\AdmissionFee;
-use App\Models\AdmissionPath;
 use App\Models\AdmissionPeriod;
-use App\Models\AdmissionWave;
 use App\Models\Application;
 use App\Models\ApplicationDataCorrection;
 use App\Models\ApplicationEducation;
@@ -36,13 +34,63 @@ class ApplicationService
     }
 
     /**
-     * The active application for the applicant in the currently open period.
+     * Relations every portal page needs to render an application.
+     *
+     * @return array<int, string>
+     */
+    private function applicationRelations(): array
+    {
+        return ['user.profile', 'user.education', 'user.family', 'payment.submissions.method', 'payment.submissions.verifier', 'documents.requirement', 'documents.activeVersion', 'documentVersions.requirement', 'selection', 'admissionPeriod', 'admissionPath', 'admissionWave', 'firstChoice', 'secondChoice'];
+    }
+
+    /**
+     * Read-only lookup of the applicant's application. This is what portal
+     * pages (dashboard, payment, documents, result, exam schedule) must use:
+     * merely opening a page must never create an application or invent
+     * choices for an account that has only just been registered.
+     *
+     * Returns the application for the currently open period when one exists.
+     * When no period is open it returns the most recent application as
+     * read-only history. Otherwise it returns null — the account exists,
+     * but the applicant has not started (or submitted) a PMB application.
+     */
+    public function currentFor(User $user): ?Application
+    {
+        $relations = $this->applicationRelations();
+        $period = $this->openPeriod();
+
+        if ($period) {
+            $existing = $user->applications()
+                ->where('admission_period_id', $period->id)
+                ->latest('id')
+                ->first();
+
+            return $existing?->load($relations);
+        }
+
+        // No open period: show the most recent application as read-only
+        // history instead of silently reusing it for a future intake.
+        $existing = $user->applications()->latest('id')->first();
+
+        return $existing?->load($relations);
+    }
+
+    /**
+     * Get-or-create the applicant's draft for the currently open period.
+     *
+     * This is the ONLY entry point that creates an application record, and
+     * it must be called explicitly when the applicant starts the form —
+     * never as a side effect of reading a portal page. A fresh draft carries
+     * no admission path, no wave, and no study program choices: those fields
+     * stay null until the applicant actually picks and saves them in the
+     * wizard (saveChoices()).
+     *
      * Each admission period gets its own application so a new academic year
      * never reuses or mutates the previous year's record.
      */
-    public function draftFor(User $user): Application
+    public function startDraftFor(User $user): Application
     {
-        $relations = ['user.profile', 'user.education', 'user.family', 'payment.submissions.method', 'payment.submissions.verifier', 'documents.requirement', 'documents.activeVersion', 'documentVersions.requirement', 'selection', 'admissionPeriod', 'admissionPath', 'admissionWave', 'firstChoice', 'secondChoice'];
+        $relations = $this->applicationRelations();
         $period = $this->openPeriod();
 
         if ($period) {
@@ -55,20 +103,12 @@ class ApplicationService
                 return $existing->load($relations);
             }
 
-            $path = AdmissionPath::active()->first();
-            $wave = $period->waves()->where('is_active', true)->first();
-            $program = \App\Models\StudyProgram::active()->first();
-
-            if (! $path || ! $program) {
-                throw new RuntimeException('Konfigurasi jalur atau program studi belum tersedia. Hubungi panitia PMB.');
-            }
-
-            $application = DB::transaction(function () use ($user, $period, $path, $wave, $program) {
+            $application = DB::transaction(function () use ($user, $period) {
                 $application = new Application([
                     'admission_period_id' => $period->id,
-                    'admission_wave_id' => $wave?->id,
-                    'admission_path_id' => $path->id,
-                    'study_program_choice_1_id' => $program->id,
+                    'admission_wave_id' => null,
+                    'admission_path_id' => null,
+                    'study_program_choice_1_id' => null,
                     'study_program_choice_2_id' => null,
                 ]);
                 $application->forceFill([
@@ -79,7 +119,7 @@ class ApplicationService
                 return $application;
             });
 
-            ActivityLogger::log('application.draft_created', 'Draf pendaftaran dibuat.', $application);
+            ActivityLogger::log('application.draft_created', 'Draf pendaftaran dimulai oleh calon mahasiswa.', $application);
 
             return $application->fresh($relations);
         }
@@ -92,6 +132,18 @@ class ApplicationService
         }
 
         throw new RuntimeException('Pendaftaran sedang ditutup. Silakan cek jadwal penerimaan berikutnya.');
+    }
+
+    /**
+     * Backward-compatible alias of startDraftFor().
+     *
+     * Kept for existing callers/tests that explicitly need the applicant to
+     * start a draft. Portal read pages must use currentFor() instead so a
+     * freshly registered account is never treated as already registered.
+     */
+    public function draftFor(User $user): Application
+    {
+        return $this->startDraftFor($user);
     }
 
     /**
@@ -196,6 +248,19 @@ class ApplicationService
             }
             if (! $application->familyComplete()) {
                 $errors[] = 'Data orang tua/wali belum lengkap.';
+            }
+            // A submitted application must reflect choices the applicant
+            // actually made and saved — never a default. Drafts may carry
+            // nulls (see startDraftFor()), but submission may not.
+            if (! $application->admission_path_id) {
+                $errors[] = 'Jalur penerimaan belum dipilih.';
+            }
+            if (! $application->study_program_choice_1_id) {
+                $errors[] = 'Pilihan program studi pertama belum dipilih.';
+            }
+            if ($application->study_program_choice_2_id
+                && (int) $application->study_program_choice_2_id === (int) $application->study_program_choice_1_id) {
+                $errors[] = 'Pilihan program studi kedua harus berbeda dari pilihan pertama.';
             }
             if (! $application->requiredDocumentsComplete()) {
                 $errors[] = 'Seluruh dokumen wajib belum diunggah.';

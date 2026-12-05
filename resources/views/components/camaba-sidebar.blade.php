@@ -1,5 +1,8 @@
 @php
-    $application = auth()->user()?->currentApplication();
+    // Period-aware lookup (same source as the portal pages): in a new open
+    // period with no application started yet this stays empty instead of
+    // leaking the previous period's record into the sidebar.
+    $application = auth()->user() ? app(\App\Services\ApplicationService::class)->currentFor(auth()->user()) : null;
     $menu = [
         ['route' => 'camaba.dashboard', 'label' => 'Beranda', 'icon' => 'home'],
         ['route' => 'camaba.formulir', 'label' => 'Formulir', 'icon' => 'document'],

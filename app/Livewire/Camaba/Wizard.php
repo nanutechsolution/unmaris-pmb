@@ -115,7 +115,11 @@ class Wizard extends CamabaComponent
 
     public function mount(): void
     {
-        parent::mount();
+        // Opening the form is the explicit act of starting registration,
+        // so this page (and only this page) may create the draft. The draft
+        // starts without path/wave/program choices; those are only filled
+        // when the applicant saves step 4.
+        $this->mountWithDraft();
 
         if (! $this->application) {
             $this->loadAddressOptions();

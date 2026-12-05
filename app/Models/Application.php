@@ -276,6 +276,21 @@ class Application extends Model
         return $this->status->isEditable();
     }
 
+    public function isDraft(): bool
+    {
+        return $this->status === ApplicationStatus::Draft;
+    }
+
+    /**
+     * Whether the applicant has actually chosen and saved a first study
+     * program. Drafts are created without a choice, so this distinguishes a
+     * saved selection from an untouched draft.
+     */
+    public function hasSelectedFirstChoice(): bool
+    {
+        return $this->study_program_choice_1_id !== null;
+    }
+
     public function isFinal(): bool
     {
         return $this->status->isFinal();

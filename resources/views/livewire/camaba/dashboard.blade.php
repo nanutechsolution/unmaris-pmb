@@ -3,7 +3,7 @@
         <x-camaba.alert tone="warning" title="Pendaftaran belum dapat dimulai">{{ $setupError }}</x-camaba.alert>
     @endif
 
-    @if (! $application)
+    @if (! $application && $setupError)
         <x-camaba.card class="text-center">
             <span class="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-amber-50 text-amber-600">
                 <x-camaba.icon name="information-circle" size="lg" />
@@ -15,6 +15,21 @@
                 <x-camaba.button href="{{ route('public.contact') }}" variant="secondary">Hubungi Panitia</x-camaba.button>
             </div>
         </x-camaba.card>
+    @elseif (! $application)
+        {{-- Akun baru: registrasi akun selesai, pendaftaran PMB belum dimulai.
+             Tidak ada ringkasan pilihan program studi atau gelombang di sini
+             karena calon mahasiswa belum memilih apa pun. --}}
+        <x-camaba.card class="text-center">
+            <span class="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
+                <x-camaba.icon name="check-circle" size="lg" />
+            </span>
+            <h1 class="mt-4 text-xl font-bold text-slate-900">Akun Anda berhasil dibuat</h1>
+            <p class="mx-auto mt-2 max-w-md text-sm leading-relaxed text-slate-600">Halo, {{ auth()->user()->name }}. Anda <strong>belum memulai pendaftaran</strong> — tahap ini baru pembuatan akun. Pilihan program studi dan gelombang akan Anda tentukan sendiri saat mengisi formulir pendaftaran.</p>
+            <div class="mt-5 flex flex-col justify-center gap-2 sm:flex-row">
+                <x-camaba.button href="{{ route('camaba.formulir') }}" variant="primary">Mulai Mengisi Formulir</x-camaba.button>
+                <x-camaba.button href="{{ route('public.schedule') }}" variant="secondary">Lihat Jadwal</x-camaba.button>
+            </div>
+        </x-camaba.card>
     @else
         <section class="overflow-hidden rounded-2xl bg-unmaris-blue text-white">
             <div class="relative p-5 sm:p-6">
@@ -23,7 +38,7 @@
                     <div class="min-w-0">
                         <p class="text-xs font-bold uppercase tracking-[0.16em] text-blue-200">Portal Calon Mahasiswa</p>
                         <h1 class="mt-2 text-2xl font-black tracking-tight sm:text-3xl">Halo, {{ auth()->user()->name }}</h1>
-                        <p class="mt-1 text-sm text-blue-100">{{ $application->admissionPeriod?->name ?? 'Pendaftaran' }} &middot; {{ $application->admissionPath?->name ?? '-' }}</p>
+                        <p class="mt-1 text-sm text-blue-100">{{ $application->admissionPeriod?->name ?? 'Pendaftaran' }} &middot; {{ $application->admissionPath?->name ?? 'Belum memilih jalur' }}</p>
                     </div>
                     <div class="shrink-0 rounded-xl bg-white/10 px-4 py-3 text-left ring-1 ring-inset ring-white/15">
                         <p class="text-[10px] font-bold uppercase tracking-wider text-blue-200">Nomor Pendaftaran</p>
@@ -87,13 +102,25 @@
 
             <div class="space-y-4">
                 <x-camaba.card>
-                    <h2 class="text-sm font-bold text-slate-900">Ringkasan Pilihan</h2>
-                    <dl class="mt-3 space-y-3 text-sm">
-                        <div><dt class="text-xs text-slate-500">Pilihan 1</dt><dd class="mt-0.5 font-semibold text-slate-800">{{ $application->firstChoice?->name ?? '-' }} ({{ $application->firstChoice?->degree ?? '-' }})</dd></div>
-                        <div><dt class="text-xs text-slate-500">Pilihan 2</dt><dd class="mt-0.5 font-semibold text-slate-800">{{ $application->secondChoice?->name ?? 'Tidak memilih' }}</dd></div>
-                        <div><dt class="text-xs text-slate-500">Gelombang</dt><dd class="mt-0.5 font-semibold text-slate-800">{{ $application->admissionWave?->name ?? '-' }}</dd></div>
-                    </dl>
-                    <a href="{{ route('camaba.formulir') }}" class="mt-4 inline-flex text-xs font-bold text-unmaris-blue hover:underline">Lihat formulir &rarr;</a>
+                    <h2 class="text-sm font-bold text-slate-900">Ringkasan Pilihan
+                        @if ($application->isDraft())
+                            <span class="ml-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-700">Draf — belum diajukan</span>
+                        @endif
+                    </h2>
+                    @if ($application->isDraft() && ! $application->hasSelectedFirstChoice())
+                        <p class="mt-3 text-xs leading-relaxed text-slate-600">Anda belum memilih program studi. Pilihan akan tampil di sini setelah Anda memilih dan menyimpannya pada formulir.</p>
+                        <a href="{{ route('camaba.formulir') }}" class="mt-4 inline-flex text-xs font-bold text-unmaris-blue hover:underline">Lengkapi formulir &rarr;</a>
+                    @else
+                        <dl class="mt-3 space-y-3 text-sm">
+                            <div><dt class="text-xs text-slate-500">Pilihan 1</dt><dd class="mt-0.5 font-semibold text-slate-800">{{ $application->firstChoice?->name ?? 'Belum memilih' }} ({{ $application->firstChoice?->degree ?? '-' }})</dd></div>
+                            <div><dt class="text-xs text-slate-500">Pilihan 2</dt><dd class="mt-0.5 font-semibold text-slate-800">{{ $application->secondChoice?->name ?? 'Tidak memilih' }}</dd></div>
+                            <div><dt class="text-xs text-slate-500">Gelombang</dt><dd class="mt-0.5 font-semibold text-slate-800">{{ $application->admissionWave?->name ?? 'Belum memilih' }}</dd></div>
+                        </dl>
+                        @if ($application->isDraft())
+                            <p class="mt-3 text-xs leading-relaxed text-slate-500">Pilihan ini masih berupa draf dan belum dikirim. Pendaftaran baru dianggap final setelah Anda mengajukannya.</p>
+                        @endif
+                        <a href="{{ route('camaba.formulir') }}" class="mt-4 inline-flex text-xs font-bold text-unmaris-blue hover:underline">{{ $application->isDraft() ? 'Lanjutkan formulir' : 'Lihat formulir' }} &rarr;</a>
+                    @endif
                 </x-camaba.card>
 
                 <x-camaba.card>

@@ -3,12 +3,15 @@
 use App\Enums\UserType;
 use App\Models\ApplicantEducation;
 use App\Models\ApplicantFamily;
+use App\Models\AdmissionPath;
+use App\Models\AdmissionWave;
 use App\Models\ApplicantProfile;
 use App\Models\Application;
 use App\Models\ApplicationDocument;
 use App\Models\DocumentRequirement;
 use App\Models\Payment;
 use App\Models\Role as RoleModel;
+use App\Models\StudyProgram;
 use App\Models\User;
 use App\Models\UserDataScope;
 use App\Services\ApplicationService;
@@ -154,6 +157,30 @@ function completeApplicantData(Application $application, int $offset = 0): void
     );
 
     $user->forceFill(['nomor_hp' => '081234567890'])->save();
+
+    // Submit-ready data includes an explicit choice, exactly as an applicant
+    // saves it in wizard step 4. Drafts no longer carry a default path,
+    // wave, or program, so tests must choose them deliberately.
+    if ($application->isEditable()) {
+        $path = AdmissionPath::active()->first();
+        $program = StudyProgram::active()->orderBy('sort_order')->first();
+
+        if ($path && $program) {
+            $wave = AdmissionWave::query()
+                ->where('admission_period_id', $application->admission_period_id)
+                ->where('is_active', true)
+                ->orderBy('sort_order')
+                ->first();
+
+            app(ApplicationService::class)->saveChoices($application->fresh(), [
+                'admission_path_id' => $path->id,
+                'admission_wave_id' => $wave?->id,
+                'study_program_choice_1_id' => $program->id,
+                'study_program_choice_2_id' => null,
+            ]);
+        }
+    }
+
     $application->refresh();
 }
 
