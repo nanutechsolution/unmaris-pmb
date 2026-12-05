@@ -2,7 +2,7 @@
 
 namespace App\Livewire\Auth;
 
-use App\Enums\Role;
+use App\Enums\UserType;
 use App\Livewire\Concerns\ThrottlesActions;
 use App\Models\User;
 use Illuminate\Auth\Events\Registered;
@@ -55,7 +55,7 @@ class Register extends Component
             'password' => Hash::make($validated['password']),
         ]);
         $user->forceFill([
-            'role' => Role::Camaba,
+            'user_type' => UserType::Camaba,
             'is_active' => true,
         ])->save();
 

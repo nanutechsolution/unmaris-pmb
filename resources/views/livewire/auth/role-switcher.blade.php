@@ -10,9 +10,9 @@
             </select>
             @error('role') <span class="text-[11px] text-red-600">{{ $message }}</span> @enderror
         </div>
-    @elseif ($activeRole || $legacyRole)
+    @elseif ($activeRole)
         <span class="hidden items-center rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-slate-500 sm:inline-flex">
-            {{ $activeRole?->displayName() ?? $legacyRole?->label() }}
+            {{ $activeRole->displayName() }}
         </span>
     @endif
 </div>

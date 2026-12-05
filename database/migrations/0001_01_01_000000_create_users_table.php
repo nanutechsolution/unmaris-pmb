@@ -13,7 +13,6 @@ return new class extends Migration
             $table->string('name');
             $table->string('email')->unique();
             $table->string('nomor_hp', 20)->nullable();
-            $table->string('role', 20)->default('camaba')->index();
             $table->boolean('is_active')->default(true)->index();
             $table->timestamp('email_verified_at')->nullable();
             $table->string('password');

@@ -2,7 +2,6 @@
 
 namespace App\Livewire\Admin\Users;
 
-use App\Enums\Role;
 use App\Enums\UserType;
 use App\Models\AcademicYear;
 use App\Models\AdmissionPeriod;
@@ -11,7 +10,6 @@ use App\Models\Role as RoleModel;
 use App\Models\StudyProgram;
 use App\Models\User;
 use App\Models\UserDataScope;
-use App\Support\AccessCatalog;
 use App\Support\Audit;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -25,7 +23,7 @@ use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
 
-#[Layout('layouts.admin', ['title' => 'Manajemen Pengguna', 'section' => 'Sistem'])]
+#[Layout('layouts.admin', ['title' => 'Manajemen Petugas', 'section' => 'Sistem'])]
 class Index extends Component
 {
     use WithPagination;
@@ -44,23 +42,19 @@ class Index extends Component
 
     public bool $showForm = false;
 
+    public ?int $editingId = null;
+
     /** @var array<string, mixed> */
     public array $form = [];
 
-    public bool $showAccess = false;
+    public bool $showDetail = false;
 
-    public ?int $accessUserId = null;
-
-    /** @var array<string, mixed> */
-    public array $accessForm = [];
+    public ?int $detailUserId = null;
 
     public function mount(): void
     {
         Gate::authorize('users.view');
 
-        // Ikuti konteks Tahun Akademik aktif. Periode aktif adalah mekanisme
-        // yang sudah dipakai halaman admin lain, sedangkan academic_years
-        // menjadi cadangan bila tidak ada periode aktif.
         $activeYearId = AdmissionPeriod::current()?->academic_year_id
             ?? AcademicYear::active()?->id
             ?? AcademicYear::query()->orderByDesc('starts_on')->value('id');
@@ -84,79 +78,241 @@ class Index extends Component
     public function create(): void
     {
         Gate::authorize('users.create');
+
         $this->resetForm();
+        $this->showForm = true;
+    }
+
+    public function edit(int $id): void
+    {
+        Gate::authorize('users.update');
+
+        $user = User::with(['roles', 'dataScopes'])->findOrFail($id);
+
+        if ($user->user_type === UserType::Camaba) {
+            $this->addError('action', 'Akun calon mahasiswa tidak dapat diubah dari Manajemen Petugas.');
+
+            return;
+        }
+
+        $this->editingId = $user->id;
+        $this->form = [
+            'name' => $user->name,
+            'email' => $user->email,
+            'nomor_hp' => $user->nomor_hp ?? '',
+            'user_type' => $user->user_type?->value ?? UserType::Internal->value,
+            'unit_name' => $user->unit_name ?? '',
+            'access_expires_at' => $user->access_expires_at?->toDateString() ?? '',
+            'roles' => $user->roles
+                ->where('is_active', true)
+                ->pluck('name')
+                ->values()
+                ->all(),
+            'scopes' => $user->dataScopes
+                ->map(fn (UserDataScope $scope) => $scope->scope_type === UserDataScope::TYPE_ALL
+                    ? UserDataScope::TYPE_ALL
+                    : $scope->scope_type.':'.$scope->scope_id)
+                ->values()
+                ->all(),
+            'is_active' => $user->is_active,
+            'password' => '',
+            'password_confirmation' => '',
+        ];
+        $this->resetErrorBag();
         $this->showForm = true;
     }
 
     public function save(): void
     {
-        Gate::authorize('users.create');
+        Gate::authorize($this->editingId ? 'users.update' : 'users.create');
 
-        $this->form['email'] = Str::lower(trim((string) $this->form['email']));
-        $this->form['nomor_hp'] = preg_replace('/\D+/', '', (string) $this->form['nomor_hp']) ?? '';
+        $this->form['email'] = Str::lower(trim((string) ($this->form['email'] ?? '')));
+
+        $phone = preg_replace('/\D+/', '', (string) ($this->form['nomor_hp'] ?? '')) ?? '';
+        $this->form['nomor_hp'] = $phone !== '' ? $phone : null;
+
+        // Livewire writes empty inputs as empty strings. Convert them to null
+        // so the "nullable" rules apply instead of failing on "".
+        foreach (['unit_name', 'access_expires_at', 'password', 'password_confirmation'] as $field) {
+            if (($this->form[$field] ?? null) === '') {
+                $this->form[$field] = null;
+            }
+        }
+
+        $this->form['roles'] = array_values(array_unique((array) ($this->form['roles'] ?? [])));
+        $this->form['scopes'] = array_values(array_unique((array) ($this->form['scopes'] ?? [])));
+
+        $passwordRules = $this->editingId
+            ? ['nullable', 'string', 'confirmed', PasswordRule::min(8)->letters()->numbers()]
+            : ['required', 'string', 'confirmed', PasswordRule::min(8)->letters()->numbers()];
 
         $validated = $this->validate([
             'form.name' => ['required', 'string', 'min:3', 'max:255'],
-            'form.email' => ['required', 'email', 'max:255', 'unique:users,email'],
+            'form.email' => [
+                'required',
+                'email',
+                'max:255',
+                Rule::unique('users', 'email')->ignore($this->editingId),
+            ],
             'form.nomor_hp' => ['nullable', 'string', 'regex:/^0[0-9]{9,14}$/'],
-            'form.role' => ['required', Rule::in([Role::Admin->value, Role::Akademik->value, Role::Keuangan->value])],
-            'form.user_type' => ['required', Rule::in(array_keys(UserType::options()))],
+            'form.user_type' => [
+                'required',
+                Rule::in([UserType::Internal->value, UserType::External->value]),
+            ],
             'form.unit_name' => ['nullable', 'string', 'max:150'],
-            'form.access_expires_at' => ['nullable', 'date'],
-            'form.scope_mode' => ['required', Rule::in(['all', 'scoped'])],
-            'form.roles' => ['array'],
-            'form.roles.*' => ['string', Rule::exists('roles', 'name')->where('guard_name', 'web')],
-            'form.password' => ['required', 'string', 'confirmed', PasswordRule::min(8)->letters()->numbers()],
-        ], [
-            'form.nomor_hp.regex' => 'Nomor HP tidak valid. Gunakan format 08xxxxxxxxxx.',
-            'form.email.unique' => 'Email sudah terdaftar.',
-        ]);
+            'form.access_expires_at' => [
+                'nullable',
+                'date',
+                'after_or_equal:today',
+                'required_if:form.user_type,'.UserType::External->value,
+            ],
+            'form.roles' => ['required', 'array', 'min:1'],
+            'form.roles.*' => [
+                'string',
+                Rule::exists('roles', 'name')->where('guard_name', 'web')->where('is_active', true),
+            ],
+            'form.scopes' => ['required', 'array', 'min:1'],
+            'form.scopes.*' => ['string', 'regex:/^(all|period:[0-9]+|wave:[0-9]+|program:[0-9]+)$/'],
+            'form.is_active' => ['boolean'],
+            'form.password' => $passwordRules,
+        ], $this->validationMessages(), $this->validationAttributes());
 
-        $roles = $validated['form']['roles'] ?: AccessCatalog::rolesForLegacyRole(Role::from($validated['form']['role']));
+        $roles = $validated['form']['roles'];
+        $scopes = $validated['form']['scopes'];
+        $isActive = (bool) ($validated['form']['is_active'] ?? true);
         $userType = UserType::from($validated['form']['user_type']);
 
-        $user = new User([
-            'name' => $validated['form']['name'],
-            'email' => $validated['form']['email'],
-            'nomor_hp' => $validated['form']['nomor_hp'] ?: null,
-            'password' => Hash::make($validated['form']['password']),
-        ]);
-        $user->forceFill([
-            'role' => $this->legacyRoleFor($userType, $roles),
-            'user_type' => $userType,
-            'unit_name' => $validated['form']['unit_name'] ?: null,
-            'access_expires_at' => $validated['form']['access_expires_at'] ?: null,
-            'scope_mode' => $validated['form']['scope_mode'],
-            'is_active' => true,
-            'email_verified_at' => now(),
-        ])->save();
+        if (in_array('super_admin', $roles, true) && ! auth()->user()->isSuperAdmin()) {
+            $this->addError('form.roles', 'Hanya Super Admin yang dapat memberikan role Super Admin.');
 
-        if ($roles !== []) {
-            $user->syncRoles($roles);
+            return;
         }
 
+        $existing = $this->editingId ? User::with('roles')->findOrFail($this->editingId) : null;
+
+        if ($existing && $existing->user_type === UserType::Camaba) {
+            $this->addError('action', 'Akun calon mahasiswa tidak dapat diubah dari Manajemen Petugas.');
+
+            return;
+        }
+
+        if ($existing && $existing->isSuperAdmin() && ! auth()->user()->isSuperAdmin()) {
+            $this->addError('form.roles', 'Hanya Super Admin yang dapat mengubah akun Super Admin.');
+
+            return;
+        }
+
+        if ($existing && $existing->id === auth()->id()) {
+            if (! $isActive) {
+                $this->addError('form.is_active', 'Anda tidak dapat menonaktifkan akun sendiri.');
+
+                return;
+            }
+
+            $currentRoles = $existing->roles->pluck('name')->sort()->values()->all();
+            $newRoles = collect($roles)->sort()->values()->all();
+
+            if ($currentRoles !== $newRoles) {
+                $this->addError('form.roles', 'Anda tidak dapat mengubah role akun sendiri.');
+
+                return;
+            }
+        }
+
+        if ($existing
+            && $existing->isSuperAdmin()
+            && $this->isLastSuperAdmin($existing)
+            && (! in_array('super_admin', $roles, true) || ! $isActive)) {
+            $this->addError('form.roles', 'Minimal harus ada satu Super Admin aktif.');
+
+            return;
+        }
+
+        $before = $existing ? [
+            'name' => $existing->name,
+            'email' => $existing->email,
+            'nomor_hp' => $existing->nomor_hp,
+            'user_type' => $existing->user_type?->value,
+            'unit_name' => $existing->unit_name,
+            'access_expires_at' => $existing->access_expires_at?->toDateString(),
+            'is_active' => $existing->is_active,
+            'roles' => $existing->roles->pluck('name')->sort()->values()->all(),
+            'scopes' => $existing->dataScopes->map(fn (UserDataScope $scope) => $scope->scope_type === UserDataScope::TYPE_ALL
+                ? UserDataScope::TYPE_ALL
+                : $scope->scope_type.':'.$scope->scope_id)->sort()->values()->all(),
+        ] : null;
+
+        $user = DB::transaction(function () use ($validated, $roles, $scopes, $isActive, $userType, $existing) {
+            $user = $existing ?? new User;
+
+            $user->fill([
+                'name' => $validated['form']['name'],
+                'email' => $validated['form']['email'],
+                'nomor_hp' => $validated['form']['nomor_hp'] ?: null,
+            ]);
+
+            if (! empty($validated['form']['password'])) {
+                $user->password = Hash::make($validated['form']['password']);
+            }
+
+            $user->forceFill([
+                'user_type' => $userType,
+                'unit_name' => $validated['form']['unit_name'] ?: null,
+                'access_expires_at' => $validated['form']['access_expires_at'] ?: null,
+                'is_active' => $isActive,
+                'email_verified_at' => $user->email_verified_at ?? now(),
+            ]);
+
+            $user->save();
+            $user->syncRoles($roles);
+            $this->syncScopes($user, $scopes);
+
+            return $user->fresh(['roles', 'dataScopes']);
+        });
+
         Audit::log(
-            'access.user_created',
-            'Membuat akun pengguna baru.',
+            $existing ? 'access.user_updated' : 'access.user_created',
+            ($existing ? 'Memperbarui' : 'Membuat').' akun petugas '.$user->name.'.',
             ['roles' => $roles, 'user_type' => $userType->value],
             subjectType: User::class,
             subjectId: $user->id,
-            after: $user->only(['name', 'email', 'user_type', 'unit_name', 'scope_mode', 'access_expires_at']) + ['roles' => $roles],
+            before: $before,
+            after: [
+                'name' => $user->name,
+                'email' => $user->email,
+                'nomor_hp' => $user->nomor_hp,
+                'user_type' => $user->user_type?->value,
+                'unit_name' => $user->unit_name,
+                'access_expires_at' => $user->access_expires_at?->toDateString(),
+                'is_active' => $user->is_active,
+                'roles' => $user->roles->pluck('name')->sort()->values()->all(),
+                'scopes' => $user->dataScopes->map(fn (UserDataScope $scope) => $scope->scope_type === UserDataScope::TYPE_ALL
+                    ? UserDataScope::TYPE_ALL
+                    : $scope->scope_type.':'.$scope->scope_id)->sort()->values()->all(),
+            ],
         );
 
-        session()->flash('status', 'Akun petugas berhasil dibuat.');
-        $this->showForm = false;
-        $this->resetForm();
+        session()->flash('status', $existing
+            ? 'Akun '.$user->name.' berhasil diperbarui.'
+            : 'Akun petugas '.$user->name.' berhasil dibuat.');
+
+        $this->closeForm();
     }
 
     public function toggleActive(int $id): void
     {
         Gate::authorize('users.deactivate');
 
-        $user = User::findOrFail($id);
+        $user = User::with('roles')->findOrFail($id);
 
         if ($user->id === auth()->id()) {
             $this->addError('action', 'Anda tidak dapat menonaktifkan akun sendiri.');
+
+            return;
+        }
+
+        if ($user->isSuperAdmin() && ! auth()->user()->isSuperAdmin()) {
+            $this->addError('action', 'Hanya Super Admin yang dapat menonaktifkan akun Super Admin.');
 
             return;
         }
@@ -183,176 +339,18 @@ class Index extends Component
         session()->flash('status', 'Status akun '.$user->name.' diperbarui.');
     }
 
-    /**
-     * Legacy single-role selector kept for backward compatibility. It maps the
-     * old role to the new Spatie role template so access is preserved.
-     */
-    public function updateRole(int $id, string $role): void
+    public function openDetail(int $id): void
     {
-        Gate::authorize('users.assign_roles');
+        Gate::authorize('users.view');
 
-        $user = User::findOrFail($id);
-
-        if ($user->id === auth()->id()) {
-            $this->addError('action', 'Anda tidak dapat mengubah peran akun sendiri.');
-
-            return;
-        }
-
-        $newRole = Role::tryFrom($role);
-        if (! $newRole || $newRole === Role::Camaba) {
-            $this->addError('action', 'Peran yang dipilih tidak valid.');
-
-            return;
-        }
-
-        if ($this->isLastSuperAdmin($user) && $newRole !== Role::Admin) {
-            $this->addError('action', 'Minimal harus ada satu administrator.');
-
-            return;
-        }
-
-        $beforeRoles = $user->getRoleNames()->all();
-        $beforeLegacy = $user->role?->value;
-        $roles = AccessCatalog::rolesForLegacyRole($newRole);
-
-        $user->forceFill(['role' => $newRole])->save();
-        $user->syncRoles($roles);
-
-        Audit::log(
-            'access.user_roles_changed',
-            'Mengubah peran akun '.$user->name.' melalui pemilih peran lama.',
-            ['roles' => $roles],
-            subjectType: User::class,
-            subjectId: $user->id,
-            before: ['roles' => $beforeRoles, 'legacy_role' => $beforeLegacy],
-            after: ['roles' => $roles, 'legacy_role' => $newRole->value],
-        );
-
-        session()->flash('status', 'Peran akun '.$user->name.' diperbarui.');
+        $this->detailUserId = User::query()->whereKey($id)->value('id');
+        $this->showDetail = $this->detailUserId !== null;
     }
 
-    public function openAccess(int $id): void
+    public function closeDetail(): void
     {
-        Gate::authorize('users.update');
-
-        $user = User::with(['roles', 'dataScopes'])->findOrFail($id);
-
-        $this->accessUserId = $user->id;
-        $this->accessForm = [
-            'user_type' => $user->user_type?->value ?? UserType::Internal->value,
-            'unit_name' => $user->unit_name ?? '',
-            'access_expires_at' => $user->access_expires_at?->toDateString() ?? '',
-            'scope_mode' => $user->scope_mode ?? 'all',
-            'roles' => $user->roles->pluck('name')->all(),
-            'scopes' => $user->dataScopes->map(fn (UserDataScope $scope) => $scope->scope_type === UserDataScope::TYPE_ALL
-                ? UserDataScope::TYPE_ALL
-                : $scope->scope_type.':'.$scope->scope_id)->all(),
-        ];
-        $this->resetErrorBag();
-        $this->showAccess = true;
-    }
-
-    public function closeAccess(): void
-    {
-        $this->showAccess = false;
-        $this->accessUserId = null;
-        $this->accessForm = [];
-        $this->resetErrorBag();
-    }
-
-    public function saveAccess(): void
-    {
-        Gate::authorize('users.update');
-        Gate::authorize('scopes.manage');
-
-        $user = User::with(['roles', 'dataScopes'])->findOrFail($this->accessUserId);
-
-        if ($user->id === auth()->id()) {
-            $this->addError('action', 'Anda tidak dapat mengubah akses akun sendiri.');
-
-            return;
-        }
-
-        $validated = $this->validate([
-            'accessForm.user_type' => ['required', Rule::in(array_keys(UserType::options()))],
-            'accessForm.unit_name' => ['nullable', 'string', 'max:150'],
-            'accessForm.access_expires_at' => ['nullable', 'date'],
-            'accessForm.scope_mode' => ['required', Rule::in(['all', 'scoped'])],
-            'accessForm.roles' => ['array'],
-            'accessForm.roles.*' => ['string', Rule::exists('roles', 'name')->where('guard_name', 'web')],
-            'accessForm.scopes' => ['array'],
-            'accessForm.scopes.*' => ['string', 'regex:/^(all|period:[0-9]+|wave:[0-9]+|program:[0-9]+)$/'],
-        ]);
-
-        $userType = UserType::from($validated['accessForm']['user_type']);
-        $roles = $validated['accessForm']['roles'] ?? [];
-
-        if ($userType !== UserType::Camaba && $roles === []) {
-            $this->addError('accessForm.roles', 'Petugas wajib memiliki minimal satu role.');
-
-            return;
-        }
-
-        $before = $user->only(['user_type', 'unit_name', 'access_expires_at', 'scope_mode'])
-            + [
-                'roles' => $user->roles->pluck('name')->all(),
-                'scopes' => $user->dataScopes->map(fn (UserDataScope $scope) => $scope->scope_type === UserDataScope::TYPE_ALL
-                    ? UserDataScope::TYPE_ALL
-                    : $scope->scope_type.':'.$scope->scope_id)->all(),
-            ];
-
-        DB::transaction(function () use ($user, $userType, $roles, $validated) {
-            $user->forceFill([
-                'role' => $this->legacyRoleFor($userType, $roles),
-                'user_type' => $userType,
-                'unit_name' => $validated['accessForm']['unit_name'] ?: null,
-                'access_expires_at' => $validated['accessForm']['access_expires_at'] ?: null,
-                'scope_mode' => $validated['accessForm']['scope_mode'],
-            ])->save();
-
-            $user->syncRoles($roles);
-            $user->dataScopes()->delete();
-
-            foreach ($validated['accessForm']['scopes'] ?? [] as $value) {
-                if ($value === UserDataScope::TYPE_ALL) {
-                    $user->dataScopes()->create([
-                        'scope_type' => UserDataScope::TYPE_ALL,
-                        'scope_id' => null,
-                        'granted_by' => auth()->id(),
-                    ]);
-
-                    continue;
-                }
-
-                [$type, $scopeId] = explode(':', $value, 2);
-
-                $user->dataScopes()->create([
-                    'scope_type' => $type,
-                    'scope_id' => (int) $scopeId,
-                    'granted_by' => auth()->id(),
-                ]);
-            }
-        });
-
-        Audit::log(
-            'access.user_updated',
-            'Memperbarui role, tipe akun, atau data scope pengguna.',
-            [],
-            subjectType: User::class,
-            subjectId: $user->id,
-            before: $before,
-            after: $user->fresh()->only(['user_type', 'unit_name', 'access_expires_at', 'scope_mode'])
-                + [
-                    'roles' => $user->fresh()->getRoleNames()->all(),
-                    'scopes' => $user->fresh()->dataScopes->map(fn (UserDataScope $scope) => $scope->scope_type === UserDataScope::TYPE_ALL
-                        ? UserDataScope::TYPE_ALL
-                        : $scope->scope_type.':'.$scope->scope_id)->all(),
-                ],
-        );
-
-        session()->flash('status', 'Akses akun '.$user->name.' berhasil diperbarui.');
-        $this->closeAccess();
+        $this->showDetail = false;
+        $this->detailUserId = null;
     }
 
     public function sendResetLink(int $id): void
@@ -360,7 +358,6 @@ class Index extends Component
         Gate::authorize('users.update');
 
         $user = User::findOrFail($id);
-
         $status = Password::sendResetLink(['email' => $user->email]);
 
         if ($status === Password::RESET_LINK_SENT) {
@@ -370,22 +367,55 @@ class Index extends Component
         }
     }
 
+    public function closeForm(): void
+    {
+        $this->showForm = false;
+        $this->resetForm();
+    }
+
     private function resetForm(): void
     {
+        $this->editingId = null;
         $this->form = [
             'name' => '',
             'email' => '',
             'nomor_hp' => '',
-            'role' => Role::Akademik->value,
             'user_type' => UserType::Internal->value,
             'unit_name' => '',
             'access_expires_at' => '',
-            'scope_mode' => 'all',
-            'roles' => AccessCatalog::rolesForLegacyRole(Role::Akademik),
+            'roles' => [],
+            'scopes' => [UserDataScope::TYPE_ALL],
+            'is_active' => true,
             'password' => '',
             'password_confirmation' => '',
         ];
         $this->resetErrorBag();
+    }
+
+    /** @param array<int, string> $scopes */
+    private function syncScopes(User $user, array $scopes): void
+    {
+        $user->dataScopes()->delete();
+
+        if (in_array(UserDataScope::TYPE_ALL, $scopes, true)) {
+            $user->dataScopes()->create([
+                'scope_type' => UserDataScope::TYPE_ALL,
+                'scope_id' => null,
+                'granted_by' => auth()->id(),
+            ]);
+
+            return;
+        }
+
+        foreach ($scopes as $value) {
+            [$type, $scopeId] = explode(':', $value, 2);
+
+            $user->dataScopes()->create([
+                'scope_type' => $type,
+                'scope_id' => (int) $scopeId,
+                'granted_by' => auth()->id(),
+            ]);
+        }
     }
 
     private function isLastSuperAdmin(User $user): bool
@@ -396,33 +426,56 @@ class Index extends Component
 
         return User::query()
             ->where('is_active', true)
-            ->where(function ($query) {
-                $query->where('role', Role::Admin->value)
-                    ->orWhereHas('roles', fn ($role) => $role->where('name', 'super_admin'));
-            })
+            ->whereHas('roles', fn ($query) => $query
+                ->where('roles.name', 'super_admin')
+                ->where('roles.is_active', true))
             ->count() <= 1;
     }
 
-    /** @param array<int, string> $roles */
-    private function legacyRoleFor(UserType $type, array $roles): Role
+    /** @return array<string, string> */
+    private function validationMessages(): array
     {
-        if ($type === UserType::Camaba) {
-            return Role::Camaba;
-        }
+        return [
+            'form.name.required' => 'Nama lengkap wajib diisi.',
+            'form.name.min' => 'Nama lengkap minimal 3 karakter.',
+            'form.name.max' => 'Nama lengkap maksimal 255 karakter.',
+            'form.email.required' => 'Email wajib diisi.',
+            'form.email.email' => 'Format email tidak valid.',
+            'form.email.unique' => 'Email sudah digunakan akun lain.',
+            'form.nomor_hp.regex' => 'Nomor HP tidak valid. Gunakan format 08xxxxxxxxxx.',
+            'form.user_type.required' => 'Tipe akun wajib dipilih.',
+            'form.user_type.in' => 'Tipe akun tidak valid.',
+            'form.unit_name.max' => 'Nama unit/institusi maksimal 150 karakter.',
+            'form.access_expires_at.date' => 'Tanggal berakhir akses tidak valid.',
+            'form.access_expires_at.after_or_equal' => 'Tanggal berakhir akses tidak boleh di masa lalu.',
+            'form.access_expires_at.required_if' => 'Masa akses wajib diisi untuk akun eksternal.',
+            'form.roles.required' => 'Pilih minimal satu role untuk petugas.',
+            'form.roles.min' => 'Pilih minimal satu role untuk petugas.',
+            'form.roles.*.exists' => 'Role yang dipilih tidak valid atau sudah tidak aktif.',
+            'form.scopes.required' => 'Pilih minimal satu cakupan data.',
+            'form.scopes.min' => 'Pilih minimal satu cakupan data.',
+            'form.scopes.*.regex' => 'Cakupan data yang dipilih tidak valid.',
+            'form.is_active.boolean' => 'Status akun tidak valid.',
+            'form.password.required' => 'Kata sandi wajib diisi.',
+            'form.password.confirmed' => 'Konfirmasi kata sandi tidak cocok.',
+            'form.password.min' => 'Kata sandi minimal 8 karakter.',
+        ];
+    }
 
-        if ($type === UserType::External) {
-            return Role::External;
-        }
-
-        if (in_array('super_admin', $roles, true)) {
-            return Role::Admin;
-        }
-
-        if (in_array('verifikator_keuangan', $roles, true) && count($roles) === 1) {
-            return Role::Keuangan;
-        }
-
-        return Role::Akademik;
+    /** @return array<string, string> */
+    private function validationAttributes(): array
+    {
+        return [
+            'form.name' => 'nama lengkap',
+            'form.email' => 'email',
+            'form.nomor_hp' => 'nomor HP',
+            'form.user_type' => 'tipe akun',
+            'form.unit_name' => 'unit/institusi',
+            'form.access_expires_at' => 'masa akses',
+            'form.roles' => 'role',
+            'form.scopes' => 'cakupan data',
+            'form.password' => 'kata sandi',
+        ];
     }
 
     public function render()
@@ -430,15 +483,12 @@ class Index extends Component
         $academicYearId = $this->academic_year !== '' ? (int) $this->academic_year : null;
 
         $users = User::query()
-            ->with(['roles'])
-            // Akun petugas bersifat global dan selalu tampil. Akun calon
-            // mahasiswa dibatasi lewat relasi pendaftaran -> periode ->
-            // tahun akademik. whereHas memakai EXISTS sehingga satu akun
-            // dengan beberapa pendaftaran pada tahun yang sama tetap muncul
-            // satu kali.
+            ->with(['roles', 'dataScopes'])
+            // Staff accounts are global. Applicant accounts are limited to the
+            // selected academic year through their application period.
             ->when($academicYearId, function ($query) use ($academicYearId) {
                 $query->where(function ($query) use ($academicYearId) {
-                    $query->where('role', '!=', Role::Camaba->value)
+                    $query->where('user_type', '!=', UserType::Camaba->value)
                         ->orWhereHas('applications', function ($applications) use ($academicYearId) {
                             $applications->whereHas(
                                 'admissionPeriod',
@@ -455,22 +505,40 @@ class Index extends Component
                         ->orWhereRaw('LOWER(email) LIKE ?', [$term]);
                 });
             })
-            ->when($this->role !== '', fn ($query) => $query->where('role', $this->role))
+            ->when($this->role !== '', fn ($query) => $query->whereHas(
+                'roles',
+                fn ($role) => $role->where('roles.name', $this->role),
+            ))
             ->when($this->active !== '', fn ($query) => $query->where('is_active', (bool) $this->active))
             ->orderBy('name')
             ->paginate(15);
 
+        $detailUser = $this->detailUserId
+            ? User::with(['roles', 'dataScopes'])->withCount(['staffAssignments', 'committeeMemberships'])->find($this->detailUserId)
+            : null;
+
         return view('livewire.admin.users.index', [
             'users' => $users,
-            'roles' => collect(Role::options())
-                ->except([Role::Camaba->value, Role::External->value])
-                ->all(),
-            'staffRoles' => RoleModel::query()->where('is_active', true)->orderBy('sort_order')->get(),
-            'userTypes' => UserType::options(),
+            'staffRoles' => RoleModel::query()
+                ->where('is_active', true)
+                ->withCount('permissions')
+                ->orderBy('sort_order')
+                ->orderBy('name')
+                ->get(),
+            'filterRoles' => RoleModel::query()
+                ->where('is_active', true)
+                ->orderBy('sort_order')
+                ->orderBy('name')
+                ->get(),
+            'userTypes' => [
+                UserType::Internal->value => UserType::Internal->label(),
+                UserType::External->value => UserType::External->label(),
+            ],
             'academicYears' => AcademicYear::query()->orderByDesc('starts_on')->get(),
             'periods' => AdmissionPeriod::query()->orderByDesc('registration_start')->get(),
             'waves' => AdmissionWave::query()->orderBy('name')->get(),
             'programs' => StudyProgram::query()->orderBy('name')->get(),
+            'detailUser' => $detailUser,
         ]);
     }
 }

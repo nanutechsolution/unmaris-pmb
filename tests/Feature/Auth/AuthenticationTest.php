@@ -1,6 +1,6 @@
 <?php
 
-use App\Enums\Role;
+use App\Enums\UserType;
 use App\Livewire\Auth\Login;
 use App\Livewire\Auth\Register;
 use App\Models\User;
@@ -11,7 +11,7 @@ beforeEach(function () {
     $this->withoutVite();
 });
 
-test('registration creates a camaba account and never allows role mass assignment', function () {
+test('registration creates a camaba account and never allows privilege mass assignment', function () {
     Livewire::test(Register::class)
         ->set('name', 'Calon Mahasiswa')
         ->set('email', 'calon@example.com')
@@ -24,14 +24,14 @@ test('registration creates a camaba account and never allows role mass assignmen
 
     $user = User::where('email', 'calon@example.com')->firstOrFail();
 
-    expect($user->role)->toBe(Role::Camaba)
+    expect($user->user_type)->toBe(UserType::Camaba)
         ->and($user->is_active)->toBeTrue()
         ->and($user->email_verified_at)->toBeNull()
         ->and(Hash::check('rahasia123', $user->password))->toBeTrue();
 
-    $user->fill(['role' => Role::Admin, 'is_active' => false])->save();
+    $user->fill(['user_type' => UserType::Internal, 'is_active' => false])->save();
 
-    expect($user->fresh()->role)->toBe(Role::Camaba)
+    expect($user->fresh()->user_type)->toBe(UserType::Camaba)
         ->and($user->fresh()->is_active)->toBeTrue();
 });
 

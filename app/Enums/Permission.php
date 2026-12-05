@@ -43,7 +43,6 @@ enum Permission: string
     case UsersUpdate = 'users.update';
     case UsersDeactivate = 'users.deactivate';
     case UsersAssignRoles = 'users.assign_roles';
-    case UsersManage = 'users.manage';
 
     // Peran, izin, dan data scope
     case RolesManage = 'roles.manage';
@@ -57,7 +56,6 @@ enum Permission: string
     // Pengaturan & audit
     case SettingsView = 'settings.view';
     case SettingsUpdate = 'settings.update';
-    case SettingsManage = 'settings.manage';
     case ActivityView = 'activity.view';
 
     public function label(): string
@@ -89,7 +87,6 @@ enum Permission: string
             self::UsersUpdate => 'Mengubah pengguna',
             self::UsersDeactivate => 'Mengaktifkan/menonaktifkan pengguna',
             self::UsersAssignRoles => 'Menetapkan role pengguna',
-            self::UsersManage => 'Mengelola pengguna (lama)',
             self::RolesManage => 'Mengelola role',
             self::PermissionsManage => 'Mengelola permission',
             self::ScopesManage => 'Mengelola data scope pengguna',
@@ -97,42 +94,7 @@ enum Permission: string
             self::AssignmentsManage => 'Mengelola penugasan petugas',
             self::SettingsView => 'Melihat pengaturan',
             self::SettingsUpdate => 'Mengubah pengaturan',
-            self::SettingsManage => 'Mengelola pengaturan (lama)',
             self::ActivityView => 'Melihat log aktivitas',
         };
-    }
-
-    /**
-     * Permissions that change data. External accounts are read-only and are
-     * rejected for these permissions even when a role template grants them.
-     */
-    public function isWrite(): bool
-    {
-        return in_array($this, [
-            self::ApplicationsVerify,
-            self::DocumentsVerify,
-            self::DocumentsReject,
-            self::PaymentsVerify,
-            self::PaymentsReject,
-            self::SelectionManage,
-            self::SelectionAssess,
-            self::SelectionPublish,
-            self::WawancaraAssess,
-            self::ExamSchedulesManage,
-            self::ExamAttendanceManage,
-            self::MasterManage,
-            self::CommitteesManage,
-            self::UsersCreate,
-            self::UsersUpdate,
-            self::UsersDeactivate,
-            self::UsersAssignRoles,
-            self::UsersManage,
-            self::RolesManage,
-            self::PermissionsManage,
-            self::ScopesManage,
-            self::AssignmentsManage,
-            self::SettingsUpdate,
-            self::SettingsManage,
-        ], true);
     }
 }

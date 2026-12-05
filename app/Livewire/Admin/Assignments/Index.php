@@ -4,7 +4,7 @@ namespace App\Livewire\Admin\Assignments;
 
 use App\Enums\AssignmentStatus;
 use App\Enums\AssignmentTaskType;
-use App\Enums\Role as LegacyRole;
+use App\Enums\UserType;
 use App\Models\Application;
 use App\Models\StaffAssignment;
 use App\Models\User;
@@ -216,7 +216,8 @@ class Index extends Component
         return view('livewire.admin.assignments.index', [
             'assignments' => $assignments,
             'staff' => User::query()
-                ->where('role', '!=', LegacyRole::Camaba->value)
+                ->whereIn('user_type', [UserType::Internal->value, UserType::External->value])
+                ->whereHas('roles')
                 ->orderBy('name')
                 ->get(),
             'applications' => Application::query()

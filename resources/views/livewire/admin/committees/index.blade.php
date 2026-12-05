@@ -141,7 +141,7 @@
                                                 </div>
                                                 <p class="truncate text-xs text-slate-500">
                                                     {{ $member->user?->email ?? '-' }}
-                                                    @if ($member->user?->role) &middot; {{ $member->user->role->label() }} @endif
+                                                    @if ($member->user) &middot; {{ $member->user->displayRole() }} @endif
                                                 </p>
                                                 <p class="text-xs text-slate-500">
                                                     HP: {{ $member->user?->nomor_hp ?: 'belum diisi' }}
@@ -232,7 +232,7 @@
                                     <select id="member-user" wire:model="memberForm.user_id" class="adm-select">
                                         <option value="">Pilih akun yang sudah tersedia...</option>
                                         @foreach ($availableUsers as $user)
-                                            <option value="{{ $user->id }}">{{ $user->name }} — {{ $user->role->label() }} ({{ $user->email }})</option>
+                                            <option value="{{ $user->id }}">{{ $user->name }} — {{ $user->displayRole() }} ({{ $user->email }})</option>
                                         @endforeach
                                     </select>
                                 </div>
@@ -366,7 +366,7 @@
                         <select id="history-user" wire:model.live="historyUserId" class="adm-select">
                             <option value="">Pilih akun pengguna...</option>
                             @foreach ($availableUsers as $user)
-                                <option value="{{ $user->id }}">{{ $user->name }} — {{ $user->role->label() }} ({{ $user->email }})</option>
+                                <option value="{{ $user->id }}">{{ $user->name }} — {{ $user->displayRole() }} ({{ $user->email }})</option>
                             @endforeach
                         </select>
                     </div>

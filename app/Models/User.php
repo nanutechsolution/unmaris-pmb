@@ -5,7 +5,6 @@ namespace App\Models;
 use App\Enums\AssignmentTaskType;
 use App\Enums\AssignmentStatus;
 use App\Enums\Permission;
-use App\Enums\Role;
 use App\Enums\UserType;
 use App\Models\Role as RoleModel;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
@@ -44,7 +43,6 @@ class User extends Authenticatable implements MustVerifyEmail
             'last_login_at' => 'datetime',
             'password' => 'hashed',
             'is_active' => 'boolean',
-            'role' => Role::class,
             'user_type' => UserType::class,
             'access_expires_at' => 'datetime',
         ];
@@ -90,23 +88,18 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->applications()->with('admissionPeriod')->latest('id')->first();
     }
 
+    /**
+     * Account classification. Being staff only opens the staff portal; the
+     * assigned roles still decide every feature permission.
+     */
     public function isStaff(): bool
     {
-        if ($this->user_type === UserType::Internal || $this->user_type === UserType::External) {
-            return true;
-        }
-
-        return $this->role?->isStaff() ?? false;
+        return $this->user_type !== UserType::Camaba;
     }
 
     public function isExternal(): bool
     {
-        return $this->user_type === UserType::External || $this->role === Role::External;
-    }
-
-    public function isReadOnly(): bool
-    {
-        return $this->isExternal();
+        return $this->user_type === UserType::External;
     }
 
     public function accountExpired(): bool
@@ -192,50 +185,46 @@ class User extends Authenticatable implements MustVerifyEmail
 
     public function isSuperAdmin(): bool
     {
-        return $this->hasStaffRole('super_admin') || $this->role === Role::Admin;
+        return $this->hasStaffRole('super_admin');
     }
 
+    /**
+     * Effective permissions come exclusively from the assigned, active roles.
+     * There is no second/legacy source of authority.
+     */
     public function hasPermission(Permission $permission): bool
     {
         if (! $this->is_active || $this->accountExpired()) {
             return false;
         }
 
-        // External accounts are read-only by design, even if a role template
-        // is later edited by an administrator.
-        if ($this->isReadOnly() && $permission->isWrite()) {
-            return false;
-        }
-
-        $assignedRoles = $this->roles()->with('permissions')->get();
-        $roles = $assignedRoles->where('is_active', true);
+        $roles = $this->roles()->with('permissions')->get()
+            ->where('is_active', true);
 
         // Super Admin remains authoritative, regardless of the active role.
-        if ($assignedRoles->contains('name', 'super_admin') || $this->role === Role::Admin) {
+        if ($roles->contains('name', 'super_admin')) {
             return true;
         }
 
-        if ($assignedRoles->isNotEmpty()) {
-            $active = $this->activeRoleName();
-
-            if ($active !== null) {
-                $selected = $roles->firstWhere('name', $active);
-
-                return $selected
-                    ? $selected->permissions->contains('name', $permission->value)
-                    : false;
-            }
-
-            // Without an explicit selection the union of all active assigned
-            // roles is used, preserving the access of users migrated from the
-            // legacy single-role model.
-            return $roles->contains(
-                fn (RoleModel $role) => $role->permissions->contains('name', $permission->value),
-            );
+        if ($roles->isEmpty()) {
+            return false;
         }
 
-        // Compatibility for legacy accounts that have not been migrated yet.
-        return $this->role?->has($permission) ?? false;
+        $active = $this->activeRoleName();
+
+        if ($active !== null) {
+            $selected = $roles->firstWhere('name', $active);
+
+            return $selected
+                ? $selected->permissions->contains('name', $permission->value)
+                : false;
+        }
+
+        // Without an explicit selection the union of all active assigned roles
+        // is used.
+        return $roles->contains(
+            fn (RoleModel $role) => $role->permissions->contains('name', $permission->value),
+        );
     }
 
     public function isAssignedTo(
@@ -272,7 +261,7 @@ class User extends Authenticatable implements MustVerifyEmail
             return true;
         }
 
-        if ($this->isSuperAdmin() || $this->scope_mode === 'all') {
+        if ($this->isSuperAdmin() || $this->hasAllDataScope()) {
             return true;
         }
 
@@ -317,15 +306,44 @@ class User extends Authenticatable implements MustVerifyEmail
      */
     public function canPerformTask(Application $application, AssignmentTaskType $task): bool
     {
-        if ($this->isReadOnly() || ! $this->canAccessApplication($application)) {
+        if (! $this->canAccessApplication($application)) {
             return false;
         }
 
-        if ($this->isSuperAdmin() || $this->scope_mode === 'all') {
+        if ($this->isSuperAdmin() || $this->hasAllDataScope()) {
             return true;
         }
 
         return $this->isAssignedTo($application, $task);
+    }
+
+    /**
+     * Data scope is stored only in user_data_scopes. An explicit "all" row is
+     * the single way to grant global visibility.
+     */
+    public function hasAllDataScope(): bool
+    {
+        return $this->dataScopes()
+            ->where('scope_type', UserDataScope::TYPE_ALL)
+            ->exists();
+    }
+
+    public function roleSummary(): string
+    {
+        $labels = $this->roles()->orderBy('sort_order')->pluck('label', 'name');
+
+        if ($labels->isEmpty()) {
+            return 'Tanpa role';
+        }
+
+        return $labels->map(fn ($label, $name) => $label ?: str($name)->replace('_', ' ')->title())->implode(', ');
+    }
+
+    public function displayRole(): string
+    {
+        return $this->roles()->exists()
+            ? $this->roleSummary()
+            : ($this->user_type?->label() ?? 'Tanpa akses');
     }
 
     public function sendEmailVerificationNotification(): void

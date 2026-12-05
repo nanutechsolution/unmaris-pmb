@@ -54,7 +54,6 @@ class RoleSwitcher extends Component
         return view('livewire.auth.role-switcher', [
             'roles' => $roles,
             'activeRole' => $user?->activeRole(),
-            'legacyRole' => $user?->role,
         ]);
     }
 }

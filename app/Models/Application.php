@@ -218,7 +218,7 @@ class Application extends Model
      */
     public function scopeVisibleTo(Builder $query, ?User $user): Builder
     {
-        if (! $user || $user->isSuperAdmin() || $user->scope_mode === 'all') {
+        if (! $user || $user->isSuperAdmin() || $user->hasAllDataScope()) {
             return $query;
         }
 

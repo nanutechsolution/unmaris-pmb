@@ -51,7 +51,7 @@ class Index extends Component
     public function render()
     {
         $user = auth()->user();
-        $scoped = $user && ! $user->isSuperAdmin() && $user->scope_mode !== 'all';
+        $scoped = $user && ! $user->isSuperAdmin() && ! $user->hasAllDataScope();
 
         $logs = ActivityLog::query()
             ->with(['user', 'application'])

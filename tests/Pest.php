@@ -1,6 +1,5 @@
 <?php
 
-use App\Enums\Role;
 use App\Enums\UserType;
 use App\Models\ApplicantEducation;
 use App\Models\ApplicantFamily;
@@ -11,8 +10,8 @@ use App\Models\DocumentRequirement;
 use App\Models\Payment;
 use App\Models\Role as RoleModel;
 use App\Models\User;
+use App\Models\UserDataScope;
 use App\Services\ApplicationService;
-use App\Support\AccessCatalog;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
@@ -37,25 +36,51 @@ function seedPmb(): void
     app(DatabaseSeeder::class)->run();
 }
 
-function makeUser(string $role = 'camaba', array $attributes = []): User
+function makeUser(string $preset = 'camaba', array $attributes = []): User
 {
     $user = User::factory()->create($attributes);
-    $legacyRole = Role::from($role);
-    $isStaff = $legacyRole->isStaff();
+
+    $presets = [
+        'admin' => [
+            'user_type' => UserType::Internal,
+            'roles' => ['super_admin'],
+        ],
+        'akademik' => [
+            'user_type' => UserType::Internal,
+            'roles' => ['verifikator_berkas', 'panitia_seleksi', 'penguji_ujian_tulis'],
+        ],
+        'keuangan' => [
+            'user_type' => UserType::Internal,
+            'roles' => ['verifikator_keuangan'],
+        ],
+        'external' => [
+            'user_type' => UserType::External,
+            'roles' => ['auditor'],
+        ],
+        'camaba' => [
+            'user_type' => UserType::Camaba,
+            'roles' => [],
+        ],
+    ];
+
+    $config = $presets[$preset] ?? $presets['camaba'];
 
     $user->forceFill([
-        'role' => $legacyRole,
+        'user_type' => $config['user_type'],
         'is_active' => $attributes['is_active'] ?? true,
-        'user_type' => $isStaff ? UserType::Internal : UserType::Camaba,
-        'scope_mode' => $isStaff ? 'all' : 'scoped',
     ])->save();
 
-    if ($isStaff) {
-        $roles = AccessCatalog::rolesForLegacyRole($legacyRole);
+    $roles = $config['roles'];
 
-        if ($roles !== [] && RoleModel::query()->whereIn('name', $roles)->exists()) {
-            $user->syncRoles($roles);
-        }
+    if ($roles !== [] && RoleModel::query()->whereIn('name', $roles)->exists()) {
+        $user->syncRoles($roles);
+
+        // Test staff keep the historic global visibility unless a test
+        // explicitly removes this row and installs a narrower scope.
+        $user->dataScopes()->updateOrCreate(
+            ['scope_type' => UserDataScope::TYPE_ALL, 'scope_id' => null],
+            ['granted_by' => $user->id],
+        );
     }
 
     return $user->fresh();

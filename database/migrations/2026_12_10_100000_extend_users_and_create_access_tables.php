@@ -2,7 +2,6 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
@@ -10,20 +9,12 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('users', function (Blueprint $table) {
-            $table->string('user_type', 20)->default('camaba')->after('role')->index();
+            // Account classification only. Permissions are granted exclusively
+            // through the assigned Spatie roles below.
+            $table->string('user_type', 20)->default('camaba')->after('is_active')->index();
             $table->string('unit_name')->nullable()->after('user_type');
-            $table->timestamp('access_expires_at')->nullable()->after('is_active')->index();
-            $table->string('scope_mode', 20)->default('scoped')->after('access_expires_at')->index();
+            $table->timestamp('access_expires_at')->nullable()->after('unit_name')->index();
         });
-
-        // Existing staff keep their current level of access until an
-        // administrator explicitly narrows it through the UI.
-        DB::table('users')
-            ->where('role', '!=', 'camaba')
-            ->update([
-                'user_type' => 'internal',
-                'scope_mode' => 'all',
-            ]);
 
         Schema::create('user_data_scopes', function (Blueprint $table) {
             $table->id();
@@ -104,8 +95,7 @@ return new class extends Migration
         Schema::table('users', function (Blueprint $table) {
             $table->dropIndex(['user_type']);
             $table->dropIndex(['access_expires_at']);
-            $table->dropIndex(['scope_mode']);
-            $table->dropColumn(['user_type', 'unit_name', 'access_expires_at', 'scope_mode']);
+            $table->dropColumn(['user_type', 'unit_name', 'access_expires_at']);
         });
     }
 };

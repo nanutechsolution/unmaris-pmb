@@ -3,7 +3,6 @@
 namespace App\Support;
 
 use App\Enums\Permission;
-use App\Enums\Role as LegacyRole;
 
 /**
  * Single source of truth for the permission catalogue and role templates.
@@ -396,27 +395,13 @@ final class AccessCatalog
     }
 
     /**
-     * Role names that require an expiry date for external accounts.
+     * Role names that are normally assigned to external accounts. This is
+     * presentation metadata only; permissions still decide what a role may do.
      *
      * @return array<int, string>
      */
     public static function externalRoles(): array
     {
         return ['auditor', 'pengawas', 'operator_pddikti'];
-    }
-
-    /**
-     * Backward-compatible mapping from the legacy single-role column.
-     *
-     * @return array<int, string>
-     */
-    public static function rolesForLegacyRole(LegacyRole $role): array
-    {
-        return match ($role) {
-            LegacyRole::Admin => ['super_admin'],
-            LegacyRole::Akademik => ['verifikator_berkas', 'panitia_seleksi', 'penguji_ujian_tulis'],
-            LegacyRole::Keuangan => ['verifikator_keuangan'],
-            LegacyRole::Camaba => [],
-        };
     }
 }

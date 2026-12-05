@@ -3,8 +3,8 @@
 use App\Enums\ApplicationStatus;
 use App\Enums\DocumentStatus;
 use App\Enums\PaymentStatus;
-use App\Enums\Role;
 use App\Enums\SelectionStatus;
+use App\Enums\UserType;
 use App\Livewire\Admin\Master\ProgramManager;
 use App\Livewire\Auth\ForgotPassword;
 use App\Livewire\Camaba\Wizard;
@@ -639,7 +639,7 @@ test('repeated seeding is idempotent, preserves deactivation, and creates no dem
     expect(StudyProgram::count())->toBe($programCount)
         ->and(AdmissionPeriod::count())->toBe($periodCount)
         ->and($program->fresh()->is_active)->toBeFalse()
-        ->and(User::where('role', Role::Camaba)->count())->toBe(0);
+        ->and(User::where('user_type', UserType::Camaba)->count())->toBe(0);
 });
 
 test('renaming a seeded program does not break repeated seeding', function () {

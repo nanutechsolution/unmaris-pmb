@@ -1,7 +1,7 @@
 <?php
 
 use App\Enums\ApplicationStatus;
-use App\Enums\Role;
+use App\Enums\UserType;
 use App\Livewire\Admin\Users\Index as UsersIndex;
 use App\Models\AcademicYear;
 use App\Models\AdmissionPath;
@@ -94,8 +94,9 @@ test('user management mengikuti tahun akademik aktif dan menyembunyikan pendafta
         ->and($emails)->toContain($staff->email)
         ->and($emails)->not->toContain($previousApplicant->email)
         ->and($emails)->not->toContain($withoutApplication->email)
-        ->and($currentApplicant->fresh()->role)->toBe(Role::Camaba)
-        ->and($staff->fresh()->role)->toBe(Role::Akademik);
+        ->and($currentApplicant->fresh()->user_type)->toBe(UserType::Camaba)
+        ->and($staff->fresh()->getRoleNames()->sort()->values()->all())
+        ->toBe(['panitia_seleksi', 'penguji_ujian_tulis', 'verifikator_berkas']);
 });
 
 test('memilih tahun akademik sebelumnya menampilkan riwayat tanpa menggandakan akun', function () {
@@ -183,7 +184,7 @@ test('pencarian dan pagination memakai cakupan tahun akademik yang sama', functi
 
     $component = Livewire::test(UsersIndex::class);
 
-    $staffCount = User::query()->where('role', '!=', Role::Camaba->value)->count();
+    $staffCount = User::query()->where('user_type', '!=', UserType::Camaba->value)->count();
     $firstPage = $component->viewData('users');
 
     expect($firstPage->total())->toBe($staffCount + 16)
@@ -204,4 +205,52 @@ test('pencarian dan pagination memakai cakupan tahun akademik yang sama', functi
     $component->set('academic_year', (string) $previousYear->id)
         ->set('search', 'Pendaftar Lama')
         ->assertSee('Pendaftar Lama');
+});
+
+test('administrator dapat membuat petugas baru beserta role dan cakupan data', function () {
+    $this->actingAs(makeUser('admin'));
+
+    Livewire::test(UsersIndex::class)
+        ->call('create')
+        ->assertSee('Tambah Petugas')
+        ->assertDontSee('Peran Lama')
+        ->set('form.name', 'Petugas Baru')
+        ->set('form.email', 'petugas.baru@example.test')
+        ->set('form.nomor_hp', '081234567890')
+        ->set('form.user_type', UserType::Internal->value)
+        ->set('form.roles', ['operator_pmb'])
+        ->set('form.scopes', ['all'])
+        ->set('form.password', 'rahasia123')
+        ->set('form.password_confirmation', 'rahasia123')
+        ->call('save')
+        ->assertHasNoErrors();
+
+    $user = User::where('email', 'petugas.baru@example.test')->firstOrFail();
+
+    expect($user->user_type)->toBe(UserType::Internal)
+        ->and($user->is_active)->toBeTrue()
+        ->and($user->getRoleNames()->sort()->values()->all())->toBe(['operator_pmb'])
+        ->and($user->hasAllDataScope())->toBeTrue();
+
+    $this->assertDatabaseHas('activity_logs', [
+        'action' => 'access.user_created',
+        'subject_id' => $user->id,
+    ]);
+});
+
+test('validasi tambah petugas memakai pesan bahasa Indonesia', function () {
+    $this->actingAs(makeUser('admin'));
+
+    Livewire::test(UsersIndex::class)
+        ->call('create')
+        ->set('form.name', '')
+        ->set('form.email', '')
+        ->set('form.roles', [])
+        ->set('form.scopes', [])
+        ->set('form.password', '')
+        ->call('save')
+        ->assertHasErrors(['form.name', 'form.email', 'form.roles', 'form.scopes', 'form.password'])
+        ->assertSee('Nama lengkap wajib diisi.')
+        ->assertSee('Pilih minimal satu role untuk petugas.')
+        ->assertSee('Pilih minimal satu cakupan data.');
 });

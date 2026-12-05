@@ -70,7 +70,7 @@ Route::middleware(['auth', 'verified', 'active'])->group(function () {
 | Portal calon mahasiswa
 |--------------------------------------------------------------------------
 */
-Route::middleware(['auth', 'verified', 'active', 'role:camaba'])
+Route::middleware(['auth', 'verified', 'active', 'applicant'])
     ->prefix('portal')
     ->name('camaba.')
     ->group(function () {

@@ -2,7 +2,6 @@
 
 use App\Enums\CommitteeDecreeType;
 use App\Enums\Permission;
-use App\Enums\Role;
 use App\Livewire\Admin\Committees\Index as CommitteeIndex;
 use App\Models\AcademicYear;
 use App\Models\Committee;
@@ -116,7 +115,8 @@ test('kepanitiaan dibuat pada tahun akademik terpilih dan anggota dapat diberi j
     $component->call('updateMemberPosition', $member->id, 'sekretaris');
 
     expect($member->fresh()->position->value)->toBe('sekretaris')
-        ->and($staff->fresh()->role)->toBe(Role::Akademik);
+        ->and($staff->fresh()->getRoleNames()->sort()->values()->all())
+        ->toBe(['panitia_seleksi', 'penguji_ujian_tulis', 'verifikator_berkas']);
 });
 
 test('mengakhiri penugasan menyimpan riwayat tanpa mengubah akun pengguna', function () {
@@ -140,7 +140,8 @@ test('mengakhiri penugasan menyimpan riwayat tanpa mengubah akun pengguna', func
         ->and($fresh->position->value)->toBe('ketua')
         ->and($fresh->joined_at)->not->toBeNull();
 
-    expect($staff->fresh()->role)->toBe(Role::Akademik)
+    expect($staff->fresh()->getRoleNames()->sort()->values()->all())
+        ->toBe(['panitia_seleksi', 'penguji_ujian_tulis', 'verifikator_berkas'])
         ->and($staff->fresh()->is_active)->toBeTrue();
 });
 
@@ -228,8 +229,9 @@ test('jabatan kepanitiaan tidak menambah peran atau hak akses aplikasi', functio
 
     $member->refresh();
 
-    expect($member->role)->toBe(Role::Akademik)
-        ->and($member->hasPermission(Permission::UsersManage))->toBeFalse()
+    expect($member->getRoleNames()->sort()->values()->all())
+        ->toBe(['panitia_seleksi', 'penguji_ujian_tulis', 'verifikator_berkas'])
+        ->and($member->hasPermission(Permission::UsersCreate))->toBeFalse()
         ->and($member->hasPermission(Permission::CommitteesManage))->toBeFalse();
 
     $this->actingAs($member)

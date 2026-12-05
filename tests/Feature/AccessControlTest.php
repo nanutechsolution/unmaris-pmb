@@ -152,22 +152,26 @@ test('inactive or expired accounts have no effective permissions', function () {
     expect($user->fresh()->hasPermission(PermissionEnum::ApplicationsViewAny))->toBeTrue();
 });
 
-test('external accounts stay read-only even when a role grants write permissions', function () {
+test('external accounts receive exactly the permissions granted by their roles', function () {
     $this->seed(AccessSeeder::class);
 
-    $external = makeUser('akademik');
+    $external = makeUser('external');
     $external->forceFill(['user_type' => UserType::External])->save();
     $external = $external->fresh();
 
-    // Simulate a future role edit that accidentally grants a write permission.
-    RoleModel::findByName('verifikator_berkas')
-        ->givePermissionTo(PermissionEnum::SelectionManage->value);
-
-    expect($external->isReadOnly())->toBeTrue()
-        ->and($external->hasPermission(PermissionEnum::ApplicationsView))->toBeTrue()
+    // The seeded auditor role is read-only.
+    expect($external->hasPermission(PermissionEnum::ApplicationsView))->toBeTrue()
         ->and($external->hasPermission(PermissionEnum::DocumentsView))->toBeTrue()
+        ->and($external->hasPermission(PermissionEnum::DocumentsDownload))->toBeTrue()
         ->and($external->hasPermission(PermissionEnum::DocumentsVerify))->toBeFalse()
         ->and($external->hasPermission(PermissionEnum::SelectionManage))->toBeFalse();
+
+    // Roles are the single source of authority: granting a permission to the
+    // assigned role takes effect without a second account-type override.
+    RoleModel::findByName('auditor')
+        ->givePermissionTo(PermissionEnum::SelectionManage->value);
+
+    expect($external->fresh()->hasPermission(PermissionEnum::SelectionManage))->toBeTrue();
 });
 
 test('data scope limits tables and direct access until an assignment grants access', function () {
@@ -183,7 +187,7 @@ test('data scope limits tables and direct access until an assignment grants acce
     $appB->forceFill(['study_program_choice_1_id' => $programB->id])->save();
 
     $staff = makeUser('akademik');
-    $staff->forceFill(['scope_mode' => 'scoped'])->save();
+    $staff->dataScopes()->where('scope_type', UserDataScope::TYPE_ALL)->delete();
     $staff->dataScopes()->create([
         'scope_type' => UserDataScope::TYPE_STUDY_PROGRAM,
         'scope_id' => $programA->id,
@@ -238,7 +242,7 @@ test('assignment tasks gate document and payment verification policies', functio
     ]);
 
     $staff = makeUser('akademik');
-    $staff->forceFill(['scope_mode' => 'scoped'])->save();
+    $staff->dataScopes()->where('scope_type', UserDataScope::TYPE_ALL)->delete();
 
     StaffAssignment::create([
         'user_id' => $staff->id,
@@ -311,7 +315,7 @@ test('scoped staff cannot download out-of-scope private files', function () {
     Storage::disk('local')->put($paymentB->proof_path, 'bukti');
 
     $staff = makeUser('akademik');
-    $staff->forceFill(['scope_mode' => 'scoped'])->save();
+    $staff->dataScopes()->where('scope_type', UserDataScope::TYPE_ALL)->delete();
     $staff->dataScopes()->create([
         'scope_type' => UserDataScope::TYPE_STUDY_PROGRAM,
         'scope_id' => $programA->id,
@@ -345,12 +349,7 @@ test('external accounts can read and download but never verify through policies'
         'uploaded_at' => now(),
     ]);
 
-    $external = makeUser('akademik');
-    $external->forceFill([
-        'user_type' => UserType::External,
-        'scope_mode' => 'all',
-    ])->save();
-    $external = $external->fresh();
+    $external = makeUser('external');
 
     StaffAssignment::create([
         'user_id' => $external->id,
@@ -361,8 +360,7 @@ test('external accounts can read and download but never verify through policies'
 
     expect(Gate::forUser($external)->allows('view', $application))->toBeTrue()
         ->and(Gate::forUser($external)->allows('download', $document))->toBeTrue()
-        ->and(Gate::forUser($external)->allows('verify', $document))->toBeFalse()
-        ->and($external->canPerformTask($application, AssignmentTaskType::DocumentVerification))->toBeFalse();
+        ->and(Gate::forUser($external)->allows('verify', $document))->toBeFalse();
 });
 
 test('switching active roles is validated and written to the audit trail', function () {
@@ -484,7 +482,7 @@ test('super admin can create a role with granular permissions but cannot change 
         ->assertHasErrors('action');
 });
 
-test('user access management assigns multiple roles, scope mode, and data scopes', function () {
+test('user access management assigns multiple roles and data scopes', function () {
     $this->seed(AccessSeeder::class);
 
     $admin = makeUser('admin');
@@ -493,19 +491,17 @@ test('user access management assigns multiple roles, scope mode, and data scopes
     $this->actingAs($admin);
 
     Livewire::test(UsersIndex::class)
-        ->call('openAccess', $target->id)
-        ->set('accessForm.user_type', UserType::Internal->value)
-        ->set('accessForm.scope_mode', 'scoped')
-        ->set('accessForm.roles', ['verifikator_berkas', 'panitia_seleksi'])
-        ->set('accessForm.scopes', ['period:1'])
-        ->call('saveAccess')
+        ->call('edit', $target->id)
+        ->set('form.user_type', UserType::Internal->value)
+        ->set('form.roles', ['verifikator_berkas', 'panitia_seleksi'])
+        ->set('form.scopes', ['period:1'])
+        ->call('save')
         ->assertHasNoErrors();
 
     $target = $target->fresh();
 
     expect($target->getRoleNames()->sort()->values()->all())
         ->toBe(['panitia_seleksi', 'verifikator_berkas'])
-        ->and($target->scope_mode)->toBe('scoped')
         ->and($target->dataScopes()->count())->toBe(1)
         ->and($target->dataScopes()->first()->scope_type)->toBe(UserDataScope::TYPE_PERIOD);
 
@@ -513,6 +509,34 @@ test('user access management assigns multiple roles, scope mode, and data scopes
         'action' => 'access.user_updated',
         'subject_id' => $target->id,
     ]);
+});
+
+test('only a super admin can grant or modify the super admin role', function () {
+    $this->seed(AccessSeeder::class);
+
+    $systemAdmin = makeUser('admin');
+    $systemAdmin->syncRoles(['admin_sistem']);
+
+    $superAdmin = makeUser('admin', ['email' => 'root@example.test']);
+    $target = makeUser('keuangan');
+
+    $this->actingAs($systemAdmin->fresh());
+
+    Livewire::test(UsersIndex::class)
+        ->call('edit', $target->id)
+        ->set('form.roles', ['super_admin'])
+        ->call('save')
+        ->assertHasErrors('form.roles');
+
+    expect($target->fresh()->hasRole('super_admin'))->toBeFalse();
+
+    Livewire::test(UsersIndex::class)
+        ->call('edit', $superAdmin->id)
+        ->set('form.roles', ['verifikator_berkas'])
+        ->call('save')
+        ->assertHasErrors('form.roles');
+
+    expect($superAdmin->fresh()->hasRole('super_admin'))->toBeTrue();
 });
 
 test('assignment management creates, updates, and audits staff assignments', function () {

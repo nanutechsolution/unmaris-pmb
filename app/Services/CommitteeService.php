@@ -71,7 +71,7 @@ class CommitteeService
                 ->map(fn (CommitteeMember $member) => [
                     'name' => $member->user?->name,
                     'email' => $member->user?->email,
-                    'role' => $member->user?->role?->label(),
+                    'role' => $member->user?->roleSummary(),
                     'position' => $member->position->value,
                     'position_label' => $member->position->label(),
                     'joined_at' => $member->joined_at?->toDateString(),

@@ -3,13 +3,14 @@
 namespace Database\Seeders;
 
 use App\Enums\CommitteePosition;
-use App\Enums\Role;
 use App\Enums\UserType;
 use App\Models\AcademicYear;
 use App\Models\AdmissionPeriod;
 use App\Models\Committee;
 use App\Models\CommitteeMember;
+use App\Models\Role as RoleModel;
 use App\Models\User;
+use App\Models\UserDataScope;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -82,11 +83,20 @@ class CommitteeContactSeeder extends Seeder
             $user->forceFill([
                 'name' => $contact['name'],
                 'nomor_hp' => $phone,
-                'role' => Role::Akademik,
                 'user_type' => UserType::Internal,
                 'is_active' => true,
                 'email_verified_at' => $user->email_verified_at ?? now(),
             ])->save();
+
+            $operator = RoleModel::query()->where('name', 'operator_pmb')->where('is_active', true)->first();
+            if ($operator) {
+                $user->syncRoles([$operator->name]);
+            }
+
+            $user->dataScopes()->updateOrCreate(
+                ['scope_type' => UserDataScope::TYPE_ALL, 'scope_id' => null],
+                ['granted_by' => $user->id],
+            );
 
             $member = CommitteeMember::query()
                 ->where('committee_id', $committee->id)

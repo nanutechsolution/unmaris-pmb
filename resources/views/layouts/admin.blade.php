@@ -73,7 +73,7 @@
                                     {{ auth()->user()->name ?? 'Admin' }}
                                 </span>
                                 <span class="block text-[10px] font-medium uppercase tracking-wide text-slate-400">
-                                    {{ auth()->user()->activeRole()?->displayName() ?? auth()->user()->role?->label() ?? 'Pengguna' }}
+                                    {{ auth()->user()->activeRole()?->displayName() ?? auth()->user()->roleSummary() }}
                                 </span>
                             </span>
                             <x-admin.icon name="chevron-down" class="hidden h-4 w-4 text-slate-400 sm:block" />
