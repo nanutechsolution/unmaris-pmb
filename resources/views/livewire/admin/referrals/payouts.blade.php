@@ -133,11 +133,14 @@
                                     <p>Penyelesai: {{ $payout->payer?->name ?? '-' }}</p>
                                 </td>
                                 <td class="adm-td text-right">
-                                    @if ($payout->kind === 'payment' && $payout->status === 'paid')
-                                        <a href="{{ route('admin.referrals.payouts.show', $payout) }}#reversal-panel" class="adm-btn-danger-soft adm-btn-sm">
-                                            {{ $payout->reversalPayouts->isNotEmpty() ? 'Lihat Reversal' : 'Buat Reversal' }}
-                                        </a>
-                                    @endif
+                                    <div class="flex flex-wrap justify-end gap-1.5">
+                                        <a href="{{ route('admin.referrals.payouts.show', $payout) }}" class="adm-btn-secondary adm-btn-sm">Lihat Detail</a>
+                                        @if ($payout->kind === 'payment' && $payout->status === 'paid')
+                                            <a href="{{ route('admin.referrals.payouts.show', $payout) }}#reversal-panel" class="adm-btn-danger-soft adm-btn-sm">
+                                                {{ $payout->reversalPayouts->isNotEmpty() ? 'Lihat Reversal' : 'Buat Reversal' }}
+                                            </a>
+                                        @endif
+                                    </div>
                                 </td>
                             </tr>
                         @endforeach
@@ -159,11 +162,14 @@
                         </div>
                         <p class="mt-2 text-sm font-bold text-slate-900">{{ $formatRupiah($payout->total_amount) }}</p>
                         <p class="mt-0.5 text-[11px] text-slate-500">{{ $payout->kind === 'reversal' ? 'Reversal' : 'Pembayaran' }} · {{ $payout->payment_method_name_snapshot ?? $payout->paymentMethod?->name ?? 'Metode tidak tercatat (legacy)' }} · {{ $payout->paid_at?->translatedFormat('d M Y') ?? '-' }}</p>
-                        @if ($payout->kind === 'payment' && $payout->status === 'paid')
-                            <a href="{{ route('admin.referrals.payouts.show', $payout) }}#reversal-panel" class="adm-btn-danger-soft adm-btn-sm mt-2 inline-flex">
-                                {{ $payout->reversalPayouts->isNotEmpty() ? 'Lihat Reversal' : 'Buat Reversal' }}
-                            </a>
-                        @endif
+                        <div class="mt-2 flex flex-wrap gap-1.5">
+                            <a href="{{ route('admin.referrals.payouts.show', $payout) }}" class="adm-btn-secondary adm-btn-sm inline-flex">Lihat Detail</a>
+                            @if ($payout->kind === 'payment' && $payout->status === 'paid')
+                                <a href="{{ route('admin.referrals.payouts.show', $payout) }}#reversal-panel" class="adm-btn-danger-soft adm-btn-sm inline-flex">
+                                    {{ $payout->reversalPayouts->isNotEmpty() ? 'Lihat Reversal' : 'Buat Reversal' }}
+                                </a>
+                            @endif
+                        </div>
                     </div>
                 @endforeach
             </div>
