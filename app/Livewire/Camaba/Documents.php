@@ -118,10 +118,19 @@ class Documents extends CamabaComponent
             $this->throttleAction('application-submit', 'submit', 5, 300, 'Terlalu banyak percobaan pengajuan. Tunggu beberapa menit lalu coba lagi.');
 
             $service->submit($this->application);
-            session()->flash('status', 'Pendaftaran berhasil diajukan. Silakan lanjutkan pembayaran.');
-            $this->redirect(route('camaba.pembayaran', absolute: false), navigate: true);
+            $this->refreshApplication();
+            // Verified payment is a submission blocker, so a successful
+            // submission never asks for payment again: the applicant goes
+            // to the dashboard, which shows the actual status (waiting for
+            // the committee's review) as the next action.
+            session()->flash('status', 'Pendaftaran berhasil diajukan. Pendaftaran Anda sedang menunggu pemeriksaan panitia.');
+            $this->redirect(route('camaba.dashboard', absolute: false), navigate: true);
         } catch (RuntimeException $exception) {
-            $this->addError('submit', $exception->getMessage());
+            $this->refreshApplication();
+            // Same single source the disabled-button list and the backend
+            // use, so the failure explanation can never disagree with them.
+            $blockers = $this->application?->submissionBlockers() ?? [];
+            $this->addError('submit', $blockers !== [] ? implode(' ', $blockers) : $exception->getMessage());
         }
     }
 

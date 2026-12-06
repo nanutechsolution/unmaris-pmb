@@ -11,6 +11,7 @@ class Dashboard extends CamabaComponent
     {
         return view('livewire.camaba.dashboard', [
             'progress' => $this->application?->progress() ?? [],
+            'checklist' => $this->application?->actionChecklist() ?? [],
             'nextAction' => $this->application?->nextAction(),
         ]);
     }

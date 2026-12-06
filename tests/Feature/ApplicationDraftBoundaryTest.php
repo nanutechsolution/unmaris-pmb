@@ -1,13 +1,13 @@
 <?php
 
 use App\Enums\ApplicationStatus;
+use App\Livewire\Camaba\Wizard;
 use App\Models\AdmissionPath;
 use App\Models\AdmissionWave;
 use App\Models\Application;
 use App\Models\StudyProgram;
 use App\Services\ApplicationService;
 use Livewire\Livewire;
-use App\Livewire\Camaba\Wizard;
 
 beforeEach(function () {
     $this->withoutVite();
@@ -58,7 +58,7 @@ test('starting the form creates a draft without default path wave or program', f
 
     $this->get(route('camaba.dashboard'))
         ->assertOk()
-        ->assertSee('belum memulai pendaftaran')
+        ->assertSee('belum memilih jalur masuk serta program studi')
         ->assertDontSee($defaultProgram->name);
 });
 

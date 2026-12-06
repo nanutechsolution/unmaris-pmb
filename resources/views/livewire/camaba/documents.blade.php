@@ -14,6 +14,17 @@
             $isDraftStage = $application->status === \App\Enums\ApplicationStatus::Draft;
             $isRevision = $application->status === \App\Enums\ApplicationStatus::NeedsRevision;
             $isEditable = $application->isEditable();
+            $rejectedRequiredDocs = $isRevision
+                ? $application->documents()
+                    ->whereIn('document_requirement_id', $application->requiredDocumentRequirements()->pluck('id'))
+                    ->where('status', \App\Enums\DocumentStatus::Rejected->value)
+                    ->with('requirement')
+                    ->get()
+                    ->pluck('requirement.name')
+                    ->filter()
+                : collect();
+            $paymentRejected = $isRevision && $application->payment?->status === \App\Enums\PaymentStatus::Rejected;
+            $formIncomplete = $isRevision && (! $application->profileComplete() || ! $application->educationComplete() || ! $application->familyComplete());
         @endphp
 
         <div class="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
@@ -34,9 +45,26 @@
                 Unggah dan ganti berkas sebanyak yang diperlukan. Berkas baru dikirim ke panitia setelah Anda mengajukan pendaftaran.
             </x-camaba.alert>
         @elseif ($isRevision)
-            <x-camaba.alert tone="warning" title="Perbaiki dokumen">
-                Unggah berkas pengganti, lalu kirim ulang pendaftaran. Panitia hanya akan memeriksa berkas setelah Anda mengirim ulang.
-            </x-camaba.alert>
+            @if ($rejectedRequiredDocs->isNotEmpty())
+                <x-camaba.alert tone="warning" title="Perbaiki dokumen yang ditolak">
+                    Dokumen berikut perlu diganti: {{ $rejectedRequiredDocs->implode(', ') }}. Unggah berkas pengganti di bawah ini, lalu kirim ulang pendaftaran. Panitia hanya akan memeriksa berkas setelah Anda mengirim ulang.
+                </x-camaba.alert>
+            @endif
+            @if ($paymentRejected)
+                <x-camaba.alert tone="warning" title="Perbaiki pembayaran">
+                    Bukti pembayaran Anda ditolak{{ $application->payment->rejection_reason ? ': '.$application->payment->rejection_reason : '' }}. Unggah bukti baru di halaman Pembayaran, lalu kirim ulang pendaftaran. <a href="{{ route('camaba.pembayaran') }}" class="font-bold underline">Buka Pembayaran</a>
+                </x-camaba.alert>
+            @endif
+            @if ($formIncomplete)
+                <x-camaba.alert tone="warning" title="Perbaiki data formulir">
+                    Sebagian data formulir Anda belum lengkap atau perlu diperbaiki. <a href="{{ route('camaba.formulir') }}" class="font-bold underline">Buka Formulir</a>
+                </x-camaba.alert>
+            @endif
+            @if ($rejectedRequiredDocs->isEmpty() && ! $paymentRejected && ! $formIncomplete)
+                <x-camaba.alert tone="warning" title="Perbaiki pendaftaran Anda">
+                    Pendaftaran Anda dikembalikan untuk diperbaiki. Periksa kembali pembayaran, formulir, dan dokumen Anda, lakukan perbaikan yang diminta, lalu kirim ulang pendaftaran.
+                </x-camaba.alert>
+            @endif
         @elseif (! $isEditable)
             <x-camaba.alert tone="info" title="Dokumen terkunci">Pendaftaran sudah diajukan. Dokumen hanya dapat diunggah ulang jika panitia meminta perbaikan.</x-camaba.alert>
         @endif
@@ -76,7 +104,7 @@
                                 @endif
                             </div>
                             <p class="mt-1 text-xs leading-relaxed text-slate-600">{{ $requirement->description }}</p>
-                            <p class="mt-1 text-[11px] text-slate-400">{{ strtoupper(str_replace(',', ', ', $requirement->allowed_extensions)) }} &middot; maks. {{ number_format($requirement->max_size_kb / 1024, 0) }} MB</p>
+                            <p class="mt-1 text-[11px] text-slate-400">{{ strtoupper(str_replace(',', ', ', $requirement->allowed_extensions)) }} &middot; maks. {{ ($mb = $requirement->max_size_kb / 1024) < 1 ? $requirement->max_size_kb.' KB' : rtrim(rtrim(number_format($mb, 1, '.', ''), '0'), '.').' MB' }}</p>
 
                             @if ($rejectionNote && ! $isDraftStage)
                                 <p class="mt-2 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">Catatan panitia: {{ $rejectionNote }}</p>

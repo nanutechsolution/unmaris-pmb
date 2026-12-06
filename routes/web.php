@@ -39,6 +39,7 @@ use App\Livewire\Admin\Users\Index as UsersIndex;
 use App\Livewire\Camaba\Dashboard as CamabaDashboard;
 use App\Livewire\Camaba\Documents as CamabaDocuments;
 use App\Livewire\Camaba\ExamSchedule as CamabaExamSchedule;
+use App\Livewire\Camaba\Notifications as CamabaNotifications;
 use App\Livewire\Camaba\Payment as CamabaPayment;
 use App\Livewire\Camaba\Result as CamabaResult;
 use App\Livewire\Camaba\Start as CamabaStart;
@@ -92,6 +93,7 @@ Route::middleware(['auth', 'verified', 'active', 'applicant'])
         Route::get('/jadwal-ujian', CamabaExamSchedule::class)->name('exam-schedule');
         Route::get('/jadwal-ujian/{participant}/kartu', ExamCardController::class)->name('exam-card');
         Route::get('/hasil', CamabaResult::class)->name('hasil');
+        Route::get('/notifikasi', CamabaNotifications::class)->name('notifications');
     });
 
 /*

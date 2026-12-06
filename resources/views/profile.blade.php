@@ -1,4 +1,4 @@
-@extends('layouts.public')
+@extends($user->user_type === \App\Enums\UserType::Camaba ? 'layouts.camaba' : 'layouts.public')
 @section('title', 'Profil Saya')
 
 @section('content')
@@ -13,6 +13,14 @@
     <div class="mx-auto w-full max-w-4xl space-y-5 px-4 py-8 sm:px-6 lg:px-8">
         @if (session('status'))
             <div class="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{{ session('status') }}</div>
+        @endif
+
+        @if ($user->user_type === \App\Enums\UserType::Camaba)
+            <div class="rounded-xl border border-blue-100 bg-blue-50 p-4 text-sm leading-relaxed text-blue-900">
+                <p class="font-bold">Halaman ini mengelola akun Anda</p>
+                <p class="mt-1">Nama akun, email login, dan kata sandi di halaman ini hanya digunakan untuk masuk ke portal. Perubahan di sini <strong>tidak otomatis mengubah data formulir pendaftaran</strong> yang sudah Anda isi atau ajukan. Perbaikan data pendaftaran dilakukan melalui halaman Formulir Pendaftaran — atau oleh panitia bila pendaftaran Anda sudah diajukan.</p>
+                <a href="{{ route('camaba.dashboard') }}" class="mt-2 inline-flex text-xs font-bold text-unmaris-blue hover:underline">Kembali ke Portal Camaba &rarr;</a>
+            </div>
         @endif
 
         <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">

@@ -21,14 +21,22 @@
             <x-camaba.button href="{{ route('camaba.dashboard') }}" variant="secondary" class="mt-4">Kembali ke Beranda</x-camaba.button>
         </x-camaba.card>
     @elseif ($participants->isEmpty())
+        @php $examStageReached = in_array($application->status, [\App\Enums\ApplicationStatus::Verified, \App\Enums\ApplicationStatus::Accepted, \App\Enums\ApplicationStatus::Rejected], true); @endphp
         <x-camaba.card class="text-center">
             <span class="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-amber-50 text-amber-600">
                 <x-camaba.icon name="clock" size="lg" />
             </span>
-            <h2 class="mt-4 text-lg font-bold text-slate-900">Belum ada penempatan ujian</h2>
-            <p class="mx-auto mt-2 max-w-md text-sm leading-relaxed text-slate-600">
-                Panitia akan menempatkan Anda pada sesi ujian setelah pendaftaran terverifikasi. Pantau halaman ini secara berkala.
-            </p>
+            @if ($examStageReached)
+                <h2 class="mt-4 text-lg font-bold text-slate-900">Jadwal ujian belum tersedia</h2>
+                <p class="mx-auto mt-2 max-w-md text-sm leading-relaxed text-slate-600">
+                    Pendaftaran Anda sudah terverifikasi panitia. Panitia belum menetapkan jadwal atau penempatan ujian untuk Anda — pantau halaman ini dan notifikasi Anda, jadwal akan muncul di sini setelah ditetapkan.
+                </p>
+            @else
+                <h2 class="mt-4 text-lg font-bold text-slate-900">Belum masuk tahap ujian</h2>
+                <p class="mx-auto mt-2 max-w-md text-sm leading-relaxed text-slate-600">
+                    Jadwal ujian tersedia setelah pendaftaran Anda terverifikasi panitia. Status pendaftaran Anda saat ini: {{ $application->status->label() }}. Selesaikan tahap pendaftaran Anda terlebih dahulu.
+                </p>
+            @endif
             <x-camaba.button href="{{ route('camaba.dashboard') }}" variant="secondary" class="mt-4">Kembali ke Beranda</x-camaba.button>
         </x-camaba.card>
     @else
@@ -142,9 +150,9 @@
                                 </div>
                                 <x-camaba.badge :tone="$tone">{{ $participant->status->label() }}</x-camaba.badge>
                             </div>
-                            @if ($participant->notes)
-                                <p class="mt-1 text-xs text-slate-500">{{ $participant->notes }}</p>
-                            @endif
+                            {{-- Participant notes are internal operational/admin records and are
+                                 intentionally not rendered here. Reasons for reschedule/cancellation
+                                 are delivered through notifications instead. --}}
                         </div>
                     @endforeach
                 </div>

@@ -2,7 +2,6 @@
 
 namespace App\Livewire\Camaba;
 
-use App\Enums\ApplicationStatus;
 use App\Models\WilayahDistrict;
 use App\Models\WilayahProvince;
 use App\Models\WilayahRegency;
@@ -10,6 +9,7 @@ use App\Models\WilayahVillage;
 use App\Services\ApplicationService;
 use App\Services\WilayahService;
 use App\Support\ApplicationRules;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
 
@@ -124,8 +124,12 @@ class Wizard extends CamabaComponent
             return;
         }
 
-        $this->readOnly = $this->application->status !== ApplicationStatus::Draft;
+        // The lifecycle is the single authority on editability: drafts and
+        // applications returned for revision (needs_revision) may be edited;
+        // every other status stays locked. Saving never changes the status.
+        $this->readOnly = ! $this->application->isEditable();
         $this->fillFromApplication();
+        $this->step = $this->initialStep();
 
         // Muat ulang pilihan wilayah setelah data lama dimasukkan agar
         // kabupaten/kecamatan/desa yang tersimpan tetap muncul saat edit.
@@ -383,6 +387,18 @@ class Wizard extends CamabaComponent
 
     public function saveProfile(): void
     {
+        $this->persistProfile();
+        $this->step = 2;
+        $this->dispatch('saved');
+    }
+
+    /**
+     * Validate and persist step 1 without moving the wizard. Shared by
+     * saveProfile() and by goTo(), so leaving a step can never bypass the
+     * full business validation or silently discard typed changes.
+     */
+    private function persistProfile(): void
+    {
         $this->guardWritable();
 
         // Nilai mentah dipakai agar rule `required` tetap bisa membedakan
@@ -410,8 +426,6 @@ class Wizard extends CamabaComponent
         app(ApplicationService::class)->saveProfile($this->application, $validated);
 
         $this->refreshApplication();
-        $this->step = 2;
-        $this->dispatch('saved');
     }
 
     /**
@@ -488,6 +502,19 @@ class Wizard extends CamabaComponent
      */
     private function assertAddressSelection(array $data): void
     {
+        $errors = $this->addressSelectionErrors($data);
+
+        if ($errors !== []) {
+            throw ValidationException::withMessages($errors);
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, string>
+     */
+    private function addressSelectionErrors(array $data): array
+    {
         $errors = [];
 
         $province = WilayahProvince::query()->where('name', (string) $data['province'])->first();
@@ -527,12 +554,17 @@ class Wizard extends CamabaComponent
             $errors['village'] = 'Desa/Kelurahan tidak valid untuk kecamatan yang dipilih. Silakan pilih dari daftar.';
         }
 
-        if ($errors !== []) {
-            throw ValidationException::withMessages($errors);
-        }
+        return $errors;
     }
 
     public function saveEducation(): void
+    {
+        $this->persistEducation();
+        $this->step = 3;
+        $this->dispatch('saved');
+    }
+
+    private function persistEducation(): void
     {
         $this->guardWritable();
 
@@ -541,11 +573,16 @@ class Wizard extends CamabaComponent
         app(ApplicationService::class)->saveEducation($this->application, $validated);
 
         $this->refreshApplication();
-        $this->step = 3;
-        $this->dispatch('saved');
     }
 
     public function saveFamily(): void
+    {
+        $this->persistFamily();
+        $this->step = 4;
+        $this->dispatch('saved');
+    }
+
+    private function persistFamily(): void
     {
         $this->guardWritable();
 
@@ -554,8 +591,6 @@ class Wizard extends CamabaComponent
         app(ApplicationService::class)->saveFamily($this->application, $validated);
 
         $this->refreshApplication();
-        $this->step = 4;
-        $this->dispatch('saved');
     }
 
     // Jalur dan program studi dipilih pada Tahap 2 (halaman Mulai
@@ -563,14 +598,200 @@ class Wizard extends CamabaComponent
 
     public function goTo(int $step): void
     {
-        $this->step = max(1, min(4, $step));
+        $target = max(1, min(4, $step));
+
+        // Manual review navigation stays free, but typed changes on the
+        // current step are never discarded silently: they are persisted
+        // through the same validated save path first. When validation
+        // fails the applicant stays on the current step with the errors
+        // shown, so nothing is saved partially or lost without a word.
+        if ($this->application && $this->application->isEditable()
+            && $target !== $this->step
+            && $this->step >= 1 && $this->step <= 3
+            && $this->stepIsDirty($this->step)) {
+            try {
+                match ($this->step) {
+                    1 => $this->persistProfile(),
+                    2 => $this->persistEducation(),
+                    default => $this->persistFamily(),
+                };
+            } catch (ValidationException $exception) {
+                $this->setErrorBag($exception->errors());
+
+                return;
+            }
+        }
+
+        $this->step = $target;
+    }
+
+    /**
+     * First step whose saved data is not (yet) valid, or the summary when
+     * every step's saved data passes its full validation rules. A step is
+     * never considered complete merely because it was opened.
+     */
+    private function initialStep(): int
+    {
+        if (! $this->application || ! $this->application->isEditable()) {
+            return 1;
+        }
+
+        foreach ([1, 2, 3] as $step) {
+            if (! $this->savedStepValid($step)) {
+                return $step;
+            }
+        }
+
+        return 4;
+    }
+
+    private function savedStepValid(int $step): bool
+    {
+        $data = $this->savedStepData($step);
+
+        return match ($step) {
+            1 => Validator::make($data, ApplicationRules::profile(auth()->id()))->passes()
+                && $this->addressSelectionErrors($data) === [],
+            2 => Validator::make($data, ApplicationRules::education())->passes(),
+            default => Validator::make($data, ApplicationRules::family())->passes(),
+        };
+    }
+
+    private function stepIsDirty(int $step): bool
+    {
+        return $this->currentStepData($step) != $this->savedStepData($step);
+    }
+
+    /**
+     * Current (possibly unsaved) form values of a step, normalized so they
+     * can be compared with the saved values.
+     *
+     * @return array<string, string>
+     */
+    private function currentStepData(int $step): array
+    {
+        return match ($step) {
+            1 => [
+                'nik' => $this->nik,
+                'nisn' => $this->nisn,
+                'birth_place' => $this->birth_place,
+                'birth_date' => ($this->birth_day !== '' && $this->birth_month !== '' && $this->birth_year !== '')
+                    ? $this->composeBirthDate()
+                    : '',
+                'gender' => $this->gender,
+                'religion' => $this->religion,
+                'phone' => $this->phone,
+                'address' => $this->address,
+                'village' => $this->village,
+                'district' => $this->district,
+                'regency' => $this->regency,
+                'province' => $this->province,
+                'postal_code' => $this->postal_code,
+            ],
+            2 => [
+                'school_name' => $this->school_name,
+                'school_type' => $this->school_type,
+                'graduation_year' => $this->graduation_year,
+                'school_address' => $this->school_address,
+            ],
+            default => [
+                'father_name' => $this->father_name,
+                'father_nik' => $this->father_nik,
+                'father_status' => $this->father_status,
+                'father_education' => $this->father_education,
+                'father_occupation' => $this->father_occupation,
+                'mother_name' => $this->mother_name,
+                'mother_nik' => $this->mother_nik,
+                'mother_status' => $this->mother_status,
+                'mother_education' => $this->mother_education,
+                'mother_occupation' => $this->mother_occupation,
+                'guardian_name' => $this->guardian_name,
+                'guardian_relation' => $this->guardian_relation,
+                'guardian_phone' => $this->guardian_phone,
+                'guardian_occupation' => $this->guardian_occupation,
+            ],
+        };
+    }
+
+    /**
+     * Values actually stored for a step (account master for drafts, the
+     * frozen snapshot for applications under revision), normalized the
+     * same way as currentStepData().
+     *
+     * @return array<string, string>
+     */
+    private function savedStepData(int $step): array
+    {
+        return match ($step) {
+            1 => $this->savedProfileData(),
+            2 => $this->savedEducationData(),
+            default => $this->savedFamilyData(),
+        };
+    }
+
+    /** @return array<string, string> */
+    private function savedProfileData(): array
+    {
+        $profile = $this->application?->profile;
+
+        return [
+            'nik' => (string) ($profile?->nik ?? ''),
+            'nisn' => (string) ($profile?->nisn ?? ''),
+            'birth_place' => (string) ($profile?->birth_place ?? ''),
+            'birth_date' => $profile?->birth_date?->format('Y-m-d') ?? '',
+            'gender' => (string) ($profile?->gender ?? ''),
+            'religion' => (string) ($profile?->religion ?? ''),
+            'phone' => (string) ($profile?->phone ?? auth()->user()->nomor_hp ?? ''),
+            'address' => (string) ($profile?->address ?? ''),
+            'village' => (string) ($profile?->village ?? ''),
+            'district' => (string) ($profile?->district ?? ''),
+            'regency' => (string) ($profile?->regency ?? ''),
+            'province' => (string) ($profile?->province ?? ''),
+            'postal_code' => (string) ($profile?->postal_code ?? ''),
+        ];
+    }
+
+    /** @return array<string, string> */
+    private function savedEducationData(): array
+    {
+        $education = $this->application?->education;
+
+        return [
+            'school_name' => (string) ($education?->school_name ?? ''),
+            'school_type' => (string) ($education?->school_type ?? ''),
+            'graduation_year' => $education?->graduation_year !== null ? (string) $education->graduation_year : '',
+            'school_address' => (string) ($education?->school_address ?? ''),
+        ];
+    }
+
+    /** @return array<string, string> */
+    private function savedFamilyData(): array
+    {
+        $family = $this->application?->family;
+
+        return [
+            'father_name' => (string) ($family?->father_name ?? ''),
+            'father_nik' => (string) ($family?->father_nik ?? ''),
+            'father_status' => (string) ($family?->father_status ?? 'alive'),
+            'father_education' => (string) ($family?->father_education ?? ''),
+            'father_occupation' => (string) ($family?->father_occupation ?? ''),
+            'mother_name' => (string) ($family?->mother_name ?? ''),
+            'mother_nik' => (string) ($family?->mother_nik ?? ''),
+            'mother_status' => (string) ($family?->mother_status ?? 'alive'),
+            'mother_education' => (string) ($family?->mother_education ?? ''),
+            'mother_occupation' => (string) ($family?->mother_occupation ?? ''),
+            'guardian_name' => (string) ($family?->guardian_name ?? ''),
+            'guardian_relation' => (string) ($family?->guardian_relation ?? ''),
+            'guardian_phone' => (string) ($family?->guardian_phone ?? ''),
+            'guardian_occupation' => (string) ($family?->guardian_occupation ?? ''),
+        ];
     }
 
     private function guardWritable(): void
     {
-        if (! $this->application || $this->application->status !== ApplicationStatus::Draft) {
-            throw \Illuminate\Validation\ValidationException::withMessages([
-                'form' => 'Data pendaftaran sudah dikirim dan dibekukan. Hubungi panitia untuk koreksi resmi.',
+        if (! $this->application || ! $this->application->isEditable()) {
+            throw ValidationException::withMessages([
+                'form' => 'Data pendaftaran tidak dapat diubah pada status saat ini. Hubungi panitia untuk koreksi resmi.',
             ]);
         }
     }
@@ -588,6 +809,41 @@ class Wizard extends CamabaComponent
             $this->tahun_awal = min($this->tahun_awal, $storedYear);
         }
 
-        return view('livewire.camaba.wizard');
+        return view('livewire.camaba.wizard', [
+            'dirtyBaseline' => $this->dirtyBaseline(),
+        ]);
+    }
+
+    /**
+     * Saved values per wizard field, exposed to the blade so the client-side
+     * unsaved-changes guard can compare the live DOM values against what is
+     * actually stored. Rebuilt from the database relations on every render:
+     * a successful save immediately becomes the new clean baseline, while a
+     * failed save leaves the old baseline (and thus the dirty state) intact.
+     * Reverting a field to its saved value compares equal again, so it is
+     * not dirty.
+     *
+     * @return array<string, string>
+     */
+    private function dirtyBaseline(): array
+    {
+        if (! $this->application) {
+            return [];
+        }
+
+        $fields = [];
+        foreach ([1, 2, 3] as $step) {
+            $fields = array_merge($fields, $this->savedStepData($step));
+        }
+
+        // The form edits the birth date as three dropdowns, so the baseline
+        // uses the same per-field shape as the DOM inputs.
+        unset($fields['birth_date']);
+        $profile = $this->application->profile;
+        $fields['birth_day'] = $profile?->birth_date?->format('d') ?? (string) ($profile?->birth_day ?? '');
+        $fields['birth_month'] = $profile?->birth_date?->format('m') ?? (string) ($profile?->birth_month ?? '');
+        $fields['birth_year'] = $profile?->birth_date?->format('Y') ?? (string) ($profile?->birth_year ?? '');
+
+        return $fields;
     }
 }

@@ -121,6 +121,7 @@
                         <label class="adm-label" for="decision-notes">Catatan Keputusan (opsional)</label>
                         <textarea id="decision-notes" rows="3" wire:model="notes" class="adm-textarea" placeholder="Catatan yang dapat dilihat pendaftar..."></textarea>
                         @error('notes') <span class="adm-error">{{ $message }}</span> @enderror
+                        <p class="mt-1 text-xs text-slate-500">Catatan ini akan dibaca pendaftar setelah hasil diumumkan. Tulis hanya informasi yang pantas disampaikan kepada pendaftar — jangan isi dengan detail nilai internal, pertimbangan pemeriksaan internal, atau alasan koreksi.</p>
                     </div>
                     @if ($isCorrection)
                         <div class="sm:col-span-2">

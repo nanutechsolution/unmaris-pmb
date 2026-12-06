@@ -655,52 +655,387 @@ class Application extends Model
         ];
     }
 
+    /**
+     * The single primary next step for the applicant, shown as the one
+     * call-to-action on the dashboard. Actionable work comes first: an
+     * unpaid or rejected payment can only be fixed by the applicant, while
+     * a payment that is merely waiting for verification must never block
+     * completing the form or uploading documents in parallel.
+     *
+     * @return array{label: string, route: string}
+     */
     public function nextAction(): array
     {
         if ($this->status === ApplicationStatus::Withdrawn) {
             return ['label' => 'Pendaftaran dibatalkan', 'route' => 'camaba.dashboard'];
         }
-        if ($this->status === ApplicationStatus::Rejected) {
-            return ['label' => 'Lihat hasil seleksi', 'route' => 'camaba.hasil'];
-        }
-        if ($this->status === ApplicationStatus::Accepted) {
+        if ($this->status === ApplicationStatus::Rejected || $this->status === ApplicationStatus::Accepted) {
             return ['label' => 'Lihat hasil seleksi', 'route' => 'camaba.hasil'];
         }
         if ($this->status === ApplicationStatus::Draft) {
             if (! $this->admission_path_id || ! $this->study_program_choice_1_id) {
                 return ['label' => 'Mulai pendaftaran: pilih jalur dan program studi', 'route' => 'camaba.mulai'];
             }
-            if ($this->payment?->status !== PaymentStatus::Verified) {
+            if ($this->payment?->status === PaymentStatus::Rejected) {
+                return ['label' => 'Unggah ulang bukti pembayaran', 'route' => 'camaba.pembayaran'];
+            }
+            if ($this->payment === null || $this->payment->status === PaymentStatus::Unpaid) {
                 return ['label' => 'Selesaikan pembayaran pendaftaran', 'route' => 'camaba.pembayaran'];
             }
             if (! $this->profileComplete() || ! $this->educationComplete() || ! $this->familyComplete()) {
                 return ['label' => 'Lengkapi formulir pendaftaran', 'route' => 'camaba.formulir'];
             }
+            if (! $this->requiredDocumentsComplete() || $this->hasRejectedDocuments()) {
+                return ['label' => 'Unggah dokumen dan ajukan pendaftaran', 'route' => 'camaba.dokumen'];
+            }
+            if ($this->payment?->status === PaymentStatus::Pending) {
+                return ['label' => 'Menunggu verifikasi pembayaran', 'route' => 'camaba.pembayaran'];
+            }
 
-            return ['label' => 'Unggah dokumen dan ajukan pendaftaran', 'route' => 'camaba.dokumen'];
+            return ['label' => 'Ajukan pendaftaran', 'route' => 'camaba.dokumen'];
         }
         if ($this->status === ApplicationStatus::NeedsRevision) {
-            return ['label' => 'Perbaiki data/dokumen yang ditolak', 'route' => 'camaba.formulir'];
-        }
-        if ($this->payment === null || $this->payment->status === PaymentStatus::Unpaid) {
-            return ['label' => 'Lakukan pembayaran pendaftaran', 'route' => 'camaba.pembayaran'];
-        }
-        if ($this->payment->status === PaymentStatus::Rejected) {
-            return ['label' => 'Unggah ulang bukti pembayaran', 'route' => 'camaba.pembayaran'];
-        }
-        if ($this->payment->status === PaymentStatus::Pending) {
-            return ['label' => 'Menunggu verifikasi pembayaran', 'route' => 'camaba.pembayaran'];
-        }
-        if (! $this->requiredDocumentsComplete()) {
-            return ['label' => 'Unggah dokumen wajib', 'route' => 'camaba.dokumen'];
-        }
-        if ($this->hasRejectedDocuments()) {
-            return ['label' => 'Perbaiki dokumen yang ditolak', 'route' => 'camaba.dokumen'];
+            if (! $this->profileComplete() || ! $this->educationComplete() || ! $this->familyComplete()) {
+                return ['label' => 'Perbaiki formulir pendaftaran', 'route' => 'camaba.formulir'];
+            }
+
+            return ['label' => 'Perbaiki dokumen dan kirim ulang pendaftaran', 'route' => 'camaba.dokumen'];
         }
         if ($this->selection?->announced_at) {
             return ['label' => 'Lihat pengumuman hasil seleksi', 'route' => 'camaba.hasil'];
         }
+        if ($this->status === ApplicationStatus::Verified) {
+            return ['label' => 'Lihat jadwal ujian', 'route' => 'camaba.exam-schedule'];
+        }
 
         return ['label' => 'Menunggu proses verifikasi panitia', 'route' => 'camaba.dashboard'];
+    }
+
+    /**
+     * Single source of truth for the six registration stages shown by the
+     * global stepper and the sidebar status lines. Derived only from the
+     * actual application/payment/document/selection data — never from
+     * page visits and never from a new status. Payment counts as done
+     * only when verified; the document stage counts as done only once a
+     * submission has actually been sent (and not sent back for revision).
+     * Form and document work stays available while payment verification
+     * is pending, so those stages are never locked for a draft.
+     *
+     * States: done | current | waiting | pending | locked.
+     *
+     * @return array<int, array{key: string, label: string, state: string, hint: string, route: string}>
+     */
+    public function registrationStages(): array
+    {
+        $choicesDone = (bool) ($this->admission_path_id && $this->study_program_choice_1_id);
+        $paymentStatus = $this->payment?->status;
+        $formDone = $this->profileComplete() && $this->educationComplete() && $this->familyComplete();
+        $submittedOnce = $this->submitted_at !== null;
+        $announced = $this->selection?->announced_at !== null;
+
+        $paymentStage = match (true) {
+            $paymentStatus === PaymentStatus::Verified => ['state' => 'done', 'hint' => 'Terverifikasi'],
+            $paymentStatus === PaymentStatus::Pending => ['state' => 'waiting', 'hint' => 'Menunggu verifikasi panitia'],
+            ! $choicesDone => ['state' => 'locked', 'hint' => 'Setelah memilih jalur dan program studi'],
+            $paymentStatus === PaymentStatus::Rejected => ['state' => 'pending', 'hint' => 'Bukti ditolak — unggah ulang'],
+            $this->payment === null => ['state' => 'pending', 'hint' => 'Tagihan belum diterbitkan'],
+            default => ['state' => 'pending', 'hint' => 'Belum dibayar — unggah bukti transfer'],
+        };
+
+        $documentStage = match (true) {
+            $this->status === ApplicationStatus::NeedsRevision => ['state' => 'pending', 'hint' => 'Perlu perbaikan — unggah pengganti lalu kirim ulang'],
+            $submittedOnce && $this->status !== ApplicationStatus::Draft => ['state' => 'done', 'hint' => 'Sudah diajukan'],
+            $this->hasRejectedDocuments() => ['state' => 'pending', 'hint' => 'Ada dokumen yang ditolak panitia'],
+            $this->requiredDocumentsComplete() => ['state' => 'pending', 'hint' => 'Dokumen wajib lengkap — siap diajukan'],
+            default => ['state' => 'pending', 'hint' => 'Unggah dokumen wajib ('.$this->uploadedRequiredDocumentsCount().'/'.$this->requiredDocumentRequirements()->count().')'],
+        };
+
+        $reviewStage = match ($this->status) {
+            ApplicationStatus::Verified, ApplicationStatus::Accepted, ApplicationStatus::Rejected => ['state' => 'done', 'hint' => 'Terverifikasi panitia'],
+            ApplicationStatus::Submitted => ['state' => 'pending', 'hint' => 'Menunggu pemeriksaan panitia'],
+            ApplicationStatus::UnderReview => ['state' => 'pending', 'hint' => 'Sedang diperiksa panitia'],
+            ApplicationStatus::NeedsRevision => ['state' => 'pending', 'hint' => 'Dikembalikan untuk perbaikan'],
+            ApplicationStatus::Withdrawn => ['state' => 'locked', 'hint' => 'Pendaftaran dibatalkan'],
+            default => ['state' => 'locked', 'hint' => 'Setelah pendaftaran diajukan'],
+        };
+
+        $examStage = match (true) {
+            $announced => ['state' => 'done', 'hint' => 'Hasil sudah diumumkan', 'route' => 'camaba.hasil'],
+            $this->status === ApplicationStatus::Verified => ['state' => 'pending', 'hint' => $this->examParticipants()->exists() ? 'Jadwal ujian tersedia' : 'Menunggu jadwal ujian', 'route' => 'camaba.exam-schedule'],
+            $this->status === ApplicationStatus::Accepted || $this->status === ApplicationStatus::Rejected => ['state' => 'pending', 'hint' => 'Hasil belum diumumkan', 'route' => 'camaba.hasil'],
+            default => ['state' => 'locked', 'hint' => 'Setelah pendaftaran terverifikasi', 'route' => 'camaba.exam-schedule'],
+        };
+
+        $stages = [
+            [
+                'key' => 'mulai',
+                'label' => 'Mulai Pendaftaran',
+                'state' => $choicesDone ? 'done' : 'pending',
+                'hint' => $choicesDone
+                    ? trim(($this->admissionPath?->name ?? '-').' · '.($this->firstChoice?->name ?? '-'))
+                    : 'Pilih jalur dan program studi',
+                'route' => 'camaba.mulai',
+            ],
+            [
+                'key' => 'pembayaran',
+                'label' => 'Pembayaran',
+                'state' => $paymentStage['state'],
+                'hint' => $paymentStage['hint'],
+                'route' => 'camaba.pembayaran',
+            ],
+            [
+                'key' => 'formulir',
+                'label' => 'Formulir',
+                'state' => $formDone ? 'done' : 'pending',
+                'hint' => $formDone ? 'Lengkap' : 'Belum lengkap',
+                'route' => 'camaba.formulir',
+            ],
+            [
+                'key' => 'dokumen',
+                'label' => 'Dokumen & Pengajuan',
+                'state' => $documentStage['state'],
+                'hint' => $documentStage['hint'],
+                'route' => 'camaba.dokumen',
+            ],
+            [
+                'key' => 'pemeriksaan',
+                'label' => 'Pemeriksaan Panitia',
+                'state' => $reviewStage['state'],
+                'hint' => $reviewStage['hint'],
+                'route' => 'camaba.dashboard',
+            ],
+            [
+                'key' => 'ujian',
+                'label' => 'Ujian & Hasil',
+                'state' => $examStage['state'],
+                'hint' => $examStage['hint'],
+                'route' => $examStage['route'],
+            ],
+        ];
+
+        // Exactly one stage is highlighted as the applicant's current step:
+        // the stage nextAction() points to. Waiting/pending stages keep
+        // their honest state when another stage is actionable right now.
+        if ($this->status !== ApplicationStatus::Withdrawn) {
+            $currentKey = match ($this->nextAction()['route']) {
+                'camaba.mulai' => 'mulai',
+                'camaba.pembayaran' => 'pembayaran',
+                'camaba.formulir' => 'formulir',
+                'camaba.dokumen' => 'dokumen',
+                'camaba.hasil', 'camaba.exam-schedule' => 'ujian',
+                default => 'pemeriksaan',
+            };
+
+            foreach ($stages as &$stage) {
+                if ($stage['key'] === $currentKey && $stage['state'] !== 'done' && $stage['state'] !== 'locked') {
+                    $stage['state'] = 'current';
+                }
+            }
+            unset($stage);
+        }
+
+        return $stages;
+    }
+
+    /**
+     * Action checklist for the dashboard: concrete work items derived from
+     * the same completeness helpers the backend submission blockers use.
+     * An item is done only when its underlying data actually satisfies the
+     * backend rules — never because a page was visited. Items that still
+     * need work link straight to the page where the work happens.
+     *
+     * @return array<int, array{key: string, label: string, hint: string, state: string, route: ?string}>
+     */
+    public function actionChecklist(): array
+    {
+        if ($this->status === ApplicationStatus::Withdrawn) {
+            return [[
+                'key' => 'withdrawn',
+                'label' => 'Pendaftaran dibatalkan',
+                'hint' => 'Pendaftaran ini sudah dibatalkan. Hubungi panitia bila ada pertanyaan.',
+                'state' => 'pending',
+                'route' => null,
+            ]];
+        }
+
+        if ($this->status === ApplicationStatus::Accepted || $this->status === ApplicationStatus::Rejected) {
+            $announced = $this->selection?->announced_at !== null;
+
+            return [[
+                'key' => 'hasil',
+                'label' => 'Hasil seleksi resmi',
+                'hint' => $announced ? 'Panitia sudah mengumumkan hasil resmi.' : 'Hasil resmi belum diumumkan.',
+                'state' => $announced ? 'action' : 'waiting',
+                'route' => 'camaba.hasil',
+            ]];
+        }
+
+        if ($this->status === ApplicationStatus::Verified) {
+            $items = [[
+                'key' => 'terverifikasi',
+                'label' => 'Pendaftaran terverifikasi panitia',
+                'hint' => 'Pembayaran dan dokumen Anda telah lolos pemeriksaan.',
+                'state' => 'done',
+                'route' => null,
+            ]];
+
+            $hasSchedule = $this->examParticipants()->exists();
+            $items[] = [
+                'key' => 'ujian',
+                'label' => $hasSchedule ? 'Lihat jadwal dan kartu ujian' : 'Menunggu jadwal ujian',
+                'hint' => $hasSchedule
+                    ? 'Jadwal ujian Anda sudah tersedia.'
+                    : 'Panitia akan menetapkan jadwal ujian. Kartu peserta tersedia setelah jadwal ditetapkan.',
+                'state' => $hasSchedule ? 'action' : 'waiting',
+                'route' => 'camaba.exam-schedule',
+            ];
+
+            if ($this->selection?->announced_at !== null) {
+                $items[] = [
+                    'key' => 'hasil',
+                    'label' => 'Hasil seleksi resmi',
+                    'hint' => 'Panitia sudah mengumumkan hasil resmi.',
+                    'state' => 'action',
+                    'route' => 'camaba.hasil',
+                ];
+            }
+
+            return $items;
+        }
+
+        if ($this->status === ApplicationStatus::Submitted || $this->status === ApplicationStatus::UnderReview) {
+            return [[
+                'key' => 'pemeriksaan',
+                'label' => 'Menunggu pemeriksaan panitia',
+                'hint' => $this->status === ApplicationStatus::Submitted
+                    ? 'Pendaftaran Anda sudah diterima. Panitia sedang memeriksa pembayaran dan dokumen Anda.'
+                    : 'Panitia sedang memeriksa pembayaran dan dokumen Anda.',
+                'state' => 'waiting',
+                'route' => null,
+            ]];
+        }
+
+        // Draft and needs_revision share the same applicant-side work items.
+        $items = [];
+        $isRevision = $this->status === ApplicationStatus::NeedsRevision;
+
+        if ($isRevision && filled($this->revision_notes)) {
+            $items[] = [
+                'key' => 'catatan_panitia',
+                'label' => 'Catatan perbaikan dari panitia',
+                'hint' => (string) $this->revision_notes,
+                'state' => 'action',
+                'route' => $this->hasRejectedDocuments() ? 'camaba.dokumen' : 'camaba.formulir',
+            ];
+        }
+
+        $choicesDone = (bool) ($this->admission_path_id && $this->study_program_choice_1_id);
+        $items[] = [
+            'key' => 'pilihan',
+            'label' => $choicesDone ? 'Jalur dan program studi dipilih' : 'Pilih jalur dan program studi',
+            'hint' => $choicesDone
+                ? trim(($this->admissionPath?->name ?? '-').' · '.($this->firstChoice?->name ?? '-'))
+                : 'Tagihan biaya pendaftaran diterbitkan setelah Anda mengonfirmasi pilihan.',
+            'state' => $choicesDone ? 'done' : 'action',
+            'route' => 'camaba.mulai',
+        ];
+
+        foreach ([
+            ['profile', 'Data pribadi', 'data pribadi', $this->profileComplete(), 'NIK, tempat dan tanggal lahir, alamat sesuai KTP, dan wilayah.'],
+            ['education', 'Data pendidikan', 'data pendidikan', $this->educationComplete(), 'Nama sekolah, jenis sekolah, dan tahun lulus.'],
+            ['family', 'Data orang tua/wali', 'data orang tua/wali', $this->familyComplete(), 'Nama, pendidikan, dan pekerjaan ayah dan ibu.'],
+        ] as [$key, $label, $fragment, $complete, $hint]) {
+            $items[] = [
+                'key' => $key,
+                'label' => $complete ? $label.' lengkap' : 'Lengkapi '.$fragment,
+                'hint' => $hint,
+                'state' => $complete ? 'done' : 'action',
+                'route' => 'camaba.formulir',
+            ];
+        }
+
+        $items[] = match ($this->payment?->status) {
+            PaymentStatus::Verified => [
+                'key' => 'pembayaran',
+                'label' => 'Pembayaran pendaftaran terverifikasi',
+                'hint' => 'Biaya pendaftaran Anda sudah terverifikasi panitia.',
+                'state' => 'done',
+                'route' => 'camaba.pembayaran',
+            ],
+            PaymentStatus::Pending => [
+                'key' => 'pembayaran',
+                'label' => 'Pembayaran menunggu verifikasi panitia',
+                'hint' => 'Sambil menunggu, Anda dapat melengkapi formulir dan dokumen.',
+                'state' => 'waiting',
+                'route' => 'camaba.pembayaran',
+            ],
+            PaymentStatus::Rejected => [
+                'key' => 'pembayaran',
+                'label' => 'Unggah ulang bukti pembayaran',
+                'hint' => 'Bukti pembayaran sebelumnya ditolak. Periksa kembali nominal dan gambar bukti transfer.',
+                'state' => 'action',
+                'route' => 'camaba.pembayaran',
+            ],
+            default => [
+                'key' => 'pembayaran',
+                'label' => 'Selesaikan pembayaran pendaftaran',
+                'hint' => 'Transfer sesuai tagihan, lalu unggah bukti pembayaran untuk diverifikasi panitia.',
+                'state' => 'action',
+                'route' => 'camaba.pembayaran',
+            ],
+        };
+
+        $missing = $this->missingRequiredDocuments();
+        if ($missing->isNotEmpty()) {
+            $items[] = [
+                'key' => 'dokumen_kurang',
+                'label' => 'Unggah dokumen wajib yang belum lengkap',
+                'hint' => 'Belum diunggah: '.$missing->pluck('name')->implode(', ').'.',
+                'state' => 'action',
+                'route' => 'camaba.dokumen',
+            ];
+        }
+
+        $rejectedNames = $this->documents()
+            ->whereIn('document_requirement_id', $this->requiredDocumentRequirements()->pluck('id'))
+            ->where('status', DocumentStatus::Rejected->value)
+            ->with('requirement')
+            ->get()
+            ->pluck('requirement.name')
+            ->filter()
+            ->implode(', ');
+        if ($rejectedNames !== '') {
+            $items[] = [
+                'key' => 'dokumen_ditolak',
+                'label' => 'Perbaiki dokumen yang ditolak panitia',
+                'hint' => 'Perlu diperbaiki: '.$rejectedNames.'.',
+                'state' => 'action',
+                'route' => 'camaba.dokumen',
+            ];
+        }
+
+        if ($missing->isEmpty() && $rejectedNames === '') {
+            $items[] = [
+                'key' => 'dokumen',
+                'label' => 'Dokumen wajib lengkap',
+                'hint' => 'Semua dokumen wajib sudah terunggah.',
+                'state' => 'done',
+                'route' => 'camaba.dokumen',
+            ];
+        }
+
+        if ($this->submissionBlockers() === []) {
+            $items[] = [
+                'key' => 'pengajuan',
+                'label' => $isRevision ? 'Kirim ulang pendaftaran' : 'Ajukan pendaftaran',
+                'hint' => $isRevision
+                    ? 'Perbaikan selesai. Kirim ulang agar panitia dapat memeriksa kembali data dan dokumen Anda.'
+                    : 'Semua syarat terpenuhi. Ajukan pendaftaran Anda dari halaman Dokumen.',
+                'state' => 'action',
+                'route' => 'camaba.dokumen',
+            ];
+        }
+
+        return $items;
     }
 }

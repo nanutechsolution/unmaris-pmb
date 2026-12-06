@@ -2,6 +2,10 @@
 
 namespace App\Models;
 
+use App\Enums\ApplicationStatus;
+use App\Enums\DocumentStatus;
+use App\Enums\PaymentStatus;
+use App\Enums\SelectionStatus;
 use App\Enums\StatusStage;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -57,5 +61,25 @@ class StatusHistory extends Model
     public function actor(): BelongsTo
     {
         return $this->belongsTo(User::class, 'actor_id');
+    }
+
+    /**
+     * Applicant-facing human label for the status this entry moved to.
+     * The stored enum value is never shown raw to applicants, and the
+     * free-text officer notes are deliberately not part of this label:
+     * internal correction/verification notes must never leak into the
+     * applicant portal through the history (rejection reasons the
+     * applicant should act on are shown on the payment/document pages
+     * and in notifications instead).
+     */
+    public function applicantStatusLabel(): string
+    {
+        return match ($this->stage) {
+            StatusStage::Application => ApplicationStatus::tryFrom((string) $this->to_status)?->label(),
+            StatusStage::Payment => PaymentStatus::tryFrom((string) $this->to_status)?->label(),
+            StatusStage::Document => DocumentStatus::tryFrom((string) $this->to_status)?->label(),
+            StatusStage::Selection => SelectionStatus::tryFrom((string) $this->to_status)?->label(),
+            default => null,
+        } ?? 'Status diperbarui';
     }
 }

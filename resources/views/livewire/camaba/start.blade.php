@@ -13,7 +13,7 @@
         <div>
             <p class="text-xs font-bold uppercase tracking-[0.14em] text-unmaris-blue">Tahap 2 &middot; Mulai Pendaftaran</p>
             <h1 class="mt-1 text-2xl font-black tracking-tight text-slate-900">Pilih jalur dan program studi</h1>
-            <p class="mt-1 text-sm text-slate-600">Konfirmasi pilihan Anda sebelum melanjutkan ke pembayaran biaya pendaftaran.</p>
+            <p class="mt-1 text-sm text-slate-600">Periode pendaftaran ditampilkan otomatis. Tentukan jalur masuk, gelombang (opsional), dan program studi — setelah Anda mengonfirmasi pilihan, tagihan biaya pendaftaran diterbitkan dan Anda dapat melanjutkan ke pembayaran.</p>
         </div>
 
         @if ($isReadOnly)

@@ -550,6 +550,32 @@ class ApplicationService
             );
 
             $application->user->forceFill(['nomor_hp' => $profile->phone])->save();
+
+            // While an application is editable the applicant may correct
+            // data the committee sent back (needs_revision). The snapshot
+            // is the record the committee re-reviews on resubmission, so
+            // validated corrections are mirrored into it. For a plain
+            // draft no snapshot exists yet and nothing is mirrored. The
+            // application status is never changed by saving a step.
+            if ($application->snapshotProfile()->exists()) {
+                $application->snapshotProfile()->update([
+                    'full_name' => $application->user->name,
+                    'email' => $application->user->email,
+                    'nik' => $data['nik'],
+                    'nisn' => $data['nisn'] ?? null,
+                    'birth_place' => $data['birth_place'],
+                    'birth_date' => $data['birth_date'],
+                    'gender' => $data['gender'],
+                    'religion' => $data['religion'],
+                    'phone' => $data['phone'],
+                    'address' => $data['address'],
+                    'village' => $data['village'],
+                    'district' => $data['district'],
+                    'regency' => $data['regency'],
+                    'province' => $data['province'],
+                    'postal_code' => $data['postal_code'] ?? null,
+                ]);
+            }
         });
     }
 
@@ -557,40 +583,72 @@ class ApplicationService
     {
         $this->guardEditable($application);
 
-        $application->user->education()->updateOrCreate(
-            ['user_id' => $application->user_id],
-            [
-                'school_name' => $data['school_name'],
-                'school_type' => $data['school_type'],
-                'graduation_year' => $data['graduation_year'],
-                'school_address' => $data['school_address'] ?? null,
-            ],
-        );
+        DB::transaction(function () use ($application, $data) {
+            $application->user->education()->updateOrCreate(
+                ['user_id' => $application->user_id],
+                [
+                    'school_name' => $data['school_name'],
+                    'school_type' => $data['school_type'],
+                    'graduation_year' => $data['graduation_year'],
+                    'school_address' => $data['school_address'] ?? null,
+                ],
+            );
+
+            if ($application->snapshotEducation()->exists()) {
+                $application->snapshotEducation()->update([
+                    'school_name' => $data['school_name'],
+                    'school_type' => $data['school_type'],
+                    'graduation_year' => $data['graduation_year'],
+                    'school_address' => $data['school_address'] ?? null,
+                ]);
+            }
+        });
     }
 
     public function saveFamily(Application $application, array $data): void
     {
         $this->guardEditable($application);
 
-        $application->user->family()->updateOrCreate(
-            ['user_id' => $application->user_id],
-            [
-                'father_name' => $data['father_name'],
-                'father_nik' => $data['father_nik'] ?? null,
-                'father_status' => $data['father_status'],
-                'father_education' => $data['father_education'],
-                'father_occupation' => $data['father_occupation'],
-                'mother_name' => $data['mother_name'],
-                'mother_nik' => $data['mother_nik'] ?? null,
-                'mother_status' => $data['mother_status'],
-                'mother_education' => $data['mother_education'],
-                'mother_occupation' => $data['mother_occupation'],
-                'guardian_name' => $data['guardian_name'] ?? null,
-                'guardian_relation' => $data['guardian_relation'] ?? null,
-                'guardian_phone' => $data['guardian_phone'] ?? null,
-                'guardian_occupation' => $data['guardian_occupation'] ?? null,
-            ],
-        );
+        DB::transaction(function () use ($application, $data) {
+            $application->user->family()->updateOrCreate(
+                ['user_id' => $application->user_id],
+                [
+                    'father_name' => $data['father_name'],
+                    'father_nik' => $data['father_nik'] ?? null,
+                    'father_status' => $data['father_status'],
+                    'father_education' => $data['father_education'],
+                    'father_occupation' => $data['father_occupation'],
+                    'mother_name' => $data['mother_name'],
+                    'mother_nik' => $data['mother_nik'] ?? null,
+                    'mother_status' => $data['mother_status'],
+                    'mother_education' => $data['mother_education'],
+                    'mother_occupation' => $data['mother_occupation'],
+                    'guardian_name' => $data['guardian_name'] ?? null,
+                    'guardian_relation' => $data['guardian_relation'] ?? null,
+                    'guardian_phone' => $data['guardian_phone'] ?? null,
+                    'guardian_occupation' => $data['guardian_occupation'] ?? null,
+                ],
+            );
+
+            if ($application->snapshotFamily()->exists()) {
+                $application->snapshotFamily()->update([
+                    'father_name' => $data['father_name'],
+                    'father_nik' => $data['father_nik'] ?? null,
+                    'father_status' => $data['father_status'],
+                    'father_education' => $data['father_education'],
+                    'father_occupation' => $data['father_occupation'],
+                    'mother_name' => $data['mother_name'],
+                    'mother_nik' => $data['mother_nik'] ?? null,
+                    'mother_status' => $data['mother_status'],
+                    'mother_education' => $data['mother_education'],
+                    'mother_occupation' => $data['mother_occupation'],
+                    'guardian_name' => $data['guardian_name'] ?? null,
+                    'guardian_relation' => $data['guardian_relation'] ?? null,
+                    'guardian_phone' => $data['guardian_phone'] ?? null,
+                    'guardian_occupation' => $data['guardian_occupation'] ?? null,
+                ]);
+            }
+        });
     }
 
     public function saveChoices(Application $application, array $data): void
@@ -659,7 +717,7 @@ class ApplicationService
             $this->ensureInvoice($application);
 
             $this->workflow->record($application, StatusStage::Application, $from->value, ApplicationStatus::Submitted->value, 'Pendaftaran diajukan oleh calon mahasiswa.');
-            $this->workflow->notify($application, 'Pendaftaran Diterima', 'Pendaftaran Anda telah kami terima. Silakan selesaikan pembayaran dan tunggu verifikasi.', route('camaba.dashboard'));
+            $this->workflow->notify($application, 'Pendaftaran Diterima', 'Pendaftaran Anda telah kami terima dan sedang menunggu pemeriksaan panitia.', route('camaba.dashboard'));
             ActivityLogger::log('application.submitted', 'Pendaftaran diajukan.', $application);
 
             return $application->fresh();

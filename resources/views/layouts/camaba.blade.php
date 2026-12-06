@@ -32,6 +32,8 @@
                     </div>
 
                     <div class="flex items-center gap-3">
+                        <livewire:camaba.notification-bell />
+
                         <div class="hidden text-right sm:block">
                             <p class="max-w-[16rem] truncate text-sm font-medium text-slate-900">{{ auth()->user()?->name }}</p>
                             <p class="text-xs text-slate-500">Calon Mahasiswa</p>
@@ -52,7 +54,11 @@
                     @if (session('error')) <x-camaba.alert tone="danger">{{ session('error') }}</x-camaba.alert> @endif
                 </div>
 
-                {{ $slot }}
+                <x-camaba.registration-stepper />
+
+                {{-- Livewire pages render into $slot; plain Blade pages that
+                     extend this layout (e.g. account profile) use @section('content'). --}}
+                {{ $slot ?? '' }}@yield('content')
             </main>
 
             <footer class="mx-auto w-full max-w-5xl px-4 pb-8 pt-2 text-xs text-slate-500 sm:px-6 lg:px-8">

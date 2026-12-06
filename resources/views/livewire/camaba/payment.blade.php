@@ -163,7 +163,7 @@
                     Bukti pembayaran Anda sudah kami terima dan sedang menunggu verifikasi panitia. Anda tidak dapat mengunggah bukti baru sampai proses verifikasi selesai atau bukti sebelumnya ditolak.
                 </x-camaba.alert>
             @else
-                <x-camaba.alert tone="success" title="Pembayaran terverifikasi">Pembayaran Anda telah diverifikasi. Lanjutkan memantau status pendaftaran pada beranda.</x-camaba.alert>
+                <x-camaba.alert tone="success" title="Pembayaran terverifikasi">Pembayaran Anda telah terverifikasi. Pantau status pendaftaran Anda di beranda.</x-camaba.alert>
                 <div class="flex flex-col gap-2 sm:flex-row">
                     @if ($payment->receipt_number)
                         <a href="{{ route('camaba.pembayaran.receipt', $payment) }}" target="_blank" rel="noopener"
