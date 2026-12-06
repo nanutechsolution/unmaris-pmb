@@ -52,7 +52,7 @@
         <div>
             <h2 class="mb-3 text-base font-bold text-slate-900">Operasional Komisi — Periode Berjalan{{ $period ? ' ('.$period->name.')' : '' }}</h2>
             <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
-                <x-admin.stat label="Menunggu Persetujuan" :value="$ops['awaiting_approval']['count']" :hint="$fmt($ops['awaiting_approval']['total'])" icon="banknotes" tone="yellow" :href="route('admin.referrals.index')" />
+                <x-admin.stat label="Menunggu Persetujuan" :value="$ops['awaiting_approval']['count']" :hint="$fmt($ops['awaiting_approval']['total'])" icon="banknotes" tone="yellow" :href="route('admin.referrals.index', ['status' => \App\Enums\ReferralCommissionStatus::PendingApproval->value])" />
                 <x-admin.stat label="Disetujui & Belum Dibayar" :value="$ops['approved_unpaid']['count']" :hint="$fmt($ops['approved_unpaid']['total'])" icon="banknotes" tone="blue" :href="route('admin.referrals.index')" />
                 <x-admin.stat label="Siap Dibayarkan (Eligible)" :value="$ops['eligible']['count']" :hint="$fmt($ops['eligible']['total']).' belum masuk batch'" icon="banknotes" tone="blue" :href="route('admin.referrals.payouts.create')" />
                 <x-admin.stat label="Dicadangkan dalam Draft" :value="$ops['reserved']['count']" :hint="$fmt($ops['reserved_items']['total']).' dari '.$ops['reserved_items']['count'].' item draft'" icon="banknotes" tone="amber" :href="route('admin.referrals.payouts')" />
