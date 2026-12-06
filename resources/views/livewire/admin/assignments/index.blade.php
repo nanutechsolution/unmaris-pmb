@@ -101,6 +101,11 @@
                         @error('form.user_id') <span class="adm-error">{{ $message }}</span> @enderror
                     </div>
                     <div class="sm:col-span-2">
+                        <label class="adm-label" for="a-application-search">Cari Pendaftaran</label>
+                        <input id="a-application-search" type="text" wire:model.live.debounce.300ms="applicationSearch" class="adm-input" placeholder="Cari nama, email, atau nomor pendaftaran…">
+                        <p class="mt-1 text-[11px] text-slate-400">Menampilkan hingga 20 hasil terbaru yang cocok dalam cakupan Anda.</p>
+                    </div>
+                    <div class="sm:col-span-2">
                         <label class="adm-label" for="a-application">Pendaftaran</label>
                         <select id="a-application" wire:model="form.application_id" class="adm-select">
                             <option value="">Pilih pendaftaran</option>

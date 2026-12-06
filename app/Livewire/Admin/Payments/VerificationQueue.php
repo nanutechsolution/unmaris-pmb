@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Admin\Payments;
 
+use App\Enums\AssignmentStatus;
 use App\Enums\PaymentStatus;
 use App\Models\Payment;
 use App\Services\PaymentService;
@@ -117,6 +118,9 @@ class VerificationQueue extends Component
         $payments = Payment::query()
             ->whereHas('application', fn ($query) => $query->visibleTo(auth()->user()))
             ->with(['application.user', 'application.firstChoice', 'method', 'verifier'])
+            ->with(['application.staffAssignments' => fn ($query) => $query
+                ->whereIn('status', [AssignmentStatus::Assigned->value, AssignmentStatus::InProgress->value])
+                ->with('user')])
             ->when($this->status !== '', fn ($query) => $query->where('status', $this->status))
             ->when($this->search !== '', function ($query) {
                 $term = '%'.strtolower($this->search).'%';
@@ -130,7 +134,8 @@ class VerificationQueue extends Component
                         });
                 });
             })
-            ->latest('updated_at')
+            ->when($this->status === PaymentStatus::Pending->value, fn ($query) => $query->orderByRaw('paid_at IS NULL')->orderBy('paid_at')->orderBy('id'))
+            ->when($this->status !== PaymentStatus::Pending->value, fn ($query) => $query->latest('updated_at'))
             ->paginate(12);
 
         return view('livewire.admin.payments.verification-queue', [

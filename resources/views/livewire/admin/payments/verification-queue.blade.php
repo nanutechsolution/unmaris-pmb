@@ -48,8 +48,21 @@
                                     <p class="font-mono text-xs font-bold text-slate-900">{{ $payment->invoice_number }}</p>
                                     <x-admin.badge :tone="$payment->status->tone()" dot>{{ $payment->status->label() }}</x-admin.badge>
                                 </div>
-                                <p class="mt-0.5 text-sm font-semibold text-slate-800">{{ $payment->application?->user?->name ?? '-' }}</p>
+                                <p class="mt-0.5 text-sm font-semibold text-slate-800">
+                                    @if ($payment->application)
+                                        <a href="{{ route('admin.applications.show', $payment->application) }}?tab=pembayaran" class="hover:text-unmaris-blue hover:underline">{{ $payment->application->user?->name ?? '-' }}</a>
+                                    @else
+                                        -
+                                    @endif
+                                </p>
                                 <p class="text-xs text-slate-500">{{ $payment->application?->user?->email }} · {{ $payment->application?->registration_number ?? '-' }}</p>
+                                @php($queueAssignment = $payment->application?->staffAssignments->first(fn ($assignment) => $assignment->task_type === \App\Enums\AssignmentTaskType::PaymentVerification))
+                                @if ($queueAssignment)
+                                    <p class="mt-0.5 text-[11px] {{ $queueAssignment->due_at?->isPast() ? 'font-semibold text-red-600' : 'text-slate-400' }}">Penanggung jawab: {{ $queueAssignment->user?->name ?? '-' }}@if ($queueAssignment->due_at) · Tenggat {{ $queueAssignment->due_at->translatedFormat('d M Y') }}@endif</p>
+                                @endif
+                                @if ($payment->status === \App\Enums\PaymentStatus::Pending && $payment->paid_at)
+                                    <p class="mt-0.5 text-[11px] font-medium text-amber-600">Menunggu sejak {{ $payment->paid_at->translatedFormat('d M Y') }} ({{ $payment->paid_at->diffForHumans(null, true) }})</p>
+                                @endif
                                 <p class="mt-1 text-xs text-slate-500">
                                     Nominal <span class="font-semibold text-slate-800">Rp {{ number_format((float) $payment->amount, 0, ',', '.') }}</span>
                                     @if ($payment->paid_at) · Transfer {{ $payment->paid_at->translatedFormat('d M Y') }} @endif

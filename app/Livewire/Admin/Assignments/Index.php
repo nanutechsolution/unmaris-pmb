@@ -41,6 +41,8 @@ class Index extends Component
     /** @var array<int, string> */
     public array $statusDrafts = [];
 
+    public string $applicationSearch = '';
+
     public ?int $confirmingAssignmentId = null;
 
     public string $confirmingOfficerName = '';
@@ -58,6 +60,9 @@ class Index extends Component
     public function mount(): void
     {
         Gate::authorize('assignments.view');
+        // Arriving from an applicant workspace (?search=<registration number>)
+        // also prefills the create-form application picker search.
+        $this->applicationSearch = $this->search;
         $this->resetForm();
     }
 
@@ -267,6 +272,44 @@ class Index extends Component
         $this->resetForm();
     }
 
+    /**
+     * Server-side application picker options: at most 20 matches for the
+     * current search text, always including the application currently
+     * being edited so its selection survives filtering.
+     *
+     * @return \Illuminate\Support\Collection<int, Application>
+     */
+    private function applicationOptions(): \Illuminate\Support\Collection
+    {
+        $applications = Application::query()
+            ->visibleTo(auth()->user())
+            ->with('user')
+            ->when($this->applicationSearch !== '', function ($query) {
+                $term = '%'.strtolower($this->applicationSearch).'%';
+
+                $query->where(function ($query) use ($term) {
+                    $query->whereRaw('LOWER(registration_number) LIKE ?', [$term])
+                        ->orWhereHas('user', fn ($user) => $user->whereRaw('LOWER(name) LIKE ?', [$term])
+                            ->orWhereRaw('LOWER(email) LIKE ?', [$term]));
+                });
+            })
+            ->latest('id')
+            ->limit(20)
+            ->get();
+
+        if ($this->editingId) {
+            $currentId = StaffAssignment::query()->whereKey($this->editingId)->value('application_id');
+            if ($currentId && ! $applications->contains('id', $currentId)) {
+                $current = Application::query()->with('user')->find($currentId);
+                if ($current) {
+                    $applications->push($current);
+                }
+            }
+        }
+
+        return $applications;
+    }
+
     public function render()
     {
         $assignments = StaffAssignment::query()
@@ -299,12 +342,7 @@ class Index extends Component
                 ->whereHas('roles')
                 ->orderBy('name')
                 ->get(),
-            'applications' => Application::query()
-                ->visibleTo(auth()->user())
-                ->with('user')
-                ->latest('id')
-                ->limit(100)
-                ->get(),
+            'applications' => $this->applicationOptions(),
             'taskOptions' => AssignmentTaskType::options(),
             'statusOptions' => AssignmentStatus::options(),
         ]);

@@ -15,8 +15,54 @@
     @endif
     @error('verification') <x-admin.alert type="warning">{{ $message }}</x-admin.alert> @enderror
 
+    {{-- Tahapan pendaftaran: presentasi dari predikat aktual (bukan sumber kebenaran status). --}}
+    <x-admin.card title="Tahapan Pendaftaran" :padding="false">
+        <ol class="flex gap-2 overflow-x-auto px-4 py-4">
+            @foreach ($workspaceStages as $stage)
+                @php
+                    $stageStyle = match ($stage['state']) {
+                        'done' => ['box' => 'border-emerald-200 bg-emerald-50', 'dot' => 'bg-emerald-500', 'label' => 'Selesai'],
+                        'current' => ['box' => 'border-blue-200 bg-blue-50', 'dot' => 'bg-unmaris-blue', 'label' => 'Sedang dikerjakan'],
+                        'waiting_officer' => ['box' => 'border-amber-200 bg-amber-50', 'dot' => 'bg-amber-500', 'label' => 'Menunggu petugas'],
+                        'waiting_applicant' => ['box' => 'border-slate-200 bg-slate-50', 'dot' => 'bg-slate-400', 'label' => 'Menunggu camaba'],
+                        'revision' => ['box' => 'border-red-200 bg-red-50', 'dot' => 'bg-red-500', 'label' => 'Perlu perbaikan'],
+                        default => ['box' => 'border-slate-200 bg-white', 'dot' => 'bg-slate-300', 'label' => 'Belum dimulai'],
+                    };
+                @endphp
+                <li class="min-w-[150px] flex-1 rounded-lg border px-3 py-2.5 {{ $stageStyle['box'] }}">
+                    <p class="flex items-center gap-1.5 text-[13px] font-bold text-slate-800"><span class="h-2 w-2 shrink-0 rounded-full {{ $stageStyle['dot'] }}"></span>{{ $stage['label'] }}</p>
+                    <p class="mt-0.5 text-[11px] font-semibold text-slate-500">{{ $stageStyle['label'] }}</p>
+                    <p class="mt-1 text-[11px] leading-snug text-slate-500">{{ $stage['hint'] }}</p>
+                </li>
+            @endforeach
+        </ol>
+    </x-admin.card>
+
+    {{-- Tab kerja: formulir / dokumen / pembayaran / riwayat. Parameter ?tab= dari antrean selalu menang. --}}
+    @php
+        $pendingDocsCount = $application->documents->filter(fn ($document) => $document->status === \App\Enums\DocumentStatus::Pending)->count();
+    @endphp
+    <div class="flex gap-1 overflow-x-auto border-b border-slate-200" role="tablist" aria-label="Bagian pendaftaran">
+        @foreach (['formulir' => 'Formulir', 'dokumen' => 'Dokumen', 'pembayaran' => 'Pembayaran', 'riwayat' => 'Riwayat'] as $tabKey => $tabLabel)
+            <button type="button" role="tab" aria-selected="{{ $activeTab === $tabKey }}" wire:click="$set('activeTab', '{{ $tabKey }}')"
+                    class="-mb-px inline-flex min-h-[44px] shrink-0 items-center gap-1.5 border-b-2 px-4 py-2 text-sm font-semibold {{ $activeTab === $tabKey ? 'border-unmaris-blue text-unmaris-blue' : 'border-transparent text-slate-500 hover:text-slate-800' }}">
+                {{ $tabLabel }}
+                @if ($tabKey === 'dokumen' && $pendingDocsCount > 0)
+                    <span class="rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">{{ $pendingDocsCount }}</span>
+                @endif
+                @if ($tabKey === 'pembayaran' && $application->payment?->status === \App\Enums\PaymentStatus::Pending)
+                    <span class="h-2 w-2 rounded-full bg-amber-500" aria-label="Menunggu verifikasi"></span>
+                @endif
+                @if ($tabKey === 'pembayaran' && $application->payment?->status === \App\Enums\PaymentStatus::Rejected)
+                    <span class="h-2 w-2 rounded-full bg-red-500" aria-label="Perlu perbaikan"></span>
+                @endif
+            </button>
+        @endforeach
+    </div>
+
     <div class="grid gap-6 xl:grid-cols-[1.5fr_0.5fr]">
         <div class="space-y-6">
+        @if ($activeTab === 'formulir')
             <x-admin.card title="Data Pribadi" subtitle="Data tersimpan saat pendaftaran diajukan.">
                 <dl class="grid gap-4 sm:grid-cols-2">
                     <div><dt class="adm-eyebrow">Nama Lengkap</dt><dd class="mt-1 text-sm font-semibold text-slate-900">{{ $application->profile?->full_name ?? $application->applicantName() }}</dd></div>
@@ -157,7 +203,9 @@
                     </div>
                 @endif
             </x-admin.card>
+        @endif
 
+        @if ($activeTab === 'dokumen')
             <x-admin.card title="Dokumen Pendaftaran" subtitle="Berkas disimpan privat dan hanya dapat diakses petugas berwenang." :padding="false">
                 @php
                     $visibleDocuments = $application->status === \App\Enums\ApplicationStatus::Draft
@@ -211,18 +259,31 @@
                                                 <span class="block text-[11px] text-slate-400">{{ number_format($document->size_kb / 1024, 2) }} MB</span>
                                             @endif
                                         </td>
-                                        <td class="adm-td"><x-admin.badge :tone="$document->status->tone()" dot>{{ $document->status->label() }}</x-admin.badge></td>
+                                        <td class="adm-td">
+                                            <x-admin.badge :tone="$document->status->tone()" dot>{{ $document->status->label() }}</x-admin.badge>
+                                            @if ($document->status === \App\Enums\DocumentStatus::Pending && $versions->contains('status', \App\Enums\DocumentStatus::Rejected))
+                                                <p class="mt-1 text-[11px] font-medium text-amber-600">Menunggu pemeriksaan ulang</p>
+                                            @endif
+                                        </td>
                                         <td class="adm-td max-w-[180px] text-xs text-slate-500">{{ $document->notes ?? '—' }}</td>
                                         <td class="adm-td text-right">
-                                            @if ($document->hasFile() && $canVerifyDocuments)
-                                                <a href="{{ route('files.document', $document) }}" target="_blank" rel="noopener" class="adm-btn-secondary adm-btn-sm">
-                                                    <x-admin.icon name="eye" class="h-3.5 w-3.5" /> Lihat
-                                                </a>
-                                            @elseif ($document->hasFile())
-                                                <span class="text-xs text-slate-400">Terunggah</span>
-                                            @else
-                                                <span class="text-xs text-slate-400">Belum ada</span>
-                                            @endif
+                                            <div class="flex flex-wrap items-center justify-end gap-1.5">
+                                                @if ($document->hasFile() && $canVerifyDocuments)
+                                                    <a href="{{ route('files.document', $document) }}" target="_blank" rel="noopener" class="adm-btn-secondary adm-btn-sm">
+                                                        <x-admin.icon name="eye" class="h-3.5 w-3.5" /> Lihat
+                                                    </a>
+                                                @elseif ($document->hasFile())
+                                                    <span class="text-xs text-slate-400">Terunggah</span>
+                                                @else
+                                                    <span class="text-xs text-slate-400">Belum ada</span>
+                                                @endif
+                                                @if ($document->status === \App\Enums\DocumentStatus::Pending && auth()->user()->can('verify', $document))
+                                                    <button type="button" wire:click="openDocumentReview({{ $document->id }}, 'approved')" class="adm-btn-primary adm-btn-sm">Setujui</button>
+                                                    @can('documents.reject')
+                                                        <button type="button" wire:click="openDocumentReview({{ $document->id }}, 'rejected')" class="adm-btn-danger-soft adm-btn-sm">Tolak</button>
+                                                    @endcan
+                                                @endif
+                                            </div>
                                         </td>
                                     </tr>
                                 @endforeach
@@ -237,8 +298,10 @@
                 @endif
             </x-admin.card>
 
-            <div class="grid gap-6 md:grid-cols-2">
-                <x-admin.card title="Pembayaran">
+        @endif
+
+        @if ($activeTab === 'pembayaran')
+            <x-admin.card title="Pembayaran">
                     @if ($application->payment)
                         <dl class="space-y-2 text-sm">
                             <div class="flex justify-between gap-3"><dt class="text-slate-500">Invoice</dt><dd class="font-mono text-xs font-semibold">{{ $application->payment->invoice_number }}</dd></div>
@@ -290,6 +353,12 @@
 
                         @if ($canVerifyPayments)
                             <div class="mt-4 flex flex-wrap gap-2">
+                                @if ($application->payment->status === \App\Enums\PaymentStatus::Pending && auth()->user()->can('verify', $application->payment))
+                                    <button type="button" wire:click="openPaymentReview('verified')" class="adm-btn-primary adm-btn-sm">Verifikasi</button>
+                                    @can('payments.reject')
+                                        <button type="button" wire:click="openPaymentReview('rejected')" class="adm-btn-danger-soft adm-btn-sm">Tolak</button>
+                                    @endcan
+                                @endif
                                 @if ($application->payment->hasProof())
                                     <a href="{{ route('files.payment', $application->payment) }}" target="_blank" rel="noopener" class="adm-btn-secondary adm-btn-sm">Lihat bukti</a>
                                 @endif
@@ -338,83 +407,87 @@
                     @endif
                 </x-admin.card>
 
-                <x-admin.card title="Hasil Seleksi">
-                    @if ($application->selection)
-                        <dl class="space-y-2 text-sm">
-                            <div class="flex justify-between gap-3"><dt class="text-slate-500">Status</dt><dd><x-admin.badge :tone="$application->selection->status->tone()" dot>{{ $application->selection->status->label() }}</x-admin.badge></dd></div>
-                            <div class="flex justify-between gap-3"><dt class="text-slate-500">Nilai tulis</dt><dd>{{ $application->selection->written_score ?? '-' }}</dd></div>
-                            <div class="flex justify-between gap-3"><dt class="text-slate-500">Nilai wawancara</dt><dd>{{ $application->selection->interview_score ?? '-' }}</dd></div>
-                            <div class="flex justify-between gap-3"><dt class="text-slate-500">Nilai akhir</dt><dd class="font-bold">{{ $application->selection->final_score ?? '-' }}</dd></div>
-                            <div class="flex justify-between gap-3"><dt class="text-slate-500">Diumumkan</dt><dd>{{ $application->selection->announced_at?->translatedFormat('d M Y H:i') ?? 'Belum' }}</dd></div>
-                        </dl>
-                        @if ($application->selection->decision_notes)
-                            <p class="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">{{ $application->selection->decision_notes }}</p>
-                        @endif
-                    @else
-                        <p class="text-sm text-slate-500">Keputusan seleksi belum ditetapkan.</p>
-                    @endif
-                </x-admin.card>
-            </div>
+        @endif
 
-            <x-admin.card title="Riwayat Status" :padding="false">
-                @if ($application->statusHistories->isEmpty())
-                    <p class="px-5 py-6 text-sm text-slate-500">Belum ada riwayat status.</p>
+        @if ($activeTab === 'riwayat')
+            <x-admin.card title="Riwayat Aktivitas" subtitle="Seluruh perubahan status, pemeriksaan, dan koreksi data dalam satu linimasa." :padding="false">
+                @if ($timeline->isEmpty())
+                    <p class="px-5 py-6 text-sm text-slate-500">Belum ada riwayat untuk pendaftar ini.</p>
                 @else
                     <ol class="divide-y divide-slate-100">
-                        @foreach ($application->statusHistories as $history)
+                        @foreach ($timeline as $item)
                             <li class="flex gap-3 px-5 py-4">
                                 <span class="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-unmaris-blue"></span>
                                 <div class="min-w-0">
-                                    <p class="text-sm font-semibold text-slate-800">{{ $history->stage->label() }}: {{ ucfirst(str_replace('_', ' ', $history->to_status)) }}</p>
-                                    @if ($history->notes)<p class="mt-0.5 text-xs text-slate-600">{{ $history->notes }}</p>@endif
-                                    <p class="mt-0.5 text-[11px] text-slate-400">{{ $history->actor?->name ?? 'Sistem' }} · {{ $history->created_at?->translatedFormat('d M Y H:i') }}</p>
+                                    <p class="text-sm font-semibold text-slate-800">{{ $item['title'] }}</p>
+                                    @if ($item['detail'])<p class="mt-0.5 text-xs text-slate-600">{{ $item['detail'] }}</p>@endif
+                                    <p class="mt-0.5 text-[11px] text-slate-400">{{ $item['actor'] }} · {{ $item['at']?->translatedFormat('d M Y H:i') }}</p>
                                 </div>
                             </li>
                         @endforeach
                     </ol>
                 @endif
             </x-admin.card>
-            <x-admin.card title="Riwayat Koreksi Data" :padding="false">
-                @if ($application->dataCorrections->isEmpty())
-                    <p class="px-5 py-6 text-sm text-slate-500">Belum ada koreksi data resmi.</p>
-                @else
-                    <ol class="divide-y divide-slate-100">
-                        @foreach ($application->dataCorrections as $correction)
-                            <li class="px-5 py-4" wire:key="correction-{{ $correction->id }}">
-                                <p class="text-sm font-semibold text-slate-800">Koreksi {{ $correctionSectionLabels[$correction->section] ?? ucfirst($correction->section) }}</p>
-                                <p class="mt-0.5 text-xs text-slate-600">{{ $correction->reason }}</p>
-                                <p class="mt-0.5 text-[11px] text-slate-400">{{ $correction->actor?->name ?? 'Sistem' }} · {{ $correction->created_at?->translatedFormat('d M Y H:i') }}</p>
-                            </li>
-                        @endforeach
-                    </ol>
-                @endif
-            </x-admin.card>
+        @endif
         </div>
 
         <div class="space-y-6">
-            <x-admin.card title="Progres Pendaftaran" subtitle="Status seluruh tahapan.">
-                <ol class="space-y-3">
-                    @foreach ($progress as $item)
-                        <li class="flex items-start gap-3">
-                            <span @class([
-                                'mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full',
-                                'bg-emerald-100 text-emerald-700' => $item['state'] === 'done',
-                                'bg-amber-100 text-amber-700' => $item['state'] === 'action',
-                                'bg-slate-100 text-slate-400' => $item['state'] === 'pending',
-                            ])>
-                                @if ($item['state'] === 'done')
-                                    <x-admin.icon name="check" class="h-3.5 w-3.5" />
-                                @else
-                                    <span class="h-1.5 w-1.5 rounded-full bg-current"></span>
+            <x-admin.card title="Kesiapan Verifikasi" subtitle="Syarat sebelum status berubah menjadi Terverifikasi.">
+                <ul class="space-y-3 text-sm">
+                    <li class="flex items-start gap-2">
+                        <span class="mt-0.5 shrink-0 {{ $verificationReadiness['paymentVerified'] ? 'text-emerald-600' : 'text-amber-600' }}">
+                            <x-admin.icon :name="$verificationReadiness['paymentVerified'] ? 'check-circle' : 'alert'" class="h-4 w-4" />
+                        </span>
+                        <div class="min-w-0">
+                            <p class="font-semibold text-slate-800">Pembayaran pendaftaran</p>
+                            <p class="text-xs text-slate-500">{{ $verificationReadiness['paymentLabel'] }}@if (! $verificationReadiness['paymentVerified']) — belum terverifikasi @endif</p>
+                        </div>
+                    </li>
+                    <li class="flex items-start gap-2">
+                        <span class="mt-0.5 shrink-0 {{ $verificationReadiness['docsApproved'] === $verificationReadiness['docsRequired'] && $verificationReadiness['docsRequired'] > 0 ? 'text-emerald-600' : 'text-amber-600' }}">
+                            <x-admin.icon :name="$verificationReadiness['docsApproved'] === $verificationReadiness['docsRequired'] && $verificationReadiness['docsRequired'] > 0 ? 'check-circle' : 'alert'" class="h-4 w-4" />
+                        </span>
+                        <div class="min-w-0">
+                            <p class="font-semibold text-slate-800">Dokumen wajib disetujui</p>
+                            <p class="text-xs text-slate-500">{{ $verificationReadiness['docsApproved'] }}/{{ $verificationReadiness['docsRequired'] }} dokumen disetujui</p>
+                            @if ($verificationReadiness['blockingDocs'] !== '')
+                                <p class="text-xs font-medium text-red-600">Belum disetujui: {{ $verificationReadiness['blockingDocs'] }}</p>
+                            @endif
+                        </div>
+                    </li>
+                    @php($formComplete = $application->profileComplete() && $application->educationComplete() && $application->familyComplete())
+                    <li class="flex items-start gap-2">
+                        <span class="mt-0.5 shrink-0 {{ $formComplete ? 'text-emerald-600' : 'text-amber-600' }}">
+                            <x-admin.icon :name="$formComplete ? 'check-circle' : 'alert'" class="h-4 w-4" />
+                        </span>
+                        <div class="min-w-0">
+                            <p class="font-semibold text-slate-800">Formulir pendaftaran</p>
+                            <p class="text-xs text-slate-500">{{ $formComplete ? 'Lengkap' : 'Belum lengkap' }}</p>
+                        </div>
+                    </li>
+                </ul>
+                <p class="mt-3 text-xs leading-relaxed text-slate-500">Pembayaran terverifikasi dan seluruh dokumen wajib disetujui diperlukan sebelum pendaftaran dapat berstatus Terverifikasi.</p>
+            </x-admin.card>
+
+            <x-admin.card title="Penugasan" subtitle="Petugas yang sedang bertanggung jawab atas pendaftar ini.">
+                @if ($openAssignments->isEmpty())
+                    <p class="text-sm text-slate-500">Belum ada penugasan terbuka untuk pendaftar ini.</p>
+                @else
+                    <ul class="space-y-3">
+                        @foreach ($openAssignments as $assignment)
+                            <li class="text-sm">
+                                <p class="font-semibold text-slate-800">{{ $assignment->user?->name ?? '—' }}</p>
+                                <p class="text-xs text-slate-500">{{ $assignment->task_type->label() }} · {{ $assignment->status->label() }}</p>
+                                @if ($assignment->due_at)
+                                    <p class="text-xs {{ $assignment->due_at->isPast() ? 'font-semibold text-red-600' : 'text-slate-500' }}">Tenggat {{ $assignment->due_at->translatedFormat('d M Y') }}{{ $assignment->due_at->isPast() ? ' · lewat tenggat' : '' }}</p>
                                 @endif
-                            </span>
-                            <div class="min-w-0">
-                                <p class="text-sm font-semibold text-slate-800">{{ $item['label'] }}</p>
-                                <p class="text-xs text-slate-500">{{ $item['hint'] }}</p>
-                            </div>
-                        </li>
-                    @endforeach
-                </ol>
+                            </li>
+                        @endforeach
+                    </ul>
+                @endif
+                @can('assignments.manage')
+                    <a href="{{ route('admin.assignments', ['search' => $application->registration_number ?? $application->applicantName()]) }}" class="adm-btn-secondary adm-btn-sm mt-3">Tugaskan Petugas</a>
+                @endcan
             </x-admin.card>
 
             <x-admin.card title="Tindakan">
@@ -451,24 +524,20 @@
                 </div>
             </x-admin.confirm-modal>
 
-            <x-admin.card title="Aktivitas">
-                @if ($application->activityLogs->isEmpty())
-                    <p class="text-xs text-slate-500">Belum ada aktivitas tercatat.</p>
+            <x-admin.card title="Hasil Seleksi">
+                @if ($application->selection)
+                    <dl class="space-y-2 text-sm">
+                        <div class="flex justify-between gap-3"><dt class="text-slate-500">Status</dt><dd><x-admin.badge :tone="$application->selection->status->tone()" dot>{{ $application->selection->status->label() }}</x-admin.badge></dd></div>
+                        <div class="flex justify-between gap-3"><dt class="text-slate-500">Nilai tulis</dt><dd>{{ $application->selection->written_score ?? '-' }}</dd></div>
+                        <div class="flex justify-between gap-3"><dt class="text-slate-500">Nilai wawancara</dt><dd>{{ $application->selection->interview_score ?? '-' }}</dd></div>
+                        <div class="flex justify-between gap-3"><dt class="text-slate-500">Nilai akhir</dt><dd class="font-bold">{{ $application->selection->final_score ?? '-' }}</dd></div>
+                        <div class="flex justify-between gap-3"><dt class="text-slate-500">Diumumkan</dt><dd>{{ $application->selection->announced_at?->translatedFormat('d M Y H:i') ?? 'Belum' }}</dd></div>
+                    </dl>
+                    @if ($application->selection->decision_notes)
+                        <p class="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">{{ $application->selection->decision_notes }}</p>
+                    @endif
                 @else
-                    <ul class="space-y-3">
-                        @foreach ($application->activityLogs->take(10) as $log)
-                            <li>
-                                <p class="text-xs font-semibold text-slate-700">{{ $log->description ?: $log->action }}</p>
-                                @if ($log->action === 'selection.corrected' && isset($log->metadata['before'], $log->metadata['after']))
-                                    <p class="mt-0.5 text-[11px] text-slate-500">
-                                        Keputusan: {{ $log->metadata['before']['status'] ?? '-' }} &rarr; {{ $log->metadata['after']['status'] ?? '-' }}
-                                        &middot; Nilai akhir: {{ $log->metadata['before']['final_score'] ?? '-' }} &rarr; {{ $log->metadata['after']['final_score'] ?? '-' }}
-                                    </p>
-                                @endif
-                                <p class="text-[11px] text-slate-400">{{ $log->user?->name ?? 'Sistem' }} · {{ $log->created_at?->translatedFormat('d M Y H:i') }}</p>
-                            </li>
-                        @endforeach
-                    </ul>
+                    <p class="text-sm text-slate-500">Keputusan seleksi belum ditetapkan.</p>
                 @endif
             </x-admin.card>
         </div>
@@ -548,4 +617,43 @@
             </div>
         </div>
     @endif
+
+    @php($reviewingDocument = $reviewingDocumentId ? $application->documents->firstWhere('id', $reviewingDocumentId) : null)
+    <x-admin.confirm-modal
+        :show="$reviewingDocumentId !== null"
+        :title="$reviewDecision === 'rejected' ? 'Tolak Dokumen' : 'Setujui Dokumen'"
+        :identity="($reviewingDocument?->requirement?->name ?? 'Dokumen').' · '.$application->applicantName()"
+        :consequence="$reviewDecision === 'rejected'
+            ? 'Dokumen dinyatakan ditolak dan pendaftar diminta mengunggah pengganti. Pendaftaran dapat kembali berstatus Perlu Perbaikan.'
+            : 'Dokumen dinyatakan diterima dan ikut memenuhi syarat verifikasi pendaftaran.'"
+        :confirm-label="$reviewDecision === 'rejected' ? 'Tolak Dokumen' : 'Setujui Dokumen'"
+        confirm-action="confirmDocumentReview"
+        close-action="closeDocumentReview"
+        error-key="documentReview"
+        :confirm-class="$reviewDecision === 'rejected' ? 'adm-btn-danger' : 'adm-btn-primary'">
+        <div>
+            <label class="adm-label" for="workspace-review-notes">{{ $reviewDecision === 'rejected' ? 'Alasan Penolakan' : 'Catatan (opsional)' }}</label>
+            <textarea id="workspace-review-notes" wire:model="reviewNotes" rows="3" class="adm-textarea" placeholder="{{ $reviewDecision === 'rejected' ? 'Jelaskan bagian yang perlu diperbaiki...' : 'Catatan untuk pendaftar...' }}"></textarea>
+            @error('reviewNotes') <span class="adm-error">{{ $message }}</span> @enderror
+        </div>
+    </x-admin.confirm-modal>
+
+    <x-admin.confirm-modal
+        :show="$showingPaymentReview"
+        :title="$paymentReviewDecision === 'rejected' ? 'Tolak Pembayaran' : 'Verifikasi Pembayaran'"
+        :identity="$application->payment?->invoice_number.' · Rp '.number_format((float) ($application->payment?->amount ?? 0), 0, ',', '.')"
+        :consequence="$paymentReviewDecision === 'rejected'
+            ? 'Bukti pembayaran dinyatakan ditolak dan pendaftar diminta mengunggah ulang. Pendaftaran dapat kembali berstatus Perlu Perbaikan.'
+            : 'Pembayaran dinyatakan lunas terverifikasi dan kuitansi resmi diterbitkan.'"
+        :confirm-label="$paymentReviewDecision === 'rejected' ? 'Tolak Pembayaran' : 'Verifikasi Pembayaran'"
+        confirm-action="confirmPaymentReview"
+        close-action="closePaymentReview"
+        error-key="paymentReview"
+        :confirm-class="$paymentReviewDecision === 'rejected' ? 'adm-btn-danger' : 'adm-btn-primary'">
+        <div>
+            <label class="adm-label" for="workspace-payment-notes">{{ $paymentReviewDecision === 'rejected' ? 'Alasan Penolakan' : 'Catatan (opsional)' }}</label>
+            <textarea id="workspace-payment-notes" wire:model="paymentReviewNotes" rows="3" class="adm-textarea" placeholder="{{ $paymentReviewDecision === 'rejected' ? 'Contoh: nominal tidak sesuai atau bukti tidak terbaca...' : 'Catatan internal verifikasi...' }}"></textarea>
+            @error('paymentReviewNotes') <span class="adm-error">{{ $message }}</span> @enderror
+        </div>
+    </x-admin.confirm-modal>
 </div>

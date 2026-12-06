@@ -3,6 +3,7 @@
 namespace App\Livewire\Admin\Documents;
 
 use App\Enums\ApplicationStatus;
+use App\Enums\AssignmentStatus;
 use App\Enums\DocumentStatus;
 use App\Models\ApplicationDocument;
 use App\Models\DocumentRequirement;
@@ -133,6 +134,9 @@ class VerificationQueue extends Component
                 ->where('status', '!=', ApplicationStatus::Draft->value))
             ->with(['application.user', 'application.firstChoice', 'requirement', 'verifier'])
             ->whereNotNull('file_path')
+            ->with(['application.staffAssignments' => fn ($query) => $query
+                ->whereIn('status', [AssignmentStatus::Assigned->value, AssignmentStatus::InProgress->value])
+                ->with('user')])
             ->where('status', '!=', DocumentStatus::Draft->value)
             ->when($this->status !== '', fn ($query) => $query->where('status', $this->status))
             ->when($this->requirement !== '', fn ($query) => $query->where('document_requirement_id', (int) $this->requirement))
@@ -145,7 +149,8 @@ class VerificationQueue extends Component
                             ->orWhereRaw('LOWER(email) LIKE ?', [$term]));
                 });
             })
-            ->latest('uploaded_at')
+            ->when($this->status === DocumentStatus::Pending->value, fn ($query) => $query->orderBy('uploaded_at')->orderBy('id'))
+            ->when($this->status !== DocumentStatus::Pending->value, fn ($query) => $query->latest('uploaded_at'))
             ->paginate(12);
 
         return view('livewire.admin.documents.verification-queue', [

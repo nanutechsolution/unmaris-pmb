@@ -56,8 +56,19 @@
                                     <p class="text-sm font-semibold text-slate-900">{{ $document->requirement?->name ?? 'Dokumen' }}</p>
                                     <x-admin.badge :tone="$document->status->tone()" dot>{{ $document->status->label() }}</x-admin.badge>
                                 </div>
-                                <p class="mt-0.5 text-xs text-slate-500">{{ $document->application?->user?->name ?? '-' }} · {{ $document->application?->registration_number ?? '-' }}</p>
+                                @if ($document->application)
+                                    <p class="mt-0.5 text-xs text-slate-500"><a href="{{ route('admin.applications.show', $document->application) }}?tab=dokumen" class="font-medium text-slate-700 hover:text-unmaris-blue hover:underline">{{ $document->application->user?->name ?? '-' }} · {{ $document->application->registration_number ?? '-' }}</a></p>
+                                @else
+                                    <p class="mt-0.5 text-xs text-slate-500">- · -</p>
+                                @endif
                                 <p class="text-[11px] text-slate-400">{{ $document->original_name }} · {{ $document->size_kb ? number_format($document->size_kb / 1024, 2).' MB' : '-' }} · {{ $document->uploaded_at?->translatedFormat('d M Y H:i') }}</p>
+                                @php($queueAssignment = $document->application?->staffAssignments->first(fn ($assignment) => $assignment->task_type === \App\Enums\AssignmentTaskType::DocumentVerification))
+                                @if ($queueAssignment)
+                                    <p class="mt-0.5 text-[11px] {{ $queueAssignment->due_at?->isPast() ? 'font-semibold text-red-600' : 'text-slate-400' }}">Penanggung jawab: {{ $queueAssignment->user?->name ?? '-' }}@if ($queueAssignment->due_at) · Tenggat {{ $queueAssignment->due_at->translatedFormat('d M Y') }}@endif</p>
+                                @endif
+                                @if ($document->status === \App\Enums\DocumentStatus::Pending && $document->uploaded_at)
+                                    <p class="mt-0.5 text-[11px] font-medium text-amber-600">Menunggu sejak {{ $document->uploaded_at->translatedFormat('d M Y') }} ({{ $document->uploaded_at->diffForHumans(null, true) }})</p>
+                                @endif
                             </div>
                         </div>
 

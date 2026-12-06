@@ -1,7 +1,6 @@
 <?php
 
 use App\Enums\ApplicationStatus;
-use App\Livewire\Camaba\Wizard;
 use App\Models\AcademicYear;
 use App\Models\AdmissionPath;
 use App\Models\AdmissionPeriod;
@@ -39,7 +38,8 @@ test('admin surfaces render legacy submitted data and null-choice drafts without
 
     $this->get(route('admin.dashboard'))->assertOk();
     $this->get(route('admin.applications.index'))->assertOk();
-    $this->get(route('admin.applications.show', $legacy))
+    $this->get(route('admin.applications.show', $legacy))->assertOk();
+    $this->get(route('admin.applications.show', $legacy).'?tab=formulir')
         ->assertOk()
         ->assertSee($legacy->registration_number)
         ->assertSee($legacy->firstChoice->name);
