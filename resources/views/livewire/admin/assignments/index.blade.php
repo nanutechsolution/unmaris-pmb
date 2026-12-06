@@ -66,10 +66,10 @@
 
                         <div class="flex flex-wrap items-center gap-2">
                             @can('assignments.manage')
-                                <select wire:change="updateStatus({{ $assignment->id }}, $event.target.value)"
-                                        class="adm-select adm-select-sm w-40 text-xs">
+                                <select wire:model="statusDrafts.{{ $assignment->id }}" wire:change="openStatusConfirm({{ $assignment->id }})"
+                                        class="adm-select adm-select-sm w-40 text-xs" aria-label="Ubah status penugasan">
                                     @foreach ($statusOptions as $value => $label)
-                                        <option value="{{ $value }}" @selected($assignment->status->value === $value)>{{ $label }}</option>
+                                        <option value="{{ $value }}">{{ $label }}</option>
                                     @endforeach
                                 </select>
                                 <button type="button" wire:click="edit({{ $assignment->id }})" class="adm-btn-ghost adm-btn-sm">Edit</button>
@@ -137,4 +137,13 @@
             </div>
         </div>
     @endif
+
+    <x-admin.confirm-modal
+        :show="$confirmingAssignmentId !== null"
+        title="Ubah Status Penugasan"
+        :identity="$confirmingOfficerName.' · '.$confirmingTaskLabel.' · '.$confirmingApplicantLabel"
+        :consequence="'Status penugasan akan berubah dari '.$confirmingFromLabel.' menjadi '.$pendingStatusLabel.' dan tercatat pada audit log.'"
+        confirm-label="Simpan Perubahan Status"
+        confirm-action="confirmStatusChange"
+        error-key="action" />
 </div>

@@ -11,6 +11,7 @@ use App\Models\StudyProgram;
 use App\Models\User;
 use App\Models\UserDataScope;
 use App\Support\Audit;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Hash;
@@ -50,6 +51,16 @@ class Index extends Component
     public bool $showDetail = false;
 
     public ?int $detailUserId = null;
+
+    public ?int $confirmingUserId = null;
+
+    public string $confirmKind = '';
+
+    public string $confirmName = '';
+
+    public string $confirmEmail = '';
+
+    public bool $confirmCurrentActive = false;
 
     public function mount(): void
     {
@@ -297,6 +308,60 @@ class Index extends Component
             : 'Akun petugas '.$user->name.' berhasil dibuat.');
 
         $this->closeForm();
+    }
+
+    public function openConfirmToggle(int $id): void
+    {
+        $user = User::query()->findOrFail($id);
+
+        $this->confirmingUserId = $user->id;
+        $this->confirmKind = 'toggle';
+        $this->confirmName = $user->name;
+        $this->confirmEmail = $user->email;
+        $this->confirmCurrentActive = (bool) $user->is_active;
+        $this->resetErrorBag('action');
+    }
+
+    public function openConfirmReset(int $id): void
+    {
+        $user = User::query()->findOrFail($id);
+
+        $this->confirmingUserId = $user->id;
+        $this->confirmKind = 'reset';
+        $this->confirmName = $user->name;
+        $this->confirmEmail = $user->email;
+        $this->confirmCurrentActive = (bool) $user->is_active;
+        $this->resetErrorBag('action');
+    }
+
+    public function closeConfirm(): void
+    {
+        $this->confirmingUserId = null;
+        $this->confirmKind = '';
+        $this->resetErrorBag('action');
+    }
+
+    public function confirmAction(): void
+    {
+        if (! $this->confirmingUserId) {
+            return;
+        }
+
+        try {
+            if ($this->confirmKind === 'reset') {
+                $this->sendResetLink($this->confirmingUserId);
+            } else {
+                $this->toggleActive($this->confirmingUserId);
+            }
+        } catch (AuthorizationException) {
+            $this->addError('action', 'Anda tidak memiliki kewenangan untuk melakukan tindakan ini. Tindakan tidak dijalankan.');
+
+            return;
+        }
+
+        if (! $this->getErrorBag()->has('action')) {
+            $this->closeConfirm();
+        }
     }
 
     public function toggleActive(int $id): void

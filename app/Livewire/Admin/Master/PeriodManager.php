@@ -6,6 +6,7 @@ use App\Models\AcademicYear;
 use App\Models\AdmissionPeriod;
 use App\Models\AdmissionScheduleItem;
 use App\Models\AdmissionWave;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -132,6 +133,47 @@ class PeriodManager extends Component
         session()->flash('status', $this->editingId ? 'Periode penerimaan berhasil diperbarui.' : 'Periode penerimaan berhasil ditambahkan.');
 
         $this->closeForm();
+    }
+
+    public ?int $confirmingToggleId = null;
+
+    public string $confirmingName = '';
+
+    public bool $confirmingActive = false;
+
+    public function openConfirmToggle(int $id): void
+    {
+        $period = AdmissionPeriod::query()->findOrFail($id);
+
+        $this->confirmingToggleId = $period->id;
+        $this->confirmingName = $period->name;
+        $this->confirmingActive = (bool) $period->is_active;
+        $this->resetErrorBag('action');
+    }
+
+    public function closeConfirm(): void
+    {
+        $this->confirmingToggleId = null;
+        $this->resetErrorBag('action');
+    }
+
+    public function confirmToggle(): void
+    {
+        if (! $this->confirmingToggleId) {
+            return;
+        }
+
+        try {
+            $this->toggle($this->confirmingToggleId);
+        } catch (AuthorizationException) {
+            $this->addError('action', 'Anda tidak memiliki kewenangan untuk mengubah periode ini. Tindakan tidak dijalankan.');
+
+            return;
+        }
+
+        if (! $this->getErrorBag()->has('action')) {
+            $this->closeConfirm();
+        }
     }
 
     public function toggle(int $id): void

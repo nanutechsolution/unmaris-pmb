@@ -3,6 +3,8 @@
 namespace App\Livewire\Admin\Applications;
 
 use App\Enums\ApplicationStatus;
+use App\Enums\DocumentStatus;
+use App\Enums\PaymentStatus;
 use App\Livewire\Concerns\ThrottlesActions;
 use App\Models\Application;
 use App\Models\ReferralCategory;
@@ -21,6 +23,8 @@ class Show extends Component
     public Application $application;
 
     public bool $showingCorrection = false;
+
+    public bool $showingVerification = false;
 
     public string $correctionSection = 'profile';
 
@@ -209,6 +213,38 @@ class Show extends Component
         $this->reloadApplication();
     }
 
+    public function openVerification(): void
+    {
+        try {
+            Gate::authorize('verify', $this->application);
+        } catch (\Illuminate\Auth\Access\AuthorizationException) {
+            $this->addError('verification', 'Anda tidak memiliki penugasan untuk memverifikasi pendaftaran ini.');
+
+            return;
+        }
+
+        $this->resetErrorBag('verification');
+        $this->showingVerification = true;
+    }
+
+    public function closeVerification(): void
+    {
+        $this->showingVerification = false;
+    }
+
+    public function confirmVerification(WorkflowService $workflow): void
+    {
+        if (! $this->showingVerification) {
+            return;
+        }
+
+        $this->syncVerification($workflow);
+
+        if ($this->application->status === ApplicationStatus::Verified) {
+            $this->showingVerification = false;
+        }
+    }
+
     public function syncVerification(WorkflowService $workflow): void
     {
         try {
@@ -328,6 +364,7 @@ class Show extends Component
                 ->orderBy('sort_order')->orderBy('name')->get(),
             'canVerifyDocuments' => $user->hasPermission(\App\Enums\Permission::DocumentsVerify),
             'progress' => $this->application->progress(),
+            'verificationReadiness' => $this->verificationReadiness(),
             'correctionSectionLabels' => $this->correctionSectionLabels(),
             'profileFields' => $this->profileFields(),
             'educationFields' => $this->educationFields(),
@@ -338,6 +375,31 @@ class Show extends Component
     private function reloadApplication(): void
     {
         $this->application = $this->application->fresh()->load($this->relations());
+    }
+
+    /**
+     * Readiness summary for the verification confirmation modal, derived
+     * from the same predicate the workflow service uses to verify.
+     *
+     * @return array{ready: bool, paymentLabel: string, paymentVerified: bool, docsApproved: int, docsRequired: int, blockingDocs: string}
+     */
+    private function verificationReadiness(): array
+    {
+        $required = $this->application->requiredDocumentRequirements();
+        $approvedIds = $this->application->documents()
+            ->whereIn('document_requirement_id', $required->pluck('id'))
+            ->where('status', DocumentStatus::Approved->value)
+            ->pluck('document_requirement_id')
+            ->unique();
+
+        return [
+            'ready' => $this->application->readyForVerification(),
+            'paymentLabel' => $this->application->payment?->status?->label() ?? 'Belum ada tagihan',
+            'paymentVerified' => $this->application->payment?->status === PaymentStatus::Verified,
+            'docsApproved' => $approvedIds->count(),
+            'docsRequired' => $required->count(),
+            'blockingDocs' => $required->whereNotIn('id', $approvedIds)->pluck('name')->implode(', '),
+        ];
     }
 
     /** @return array<string, string> */

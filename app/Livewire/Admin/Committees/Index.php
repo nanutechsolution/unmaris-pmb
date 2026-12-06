@@ -12,6 +12,7 @@ use App\Models\CommitteeMember;
 use App\Models\User;
 use App\Services\CommitteeService;
 use App\Support\Audit;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
@@ -49,6 +50,14 @@ class Index extends Component
 
     /** @var array<string, mixed> */
     public array $decreeForm = [];
+
+    public string $confirmKind = '';
+
+    public ?int $confirmingId = null;
+
+    public string $confirmName = '';
+
+    public bool $confirmCurrentState = false;
 
     public function mount(): void
     {
@@ -185,6 +194,64 @@ class Index extends Component
         session()->flash('status', $this->editingId ? 'Kepanitiaan berhasil diperbarui.' : 'Kepanitiaan berhasil dibuat.');
 
         $this->closeCommitteeForm();
+    }
+
+    public function openConfirmToggle(int $id): void
+    {
+        $committee = $this->committeeInCurrentYear($id);
+
+        $this->confirmKind = 'committee';
+        $this->confirmingId = $committee->id;
+        $this->confirmName = $committee->name;
+        $this->confirmCurrentState = (bool) $committee->is_active;
+        $this->resetErrorBag('action');
+    }
+
+    public function openConfirmPublicContact(int $memberId): void
+    {
+        $member = $this->selectedCommittee()->members()->with('user')->find($memberId);
+
+        if (! $member) {
+            $this->addError('action', 'Anggota kepanitiaan tidak ditemukan.');
+
+            return;
+        }
+
+        $this->confirmKind = 'public';
+        $this->confirmingId = $member->id;
+        $this->confirmName = $member->user?->name ?? 'Anggota';
+        $this->confirmCurrentState = (bool) $member->is_public_contact;
+        $this->resetErrorBag('action');
+    }
+
+    public function closeConfirm(): void
+    {
+        $this->confirmKind = '';
+        $this->confirmingId = null;
+        $this->resetErrorBag('action');
+    }
+
+    public function confirmAction(): void
+    {
+        if (! $this->confirmingId) {
+            return;
+        }
+
+        try {
+            if ($this->confirmKind === 'public') {
+                $this->togglePublicContact($this->confirmingId);
+            } else {
+                $this->toggleActive($this->confirmingId);
+            }
+        } catch (AuthorizationException) {
+            $this->addError('action', 'Anda tidak memiliki kewenangan untuk melakukan tindakan ini. Tindakan tidak dijalankan.');
+
+            return;
+        }
+
+        if (! $this->getErrorBag()->has('action')) {
+            $this->closeConfirm();
+        }
     }
 
     public function toggleActive(int $id): void

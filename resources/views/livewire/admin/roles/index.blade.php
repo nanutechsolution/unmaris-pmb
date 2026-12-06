@@ -37,7 +37,7 @@
                                 <button type="button" wire:click="edit({{ $role->id }})" class="adm-btn-ghost adm-btn-sm">Edit</button>
                             @endunless
                             @unless ($role->is_system)
-                                <button type="button" wire:click="toggleActive({{ $role->id }})" class="adm-btn-secondary adm-btn-sm">{{ $role->is_active ? 'Nonaktifkan' : 'Aktifkan' }}</button>
+                                <button type="button" wire:click="openConfirmToggle({{ $role->id }})" class="adm-btn-secondary adm-btn-sm">{{ $role->is_active ? 'Nonaktifkan' : 'Aktifkan' }}</button>
                                 <button type="button" wire:click="delete({{ $role->id }})" wire:confirm="Hapus role ini?" class="adm-btn-ghost adm-btn-sm text-red-600">Hapus</button>
                             @endunless
                         @endcan
@@ -106,4 +106,15 @@
             </div>
         </div>
     @endif
+
+    <x-admin.confirm-modal
+        :show="$confirmingRoleId !== null"
+        :title="$confirmCurrentActive ? 'Nonaktifkan Role' : 'Aktifkan Role'"
+        :identity="$confirmName"
+        :consequence="$confirmCurrentActive
+            ? 'Pengguna dengan role ini tidak lagi memperoleh permission dari role ini selama dinonaktifkan. Penugasan dan riwayat penggunaan role tetap tersimpan.'
+            : 'Role ini dapat kembali diberikan kepada pengguna dan permission di dalamnya akan berlaku lagi.'"
+        :confirm-label="$confirmCurrentActive ? 'Nonaktifkan Role' : 'Aktifkan Role'"
+        confirm-action="confirmToggle"
+        error-key="action" />
 </div>

@@ -10,6 +10,7 @@ use App\Models\ReferralCommission;
 use App\Models\ReferralCommissionRule;
 use App\Models\Referrer;
 use App\Services\CommissionService;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
@@ -64,6 +65,13 @@ class Index extends Component
     public ?int $cancellingId = null;
 
     public string $cancelReason = '';
+
+    // Confirmation modal for approve / mark-ready-to-pay
+    public ?int $confirmingCommissionId = null;
+
+    public string $confirmKind = '';
+
+    public string $confirmIdentity = '';
 
     public function mount(): void
     {
@@ -177,6 +185,53 @@ class Index extends Component
         $rule->forceFill(['is_active' => ! $rule->is_active])->save();
 
         session()->flash('status', 'Aturan komisi diperbarui.');
+    }
+
+    public function openConfirmCommission(int $id, string $kind): void
+    {
+        if (! in_array($kind, ['approve', 'ready'], true)) {
+            return;
+        }
+
+        $commission = ReferralCommission::query()->with('application.user')->findOrFail($id);
+
+        $this->confirmingCommissionId = $commission->id;
+        $this->confirmKind = $kind;
+        $this->confirmIdentity = 'Komisi untuk '.($commission->referrer_name ?? '—')
+            .' — pendaftar '.($commission->application?->user?->name ?? '—')
+            .' · Rp '.number_format((float) $commission->amount, 0, ',', '.');
+        $this->resetErrorBag('commissions');
+    }
+
+    public function closeConfirm(): void
+    {
+        $this->confirmingCommissionId = null;
+        $this->confirmKind = '';
+        $this->confirmIdentity = '';
+        $this->resetErrorBag('commissions');
+    }
+
+    public function confirmCommission(CommissionService $service): void
+    {
+        if (! $this->confirmingCommissionId) {
+            return;
+        }
+
+        try {
+            if ($this->confirmKind === 'ready') {
+                $this->markReady($this->confirmingCommissionId, $service);
+            } else {
+                $this->approve($this->confirmingCommissionId, $service);
+            }
+        } catch (AuthorizationException) {
+            $this->addError('commissions', 'Anda tidak memiliki kewenangan untuk mengubah komisi ini. Tindakan tidak dijalankan.');
+
+            return;
+        }
+
+        if (! $this->getErrorBag()->has('commissions')) {
+            $this->closeConfirm();
+        }
     }
 
     public function approve(int $id, CommissionService $service): void

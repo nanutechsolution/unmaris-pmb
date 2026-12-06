@@ -34,7 +34,7 @@
                             <div class="flex shrink-0 flex-wrap justify-end gap-2">
                                 <button type="button" wire:click="selectPeriod({{ $period->id }})" class="adm-btn-ghost adm-btn-sm">Kelola</button>
                                 <button type="button" wire:click="edit({{ $period->id }})" class="adm-btn-secondary adm-btn-sm">Edit</button>
-                                <button type="button" wire:click="toggle({{ $period->id }})" class="adm-btn-ghost adm-btn-sm">{{ $period->is_active ? 'Nonaktifkan' : 'Aktifkan' }}</button>
+                                <button type="button" wire:click="openConfirmToggle({{ $period->id }})" class="adm-btn-ghost adm-btn-sm">{{ $period->is_active ? 'Nonaktifkan' : 'Aktifkan' }}</button>
                                 <button type="button" wire:click="delete({{ $period->id }})" wire:confirm="Hapus periode ini?" class="adm-btn-danger-soft adm-btn-sm">Hapus</button>
                             </div>
                         </div>
@@ -217,4 +217,15 @@
             </div>
         </div>
     @endif
+
+    <x-admin.confirm-modal
+        :show="$confirmingToggleId !== null"
+        :title="$confirmingActive ? 'Nonaktifkan Periode' : 'Aktifkan Periode'"
+        :identity="$confirmingName"
+        :consequence="$confirmingActive
+            ? 'Periode ini dinonaktifkan dan tidak lagi menjadi periode aktif penerimaan.'
+            : 'Periode ini menjadi satu-satunya periode aktif penerimaan. Periode aktif lain yang ada akan dinonaktifkan.'"
+        :confirm-label="$confirmingActive ? 'Nonaktifkan Periode' : 'Aktifkan Periode'"
+        confirm-action="confirmToggle"
+        error-key="action" />
 </div>

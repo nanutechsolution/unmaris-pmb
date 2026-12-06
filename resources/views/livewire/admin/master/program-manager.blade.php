@@ -53,7 +53,7 @@
                                 <td class="adm-td">
                                     <div class="flex justify-end gap-2">
                                         <button type="button" wire:click="edit({{ $program->id }})" class="adm-btn-secondary adm-btn-sm">Edit</button>
-                                        <button type="button" wire:click="toggle({{ $program->id }})" class="adm-btn-ghost adm-btn-sm">{{ $program->is_active ? 'Nonaktifkan' : 'Aktifkan' }}</button>
+                                        <button type="button" wire:click="openConfirmToggle({{ $program->id }})" class="adm-btn-ghost adm-btn-sm">{{ $program->is_active ? 'Nonaktifkan' : 'Aktifkan' }}</button>
                                         <button type="button" wire:click="delete({{ $program->id }})" wire:confirm="Hapus program studi ini?" class="adm-btn-danger-soft adm-btn-sm">Hapus</button>
                                     </div>
                                 </td>
@@ -129,4 +129,15 @@
             </div>
         </div>
     @endif
+
+    <x-admin.confirm-modal
+        :show="$confirmingToggleId !== null"
+        :title="$confirmingActive ? 'Nonaktifkan Program Studi' : 'Aktifkan Program Studi'"
+        :identity="$confirmingName"
+        :consequence="$confirmingActive
+            ? 'Program studi ini tidak akan dapat dipilih pada jalur mana pun selama dinonaktifkan. Pendaftar yang sudah memilihnya tidak berubah.'
+            : 'Program studi ini dapat kembali dipilih pada jalur penerimaan.'"
+        :confirm-label="$confirmingActive ? 'Nonaktifkan Program Studi' : 'Aktifkan Program Studi'"
+        confirm-action="confirmToggle"
+        error-key="action" />
 </div>

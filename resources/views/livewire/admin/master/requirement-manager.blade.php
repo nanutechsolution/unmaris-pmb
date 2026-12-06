@@ -44,7 +44,7 @@
                                 <td class="adm-td">
                                     <div class="flex justify-end gap-2">
                                         <button type="button" wire:click="edit({{ $requirement->id }})" class="adm-btn-secondary adm-btn-sm">Edit</button>
-                                        <button type="button" wire:click="toggle({{ $requirement->id }})" class="adm-btn-ghost adm-btn-sm">{{ $requirement->is_active ? 'Nonaktifkan' : 'Aktifkan' }}</button>
+                                        <button type="button" wire:click="openConfirmToggle({{ $requirement->id }})" class="adm-btn-ghost adm-btn-sm">{{ $requirement->is_active ? 'Nonaktifkan' : 'Aktifkan' }}</button>
                                         <button type="button" wire:click="delete({{ $requirement->id }})" wire:confirm="Hapus persyaratan ini?" class="adm-btn-danger-soft adm-btn-sm">Hapus</button>
                                     </div>
                                 </td>
@@ -122,4 +122,15 @@
             </div>
         </div>
     @endif
+
+    <x-admin.confirm-modal
+        :show="$confirmingToggleId !== null"
+        :title="$confirmingActive ? 'Nonaktifkan Persyaratan' : 'Aktifkan Persyaratan'"
+        :identity="$confirmingName"
+        :consequence="$confirmingActive
+            ? 'Persyaratan dokumen ini tidak lagi diminta dalam pengajuan selama dinonaktifkan.'
+            : 'Persyaratan dokumen ini kembali diminta dari pendaftar sesuai periode berlakunya.'"
+        :confirm-label="$confirmingActive ? 'Nonaktifkan Persyaratan' : 'Aktifkan Persyaratan'"
+        confirm-action="confirmToggle"
+        error-key="action" />
 </div>

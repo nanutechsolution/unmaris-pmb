@@ -37,7 +37,7 @@
                         @endif
                         <div class="flex flex-wrap gap-2 pt-1">
                             <button type="button" wire:click="edit({{ $method->id }})" class="adm-btn-secondary adm-btn-sm">Edit</button>
-                            <button type="button" wire:click="toggle({{ $method->id }})" class="adm-btn-ghost adm-btn-sm">{{ $method->is_active ? 'Nonaktifkan' : 'Aktifkan' }}</button>
+                            <button type="button" wire:click="openConfirmToggle({{ $method->id }})" class="adm-btn-ghost adm-btn-sm">{{ $method->is_active ? 'Nonaktifkan' : 'Aktifkan' }}</button>
                             <button type="button" wire:click="delete({{ $method->id }})" wire:confirm="Hapus rekening ini?" class="adm-btn-danger-soft adm-btn-sm">Hapus</button>
                         </div>
                     </div>
@@ -96,4 +96,15 @@
             </div>
         </div>
     @endif
+
+    <x-admin.confirm-modal
+        :show="$confirmingToggleId !== null"
+        :title="$confirmingActive ? 'Nonaktifkan Rekening' : 'Aktifkan Rekening'"
+        :identity="$confirmingName"
+        :consequence="$confirmingActive
+            ? 'Rekening ini tidak lagi ditampilkan sebagai tujuan pembayaran selama dinonaktifkan.'
+            : 'Rekening ini dapat kembali dipilih sebagai tujuan pembayaran pendaftar.'"
+        :confirm-label="$confirmingActive ? 'Nonaktifkan Rekening' : 'Aktifkan Rekening'"
+        confirm-action="confirmToggle"
+        error-key="action" />
 </div>

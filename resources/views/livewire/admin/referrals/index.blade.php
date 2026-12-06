@@ -264,9 +264,9 @@
                                 <td class="adm-td">
                                     <div class="flex flex-wrap justify-end gap-1.5">
                                         @if ($commission->status->value === 'pending_approval')
-                                            <button type="button" wire:click="approve({{ $commission->id }})" class="adm-btn-primary adm-btn-sm">Setujui</button>
+                                            <button type="button" wire:click="openConfirmCommission({{ $commission->id }}, 'approve')" class="adm-btn-primary adm-btn-sm">Setujui</button>
                                         @elseif ($commission->status->value === 'approved')
-                                            <button type="button" wire:click="markReady({{ $commission->id }})" class="adm-btn-secondary adm-btn-sm">Siap Dibayarkan</button>
+                                            <button type="button" wire:click="openConfirmCommission({{ $commission->id }}, 'ready')" class="adm-btn-secondary adm-btn-sm">Siap Dibayarkan</button>
                                         @endif
                                         @if (! in_array($commission->status->value, ['paid', 'cancelled']) && ! in_array($allocState, ['reserved', 'reversing']))
                                             <button type="button" wire:click="startCancel({{ $commission->id }})" class="adm-btn-danger-soft adm-btn-sm">Batalkan</button>
@@ -304,9 +304,9 @@
                         <p class="mt-0.5 text-[11px] font-medium text-slate-500">{{ $payLabel }}@if ($alloc?->is_anomalous) &middot; <span class="font-bold text-red-600">Anomali</span>@endif</p>
                         <div class="mt-2 flex flex-wrap gap-1.5">
                             @if ($commission->status->value === 'pending_approval')
-                                <button type="button" wire:click="approve({{ $commission->id }})" class="adm-btn-primary adm-btn-sm">Setujui</button>
+                                <button type="button" wire:click="openConfirmCommission({{ $commission->id }}, 'approve')" class="adm-btn-primary adm-btn-sm">Setujui</button>
                             @elseif ($commission->status->value === 'approved')
-                                <button type="button" wire:click="markReady({{ $commission->id }})" class="adm-btn-secondary adm-btn-sm">Siap Dibayarkan</button>
+                                <button type="button" wire:click="openConfirmCommission({{ $commission->id }}, 'ready')" class="adm-btn-secondary adm-btn-sm">Siap Dibayarkan</button>
                             @endif
                             @if (! in_array($commission->status->value, ['paid', 'cancelled']) && ! in_array($allocState, ['reserved', 'reversing']))
                                 <button type="button" wire:click="startCancel({{ $commission->id }})" class="adm-btn-danger-soft adm-btn-sm">Batalkan</button>
@@ -321,4 +321,15 @@
             </div>
         @endif
     </x-admin.card>
+
+    <x-admin.confirm-modal
+        :show="$confirmingCommissionId !== null"
+        :title="$confirmKind === 'ready' ? 'Tandai Siap Dibayarkan' : 'Setujui Komisi'"
+        :identity="$confirmIdentity"
+        :consequence="$confirmKind === 'ready'
+            ? 'Status komisi akan berubah menjadi Siap Dibayarkan sehingga dapat dimasukkan ke batch pembayaran. Tindakan ini tidak membayar komisi.'
+            : 'Status komisi akan berubah dari Menunggu Persetujuan menjadi Disetujui. Komisi tetap belum dibayarkan dan baru dapat dimasukkan ke batch pembayaran setelah ditandai siap dibayarkan.'"
+        :confirm-label="$confirmKind === 'ready' ? 'Tandai Siap Dibayarkan' : 'Setujui Komisi'"
+        confirm-action="confirmCommission"
+        error-key="commissions" />
 </div>

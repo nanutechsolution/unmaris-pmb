@@ -4,6 +4,7 @@ namespace App\Livewire\Admin\Master;
 
 use App\Models\AdmissionPeriod;
 use App\Models\DocumentRequirement;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
@@ -84,6 +85,47 @@ class RequirementManager extends Component
         session()->flash('status', $this->editingId ? 'Persyaratan dokumen berhasil diperbarui.' : 'Persyaratan dokumen berhasil ditambahkan.');
 
         $this->closeForm();
+    }
+
+    public ?int $confirmingToggleId = null;
+
+    public string $confirmingName = '';
+
+    public bool $confirmingActive = false;
+
+    public function openConfirmToggle(int $id): void
+    {
+        $requirement = \App\Models\DocumentRequirement::query()->findOrFail($id);
+
+        $this->confirmingToggleId = $requirement->id;
+        $this->confirmingName = $requirement->name;
+        $this->confirmingActive = (bool) $requirement->is_active;
+        $this->resetErrorBag('action');
+    }
+
+    public function closeConfirm(): void
+    {
+        $this->confirmingToggleId = null;
+        $this->resetErrorBag('action');
+    }
+
+    public function confirmToggle(): void
+    {
+        if (! $this->confirmingToggleId) {
+            return;
+        }
+
+        try {
+            $this->toggle($this->confirmingToggleId);
+        } catch (AuthorizationException) {
+            $this->addError('action', 'Anda tidak memiliki kewenangan untuk mengubah persyaratan ini. Tindakan tidak dijalankan.');
+
+            return;
+        }
+
+        if (! $this->getErrorBag()->has('action')) {
+            $this->closeConfirm();
+        }
     }
 
     public function toggle(int $id): void

@@ -77,7 +77,7 @@
                                     <button type="button" wire:click="selectCommittee({{ $committee->id }})" class="adm-btn-ghost adm-btn-sm">Kelola</button>
                                     @if (! $committee->isArchived())
                                         <button type="button" wire:click="edit({{ $committee->id }})" class="adm-btn-secondary adm-btn-sm">Edit</button>
-                                        <button type="button" wire:click="toggleActive({{ $committee->id }})" class="adm-btn-ghost adm-btn-sm">{{ $committee->is_active ? 'Nonaktifkan' : 'Aktifkan' }}</button>
+                                        <button type="button" wire:click="openConfirmToggle({{ $committee->id }})" class="adm-btn-ghost adm-btn-sm">{{ $committee->is_active ? 'Nonaktifkan' : 'Aktifkan' }}</button>
                                         <button type="button" wire:click="archive({{ $committee->id }})" wire:confirm="Arsipkan kepanitiaan ini? Data dan riwayat tetap tersimpan." class="adm-btn-secondary adm-btn-sm">Arsipkan</button>
                                     @else
                                         <button type="button" wire:click="unarchive({{ $committee->id }})" wire:confirm="Batalkan arsip kepanitiaan ini? Status akan kembali menjadi draft." class="adm-btn-secondary adm-btn-sm">Buka Arsip</button>
@@ -164,7 +164,7 @@
                                             </select>
                                             @if ($member->isActive() && ! $selectedCommittee->isArchived())
                                                 <button type="button"
-                                                        wire:click="togglePublicContact({{ $member->id }})"
+                                                        wire:click="openConfirmPublicContact({{ $member->id }})"
                                                         class="{{ $member->is_public_contact ? 'adm-btn-primary' : 'adm-btn-secondary' }} adm-btn-sm"
                                                         title="{{ $member->is_public_contact ? 'Sembunyikan dari halaman kontak publik' : 'Tampilkan di halaman kontak publik' }}">
                                                     {{ $member->is_public_contact ? 'Kontak Publik' : 'Jadikan Kontak Publik' }}
@@ -454,4 +454,25 @@
             </div>
         </div>
     @endif
+
+    <x-admin.confirm-modal
+        :show="$confirmingId !== null"
+        :title="$confirmKind === 'public'
+            ? ($confirmCurrentState ? 'Sembunyikan dari Kontak Publik' : 'Tampilkan sebagai Kontak Publik')
+            : ($confirmCurrentState ? 'Nonaktifkan Kepanitiaan' : 'Aktifkan Kepanitiaan')"
+        :identity="$confirmKind === 'public'
+            ? $confirmName.' — kepanitiaan terpilih'
+            : $confirmName"
+        :consequence="$confirmKind === 'public'
+            ? ($confirmCurrentState
+                ? 'Informasi kontak anggota ini tidak lagi tampil pada halaman kontak publik.'
+                : 'Nama dan informasi kontak anggota ini akan tampil pada halaman kontak publik.')
+            : ($confirmCurrentState
+                ? 'Kepanitiaan ini akan dinonaktifkan. Riwayat anggota tetap tersimpan.'
+                : 'Kepanitiaan ini akan kembali aktif dan dapat dipilih untuk penugasan.')"
+        :confirm-label="$confirmKind === 'public'
+            ? ($confirmCurrentState ? 'Sembunyikan dari Kontak Publik' : 'Tampilkan sebagai Kontak Publik')
+            : ($confirmCurrentState ? 'Nonaktifkan Kepanitiaan' : 'Aktifkan Kepanitiaan')"
+        confirm-action="confirmAction"
+        error-key="action" />
 </div>

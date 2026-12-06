@@ -10,6 +10,7 @@ use App\Livewire\Concerns\ThrottlesActions;
 use App\Models\Application;
 use App\Models\StudyProgram;
 use App\Services\SelectionService;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Url;
@@ -54,6 +55,22 @@ class Index extends Component
     public bool $assessCanWritten = false;
 
     public bool $assessCanInterview = false;
+
+    public ?int $announcingId = null;
+
+    public string $announceIdentity = '';
+
+    public string $announcePeriodLabel = '';
+
+    public string $announceWaveLabel = '';
+
+    public string $announceDecisionLabel = '';
+
+    public string $announceProgramLabel = '';
+
+    public int $announcePassedCount = 0;
+
+    public int $announceFailedCount = 0;
 
     public function mount(): void
     {
@@ -219,6 +236,61 @@ class Index extends Component
         }
 
         $this->closeAssess();
+    }
+
+    public function openAnnounce(int $applicationId): void
+    {
+        $application = Application::query()
+            ->with(['user', 'selection', 'admissionPeriod', 'admissionWave', 'acceptedProgram'])
+            ->findOrFail($applicationId);
+
+        try {
+            Gate::authorize('manageSelection', $application);
+        } catch (AuthorizationException) {
+            $this->addError('announce', 'Anda tidak memiliki kewenangan untuk mengumumkan hasil seleksi pendaftar ini.');
+
+            return;
+        }
+
+        $pending = \App\Models\SelectionResult::query()
+            ->whereIn('status', [SelectionStatus::Passed->value, SelectionStatus::Failed->value])
+            ->whereNull('announced_at')
+            ->whereHas('application', fn ($query) => $query->visibleTo(auth()->user()));
+
+        $this->announcingId = $application->id;
+        $this->announceIdentity = ($application->user?->name ?? '—').' · '.($application->registration_number ?? '—');
+        $this->announcePeriodLabel = $application->admissionPeriod?->name ?? '—';
+        $this->announceWaveLabel = $application->admissionWave?->name ?? 'Tidak memilih gelombang';
+        $this->announceDecisionLabel = $application->selection?->status?->label() ?? '—';
+        $this->announceProgramLabel = $application->acceptedProgram?->name ?? '';
+        $this->announcePassedCount = (clone $pending)->where('status', SelectionStatus::Passed->value)->count();
+        $this->announceFailedCount = (clone $pending)->where('status', SelectionStatus::Failed->value)->count();
+        $this->resetErrorBag('announce');
+    }
+
+    public function closeAnnounce(): void
+    {
+        $this->announcingId = null;
+        $this->resetErrorBag('announce');
+    }
+
+    public function confirmAnnounce(SelectionService $service): void
+    {
+        if (! $this->announcingId) {
+            return;
+        }
+
+        try {
+            $this->announce($this->announcingId, $service);
+        } catch (AuthorizationException) {
+            $this->addError('announce', 'Anda tidak memiliki kewenangan untuk mengumumkan hasil seleksi ini. Tindakan tidak dijalankan.');
+
+            return;
+        }
+
+        if (! $this->getErrorBag()->has('announce')) {
+            $this->closeAnnounce();
+        }
     }
 
     public function announce(int $applicationId, SelectionService $service): void

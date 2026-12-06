@@ -3,6 +3,7 @@
 namespace App\Livewire\Admin\Master;
 
 use App\Models\StudyProgram;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
@@ -84,6 +85,47 @@ class ProgramManager extends Component
         session()->flash('status', $this->editingId ? 'Program studi berhasil diperbarui.' : 'Program studi berhasil ditambahkan.');
 
         $this->closeForm();
+    }
+
+    public ?int $confirmingToggleId = null;
+
+    public string $confirmingName = '';
+
+    public bool $confirmingActive = false;
+
+    public function openConfirmToggle(int $id): void
+    {
+        $program = \App\Models\StudyProgram::query()->findOrFail($id);
+
+        $this->confirmingToggleId = $program->id;
+        $this->confirmingName = $program->name;
+        $this->confirmingActive = (bool) $program->is_active;
+        $this->resetErrorBag('action');
+    }
+
+    public function closeConfirm(): void
+    {
+        $this->confirmingToggleId = null;
+        $this->resetErrorBag('action');
+    }
+
+    public function confirmToggle(): void
+    {
+        if (! $this->confirmingToggleId) {
+            return;
+        }
+
+        try {
+            $this->toggle($this->confirmingToggleId);
+        } catch (AuthorizationException) {
+            $this->addError('action', 'Anda tidak memiliki kewenangan untuk mengubah program studi ini. Tindakan tidak dijalankan.');
+
+            return;
+        }
+
+        if (! $this->getErrorBag()->has('action')) {
+            $this->closeConfirm();
+        }
     }
 
     public function toggle(int $id): void

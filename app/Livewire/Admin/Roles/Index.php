@@ -6,6 +6,7 @@ use App\Models\Permission as PermissionModel;
 use App\Models\Role as RoleModel;
 use App\Support\AccessCatalog;
 use App\Support\Audit;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
@@ -20,6 +21,12 @@ class Index extends Component
 
     /** @var array<string, mixed> */
     public array $form = [];
+
+    public ?int $confirmingRoleId = null;
+
+    public string $confirmName = '';
+
+    public bool $confirmCurrentActive = false;
 
     public function mount(): void
     {
@@ -121,6 +128,41 @@ class Index extends Component
     {
         $this->showForm = false;
         $this->resetForm();
+    }
+
+    public function openConfirmToggle(int $id): void
+    {
+        $role = RoleModel::query()->findOrFail($id);
+
+        $this->confirmingRoleId = $role->id;
+        $this->confirmName = $role->label ?: $role->name;
+        $this->confirmCurrentActive = (bool) $role->is_active;
+        $this->resetErrorBag('action');
+    }
+
+    public function closeConfirm(): void
+    {
+        $this->confirmingRoleId = null;
+        $this->resetErrorBag('action');
+    }
+
+    public function confirmToggle(): void
+    {
+        if (! $this->confirmingRoleId) {
+            return;
+        }
+
+        try {
+            $this->toggleActive($this->confirmingRoleId);
+        } catch (AuthorizationException) {
+            $this->addError('action', 'Anda tidak memiliki kewenangan untuk mengubah role ini. Tindakan tidak dijalankan.');
+
+            return;
+        }
+
+        if (! $this->getErrorBag()->has('action')) {
+            $this->closeConfirm();
+        }
     }
 
     public function toggleActive(int $id): void

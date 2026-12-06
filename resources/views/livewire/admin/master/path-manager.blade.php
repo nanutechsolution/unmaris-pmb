@@ -30,7 +30,7 @@
                             </div>
                             <div class="flex shrink-0 flex-wrap justify-end gap-2">
                                 <button type="button" wire:click="edit({{ $path->id }})" class="adm-btn-secondary adm-btn-sm">Edit</button>
-                                <button type="button" wire:click="toggle({{ $path->id }})" class="adm-btn-ghost adm-btn-sm">{{ $path->is_active ? 'Nonaktifkan' : 'Aktifkan' }}</button>
+                                <button type="button" wire:click="openConfirmToggle({{ $path->id }})" class="adm-btn-ghost adm-btn-sm">{{ $path->is_active ? 'Nonaktifkan' : 'Aktifkan' }}</button>
                                 <button type="button" wire:click="delete({{ $path->id }})" wire:confirm="Hapus jalur ini?" class="adm-btn-danger-soft adm-btn-sm">Hapus</button>
                             </div>
                         </div>
@@ -152,4 +152,15 @@
             </div>
         </div>
     @endif
+
+    <x-admin.confirm-modal
+        :show="$confirmingToggleId !== null"
+        :title="$confirmingActive ? 'Nonaktifkan Jalur' : 'Aktifkan Jalur'"
+        :identity="$confirmingName"
+        :consequence="$confirmingActive
+            ? 'Jalur ini tidak akan ditawarkan kepada calon mahasiswa selama dinonaktifkan.'
+            : 'Jalur ini dapat kembali dipilih calon mahasiswa pada halaman mulai pendaftaran.'"
+        :confirm-label="$confirmingActive ? 'Nonaktifkan Jalur' : 'Aktifkan Jalur'"
+        confirm-action="confirmToggle"
+        error-key="action" />
 </div>

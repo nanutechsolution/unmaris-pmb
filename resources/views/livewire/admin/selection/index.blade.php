@@ -74,7 +74,7 @@
                                 </button>
                             @endcan
                             @if ($canPublish && $selection && $selection->status->value !== 'pending' && ! $selection->announced_at)
-                                <button type="button" wire:click="announce({{ $application->id }})" wire:loading.attr="disabled" class="adm-btn-primary adm-btn-sm">
+                                <button type="button" wire:click="openAnnounce({{ $application->id }})" wire:loading.attr="disabled" class="adm-btn-primary adm-btn-sm">
                                     Umumkan
                                 </button>
                             @endif
@@ -192,4 +192,18 @@
             </div>
         </div>
     @endif
+
+    <x-admin.confirm-modal
+        :show="$announcingId !== null"
+        title="Publikasikan Hasil Seleksi"
+        :identity="$announceIdentity"
+        consequence="Hasil untuk pendaftar ini akan langsung terlihat oleh camaba setelah publikasi, dan camaba akan menerima notifikasi pengumuman sesuai mekanisme yang berlaku."
+        confirm-label="Publikasikan Hasil Seleksi"
+        confirm-action="confirmAnnounce"
+        close-action="closeAnnounce"
+        error-key="announce">
+        <p class="text-xs text-slate-600">Periode: {{ $announcePeriodLabel }} · Gelombang: {{ $announceWaveLabel }}</p>
+        <p class="text-xs text-slate-600">Keputusan: {{ $announceDecisionLabel }}@if ($announceProgramLabel) · Program diterima: {{ $announceProgramLabel }}@endif</p>
+        <p class="text-xs text-slate-600">Keputusan lain dalam cakupan Anda yang sudah ditetapkan tetapi belum diumumkan: {{ $announcePassedCount + $announceFailedCount }} peserta (Lulus: {{ $announcePassedCount }}, Belum lulus: {{ $announceFailedCount }}).</p>
+    </x-admin.confirm-modal>
 </div>

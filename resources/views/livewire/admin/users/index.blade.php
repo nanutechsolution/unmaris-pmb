@@ -102,12 +102,12 @@
                             @endunless
 
                             @can('users.update')
-                                <button type="button" wire:click="sendResetLink({{ $user->id }})" class="adm-btn-ghost adm-btn-sm">Reset Sandi</button>
+                                <button type="button" wire:click="openConfirmReset({{ $user->id }})" class="adm-btn-ghost adm-btn-sm">Reset Sandi</button>
                             @endcan
 
                             @if ($user->id !== auth()->id())
                                 @can('users.deactivate')
-                                    <button type="button" wire:click="toggleActive({{ $user->id }})" class="adm-btn-secondary adm-btn-sm">{{ $user->is_active ? 'Nonaktifkan' : 'Aktifkan' }}</button>
+                                    <button type="button" wire:click="openConfirmToggle({{ $user->id }})" class="adm-btn-secondary adm-btn-sm">{{ $user->is_active ? 'Nonaktifkan' : 'Aktifkan' }}</button>
                                 @endcan
                             @endif
                         </div>
@@ -396,4 +396,17 @@
             </div>
         </div>
     @endif
+
+    <x-admin.confirm-modal
+        :show="$confirmingUserId !== null"
+        :title="$confirmKind === 'reset' ? 'Kirim Email Reset Password' : ($confirmCurrentActive ? 'Nonaktifkan Akun' : 'Aktifkan Akun')"
+        :identity="$confirmName.' · '.$confirmEmail"
+        :consequence="$confirmKind === 'reset'
+            ? 'Sistem akan mengirim email tautan reset kata sandi ke alamat email akun ini sesuai mekanisme yang berlaku.'
+            : ($confirmCurrentActive
+                ? 'Akun ini tidak dapat masuk ke portal selama dinonaktifkan. Data dan riwayat akun tetap tersimpan.'
+                : 'Akun ini dapat kembali masuk ke portal sesuai role dan cakupan datanya.')"
+        :confirm-label="$confirmKind === 'reset' ? 'Kirim Email Reset Password' : ($confirmCurrentActive ? 'Nonaktifkan Akun' : 'Aktifkan Akun')"
+        confirm-action="confirmAction"
+        error-key="action" />
 </div>

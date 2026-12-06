@@ -422,15 +422,34 @@
                     <p class="text-xs leading-relaxed text-slate-600">
                         Verifikasi hanya dapat dilakukan jika seluruh dokumen wajib disetujui dan pembayaran sudah lunas.
                     </p>
-                    <button type="button" wire:click="syncVerification" wire:loading.attr="disabled"
+                    <button type="button" wire:click="openVerification" wire:loading.attr="disabled"
                             class="adm-btn-primary mt-4 w-full">
-                        <span wire:loading.remove wire:target="syncVerification">Verifikasi Sekarang</span>
-                        <span wire:loading wire:target="syncVerification">Memproses...</span>
+                        <span wire:loading.remove wire:target="openVerification">Verifikasi Sekarang</span>
+                        <span wire:loading wire:target="openVerification">Memproses...</span>
                     </button>
                 @else
                     <p class="text-xs text-slate-500">Anda tidak memiliki izin verifikasi pendaftaran.</p>
                 @endif
             </x-admin.card>
+
+            <x-admin.confirm-modal
+                :show="$showingVerification"
+                title="Verifikasi Pendaftaran"
+                :identity="$application->applicantName().' · '.($application->registration_number ?? '—')"
+                consequence="Status pendaftaran akan berubah menjadi Terverifikasi, pendaftar menerima pemberitahuan, dan pendaftaran siap masuk tahap seleksi."
+                confirm-label="Verifikasi Pendaftaran"
+                confirm-action="confirmVerification"
+                close-action="closeVerification"
+                error-key="verification"
+                :confirm-disabled="! $verificationReadiness['ready']">
+                <div class="space-y-1 text-xs leading-relaxed {{ $verificationReadiness['ready'] ? 'text-slate-600' : 'text-amber-700' }}">
+                    <p>Pembayaran pendaftaran: <span class="font-semibold">{{ $verificationReadiness['paymentLabel'] }}</span>@if (! $verificationReadiness['paymentVerified']) — belum terverifikasi @endif</p>
+                    <p>Dokumen wajib disetujui: <span class="font-semibold">{{ $verificationReadiness['docsApproved'] }}/{{ $verificationReadiness['docsRequired'] }}</span>@if ($verificationReadiness['blockingDocs'] !== '') — belum disetujui: {{ $verificationReadiness['blockingDocs'] }}@endif</p>
+                    @if (! $verificationReadiness['ready'])
+                        <p class="font-semibold">Prasyarat di atas belum terpenuhi. Verifikasi belum dapat dilakukan sampai pembayaran terverifikasi dan seluruh dokumen wajib disetujui.</p>
+                    @endif
+                </div>
+            </x-admin.confirm-modal>
 
             <x-admin.card title="Aktivitas">
                 @if ($application->activityLogs->isEmpty())

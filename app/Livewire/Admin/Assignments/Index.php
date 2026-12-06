@@ -9,6 +9,7 @@ use App\Models\Application;
 use App\Models\StaffAssignment;
 use App\Models\User;
 use App\Support\Audit;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
@@ -36,6 +37,23 @@ class Index extends Component
 
     /** @var array<string, mixed> */
     public array $form = [];
+
+    /** @var array<int, string> */
+    public array $statusDrafts = [];
+
+    public ?int $confirmingAssignmentId = null;
+
+    public string $confirmingOfficerName = '';
+
+    public string $confirmingTaskLabel = '';
+
+    public string $confirmingApplicantLabel = '';
+
+    public string $confirmingFromLabel = '';
+
+    public string $pendingStatusValue = '';
+
+    public string $pendingStatusLabel = '';
 
     public function mount(): void
     {
@@ -153,6 +171,61 @@ class Index extends Component
         $this->resetForm();
     }
 
+    public function openStatusConfirm(int $id): void
+    {
+        $assignment = StaffAssignment::query()->with(['user', 'application.user'])->findOrFail($id);
+        $pending = AssignmentStatus::tryFrom((string) ($this->statusDrafts[$id] ?? $assignment->status->value));
+
+        if (! $pending) {
+            $this->addError('action', 'Status penugasan tidak valid.');
+
+            return;
+        }
+
+        if ($pending === $assignment->status) {
+            return;
+        }
+
+        $this->confirmingAssignmentId = $assignment->id;
+        $this->confirmingOfficerName = $assignment->user?->name ?? '—';
+        $this->confirmingTaskLabel = AssignmentTaskType::options()[$assignment->task_type->value] ?? $assignment->task_type->value;
+        $this->confirmingApplicantLabel = ($assignment->application?->user?->name ?? '—')
+            .' · '.($assignment->application?->registration_number ?? 'Pendaftaran #'.$assignment->application_id);
+        $this->confirmingFromLabel = $assignment->status->label();
+        $this->pendingStatusValue = $pending->value;
+        $this->pendingStatusLabel = $pending->label();
+        $this->resetErrorBag('action');
+    }
+
+    public function closeConfirm(): void
+    {
+        if ($this->confirmingAssignmentId) {
+            unset($this->statusDrafts[$this->confirmingAssignmentId]);
+        }
+
+        $this->confirmingAssignmentId = null;
+        $this->resetErrorBag('action');
+    }
+
+    public function confirmStatusChange(): void
+    {
+        if (! $this->confirmingAssignmentId || $this->pendingStatusValue === '') {
+            return;
+        }
+
+        try {
+            $this->updateStatus($this->confirmingAssignmentId, $this->pendingStatusValue);
+        } catch (AuthorizationException|\Symfony\Component\HttpKernel\Exception\HttpException) {
+            $this->addError('action', 'Anda tidak memiliki kewenangan untuk mengubah penugasan ini. Tindakan tidak dijalankan.');
+
+            return;
+        }
+
+        if (! $this->getErrorBag()->has('action')) {
+            $this->closeConfirm();
+        }
+    }
+
     public function updateStatus(int $id, string $status): void
     {
         Gate::authorize('assignments.manage');
@@ -212,6 +285,12 @@ class Index extends Component
             ->when($this->status !== '', fn ($query) => $query->where('status', $this->status))
             ->latest('id')
             ->paginate(15);
+
+        // Preserve a just-chosen draft across renders until it is either
+        // confirmed or cancelled; only fill in drafts that are missing.
+        foreach ($assignments->getCollection() as $assignment) {
+            $this->statusDrafts[$assignment->id] ??= $assignment->status->value;
+        }
 
         return view('livewire.admin.assignments.index', [
             'assignments' => $assignments,
