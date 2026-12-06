@@ -5,12 +5,7 @@
         </x-slot:actions>
     </x-admin.page-header>
 
-    <div class="flex flex-wrap gap-2">
-        <a href="{{ route('admin.referrals.index') }}" class="adm-btn-secondary adm-btn-sm">Daftar Komisi</a>
-        <a href="{{ route('admin.referrals.payouts') }}" class="adm-btn-secondary adm-btn-sm">Batch Pembayaran</a>
-        <span class="adm-btn-primary adm-btn-sm">Rekonsiliasi</span>
-        <a href="{{ route('admin.referrals.mapping') }}" class="adm-btn-secondary adm-btn-sm">Pemetaan Referer Lama</a>
-    </div>
+    @include('livewire.admin.referrals.partials.subnav')
 
     @if (session('status'))
         <x-admin.alert type="success">{{ session('status') }}</x-admin.alert>

@@ -1,17 +1,7 @@
 <div class="adm-page">
-    <x-admin.page-header :title="$payout->payout_number" eyebrow="Detail Pembayaran Komisi" subtitle="Sumber utama detail adalah ledger payout dan itemnya; riwayat commission hanya informasi audit tambahan.">
-        <x-slot:actions>
-            <a href="{{ route('admin.referrals.payouts') }}" class="adm-btn-secondary">Daftar Batch</a>
-        </x-slot:actions>
-    </x-admin.page-header>
+    <x-admin.page-header :title="$payout->payout_number" eyebrow="Detail Pembayaran Komisi" subtitle="Sumber utama detail adalah ledger payout dan itemnya; riwayat commission hanya informasi audit tambahan." />
 
-    <div class="flex flex-wrap gap-2">
-        <a href="{{ route('admin.referrals.index') }}" class="adm-btn-secondary adm-btn-sm">Daftar Komisi</a>
-        <a href="{{ route('admin.referrals.payouts') }}" class="adm-btn-secondary adm-btn-sm">Batch Pembayaran</a>
-        <a href="{{ route('admin.referrals.reports') }}" class="adm-btn-secondary adm-btn-sm">Laporan</a>
-        <a href="{{ route('admin.referrals.reconciliation') }}" class="adm-btn-secondary adm-btn-sm">Rekonsiliasi</a>
-        <a href="{{ route('admin.referrals.mapping') }}" class="adm-btn-secondary adm-btn-sm">Pemetaan Referer Lama</a>
-    </div>
+    @include('livewire.admin.referrals.partials.subnav')
 
     @if (session('status'))
         <x-admin.alert type="success">{{ session('status') }}</x-admin.alert>
@@ -25,7 +15,7 @@
     @error('reversalComplete') <x-admin.alert type="warning">{{ $message }}</x-admin.alert> @enderror
 
     @if ($payout->kind === 'reversal')
-        <x-admin.alert type="warning">Batch ini adalah reversal atas {{ $payout->reversesPayout?->payout_number ?? '-' }}. Reversal tidak menghapus pembayaran asal; pengoperasian reversal tersedia pada tahap berikutnya.</x-admin.alert>
+        <x-admin.alert type="warning">Batch ini adalah reversal atas {{ $payout->reversesPayout?->payout_number ?? '-' }}. Reversal adalah transaksi kompensasi terpisah: pembayaran asal tetap tercatat lunas dan tidak dihapus. Penyelesaiannya dilakukan melalui kartu penyelesaian reversal di halaman ini selama batch berstatus draft.</x-admin.alert>
     @endif
 
     <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">

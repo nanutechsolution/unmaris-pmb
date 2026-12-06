@@ -5,6 +5,7 @@ use App\Enums\PaymentStatus;
 use App\Enums\ReferralCommissionStatus;
 use App\Livewire\Admin\Master\PathManager;
 use App\Livewire\Admin\Referrals\Index as ReferralsIndex;
+use App\Livewire\Admin\Referrals\Settings as ReferralSettings;
 use App\Livewire\Camaba\Start;
 use App\Models\AdmissionPath;
 use App\Models\Application;
@@ -328,7 +329,7 @@ test('admin can configure program availability per path and commission rules', f
         'referral_category_id' => $category->id,
     ], $admin);
 
-    Livewire::test(ReferralsIndex::class)
+    Livewire::test(ReferralSettings::class)
         ->set('rulePathId', newFlowPath('reguler')->id)
         ->set('ruleCategoryId', $category->id)
         ->set('ruleAmount', '75000')

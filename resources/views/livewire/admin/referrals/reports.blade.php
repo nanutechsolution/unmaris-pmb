@@ -3,17 +3,10 @@
         <x-slot:actions>
             <a href="{{ route('admin.referrals.reports.export', array_filter(['format' => 'xlsx', 'period_id' => $periodId, 'referrer_id' => $referrerId, 'date_from' => $dateFrom, 'date_to' => $dateTo, 'kind' => $txKind, 'status' => $txStatus, 'search' => $txSearch])) }}" class="adm-btn-secondary">Unduh Excel</a>
             <a href="{{ route('admin.referrals.reports.export', array_filter(['format' => 'csv', 'period_id' => $periodId, 'referrer_id' => $referrerId, 'date_from' => $dateFrom, 'date_to' => $dateTo, 'kind' => $txKind, 'status' => $txStatus, 'search' => $txSearch])) }}" class="adm-btn-secondary">Unduh CSV</a>
-            <a href="{{ route('admin.referrals.payouts') }}" class="adm-btn-secondary">Batch Pembayaran</a>
         </x-slot:actions>
     </x-admin.page-header>
 
-    <div class="flex flex-wrap gap-2">
-        <a href="{{ route('admin.referrals.index') }}" class="adm-btn-secondary adm-btn-sm">Daftar Komisi</a>
-        <a href="{{ route('admin.referrals.payouts') }}" class="adm-btn-secondary adm-btn-sm">Batch Pembayaran</a>
-        <span class="adm-btn-primary adm-btn-sm">Laporan</span>
-        <a href="{{ route('admin.referrals.reconciliation') }}" class="adm-btn-secondary adm-btn-sm">Rekonsiliasi</a>
-        <a href="{{ route('admin.referrals.mapping') }}" class="adm-btn-secondary adm-btn-sm">Pemetaan Referer Lama</a>
-    </div>
+    @include('livewire.admin.referrals.partials.subnav')
 
     <x-admin.card title="Filter Laporan" subtitle="Filter periode dan referer berlaku untuk metrik commission dan ledger. Rentang tanggal berlaku untuk transaksi berdasarkan tanggal pembayaran.">
         <div class="flex flex-wrap items-end gap-3">

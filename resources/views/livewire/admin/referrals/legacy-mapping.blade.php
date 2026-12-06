@@ -1,9 +1,7 @@
 <div class="adm-page">
-    <x-admin.page-header title="Pemetaan Referer Lama" eyebrow="Referensi & Komisi" subtitle="Tautkan snapshot referer lama ke master referer secara manual. Snapshot historis tidak pernah diubah oleh halaman ini.">
-        <x-slot:actions>
-            <a href="{{ route('admin.referrals.index') }}" class="adm-btn-secondary">Kembali ke Referensi & Komisi</a>
-        </x-slot:actions>
-    </x-admin.page-header>
+    <x-admin.page-header title="Pemetaan Referer Lama" eyebrow="Referensi & Komisi" subtitle="Tautkan snapshot referer lama ke master referer secara manual. Snapshot historis tidak pernah diubah oleh halaman ini." />
+
+    @include('livewire.admin.referrals.partials.subnav')
 
     @if (session('status'))
         <x-admin.alert type="success">{{ session('status') }}</x-admin.alert>

@@ -5,34 +5,36 @@
         </x-slot:actions>
     </x-admin.page-header>
 
-    <div class="flex flex-wrap gap-2">
-        <a href="{{ route('admin.referrals.index') }}" class="adm-btn-secondary adm-btn-sm">Daftar Komisi</a>
-        <button type="button" wire:click="$set('kindTab', 'payment')" class="{{ $kindTab === 'payment' ? 'adm-btn-primary' : 'adm-btn-secondary' }} adm-btn-sm">Pembayaran</button>
-        <button type="button" wire:click="$set('kindTab', 'reversal')" class="{{ $kindTab === 'reversal' ? 'adm-btn-primary' : 'adm-btn-secondary' }} adm-btn-sm">Reversal</button>
-        <a href="{{ route('admin.referrals.reports') }}" class="adm-btn-secondary adm-btn-sm">Laporan</a>
-        <a href="{{ route('admin.referrals.reconciliation') }}" class="adm-btn-secondary adm-btn-sm">Rekonsiliasi</a>
-        <a href="{{ route('admin.referrals.mapping') }}" class="adm-btn-secondary adm-btn-sm">Pemetaan Referer Lama</a>
+    @include('livewire.admin.referrals.partials.subnav')
+
+    <div class="flex flex-wrap gap-2" role="group" aria-label="Jenis batch">
+        <button type="button" wire:click="$set('kindTab', 'payment')" aria-pressed="{{ $kindTab === 'payment' ? 'true' : 'false' }}" class="{{ $kindTab === 'payment' ? 'adm-btn-primary' : 'adm-btn-secondary' }} adm-btn-sm">Pembayaran</button>
+        <button type="button" wire:click="$set('kindTab', 'reversal')" aria-pressed="{{ $kindTab === 'reversal' ? 'true' : 'false' }}" class="{{ $kindTab === 'reversal' ? 'adm-btn-primary' : 'adm-btn-secondary' }} adm-btn-sm">Reversal</button>
     </div>
 
     <div class="grid gap-4 sm:grid-cols-3">
         <x-admin.card>
-            <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Draft</p>
+            <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">{{ $kindTab === 'reversal' ? 'Draft Reversal' : 'Draft' }}</p>
             <p class="mt-1 text-2xl font-black text-slate-900">{{ $totals['draft']->c }} batch</p>
             <p class="mt-0.5 text-xs text-slate-500">{{ $formatRupiah($totals['draft']->s) }}</p>
         </x-admin.card>
         <x-admin.card>
-            <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Lunas</p>
+            <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">{{ $kindTab === 'reversal' ? 'Lunas Reversal' : 'Lunas' }}</p>
             <p class="mt-1 text-2xl font-black text-slate-900">{{ $totals['paid']->c }} batch</p>
             <p class="mt-0.5 text-xs text-slate-500">{{ $formatRupiah($totals['paid']->s) }}</p>
         </x-admin.card>
         <x-admin.card>
-            <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Dibatalkan</p>
+            <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">{{ $kindTab === 'reversal' ? 'Dibatalkan Reversal' : 'Dibatalkan' }}</p>
             <p class="mt-1 text-2xl font-black text-slate-900">{{ $totals['cancelled']->c }} batch</p>
             <p class="mt-0.5 text-xs text-slate-500">{{ $formatRupiah($totals['cancelled']->s) }}</p>
         </x-admin.card>
     </div>
 
-    <x-admin.card title="Daftar Batch" subtitle="Batchlegacy berasal dari pembayaran manual lama dan bersifat read-only." :padding="false">
+    @if ($kindTab === 'reversal')
+        <p class="text-xs text-slate-500">Nominal pada tab Reversal adalah lawan (kompensasi) dari pembayaran asal yang tetap tercatat lunas.</p>
+    @endif
+
+    <x-admin.card title="Daftar Batch" subtitle="Batch legacy berasal dari pembayaran manual lama dan bersifat read-only." :padding="false">
         <div class="adm-toolbar">
             <div class="adm-filter sm:min-w-[220px] sm:flex-1">
                 <label for="payout-search" class="sr-only">Cari nomor batch atau referer</label>
@@ -148,7 +150,7 @@
                     <div class="px-4 py-4" wire:key="payout-mobile-{{ $payout->id }}">
                         <div class="flex items-start justify-between gap-3">
                             <div class="min-w-0">
-                                <p class="truncate text-sm font-semibold text-slate-900">{{ $payout->payout_number }}@if ($payout->is_legacy) <span class="text-xs font-normal text-slate-400">· Legacy</span>@endif</p>
+                                <p class="truncate text-sm font-semibold text-slate-900"><a href="{{ route('admin.referrals.payouts.show', $payout) }}" class="underline-offset-2 hover:underline">{{ $payout->payout_number }}</a>@if ($payout->is_legacy) <span class="text-xs font-normal text-slate-400">· Legacy</span>@endif</p>
                                 <p class="truncate text-xs text-slate-500">{{ $payout->referrer_name_snapshot }} · {{ $payout->items_count }} komisi</p>
                             </div>
                             <x-admin.badge :tone="match ($payout->status) { 'paid' => 'green', 'cancelled' => 'red', default => 'amber' }" dot>

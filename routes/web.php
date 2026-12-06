@@ -33,6 +33,7 @@ use App\Livewire\Admin\Referrals\Payouts;
 use App\Livewire\Admin\Referrals\PayoutShow;
 use App\Livewire\Admin\Referrals\Reconciliation;
 use App\Livewire\Admin\Referrals\Reports;
+use App\Livewire\Admin\Referrals\Settings as ReferralSettings;
 use App\Livewire\Admin\Roles\Index as RolesIndex;
 use App\Livewire\Admin\Selection\Index as SelectionIndex;
 use App\Livewire\Admin\Settings\Index as SettingsIndex;
@@ -118,6 +119,8 @@ Route::middleware(['auth', 'verified', 'active', 'staff'])
             ->middleware('permission:payments.view')->name('payments.index');
         Route::get('/referensi-komisi', ReferralsIndex::class)
             ->middleware('permission:referrals.manage')->name('referrals.index');
+        Route::get('/referensi-komisi/pengaturan', ReferralSettings::class)
+            ->middleware('permission:referrals.manage')->name('referrals.settings');
         Route::get('/referensi-komisi/pemetaan-referer', LegacyMapping::class)
             ->middleware('permission:referrals.manage')->name('referrals.mapping');
         Route::get('/referensi-komisi/laporan', Reports::class)

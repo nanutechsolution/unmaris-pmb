@@ -1,10 +1,7 @@
 <div class="adm-page">
-    <x-admin.page-header title="Referensi & Komisi" eyebrow="Komisi Referral PMB" subtitle="Kelola kategori pemberi referensi, aturan komisi, serta persetujuan dan pembayaran komisi yang lahir dari pembayaran pendaftaran terverifikasi.">
-        <x-slot:actions>
-            <a href="{{ route('admin.referrals.reports') }}" class="adm-btn-secondary">Laporan Komisi</a>
-            <a href="{{ route('admin.referrals.mapping') }}" class="adm-btn-secondary">Pemetaan Referer Lama</a>
-        </x-slot:actions>
-    </x-admin.page-header>
+    <x-admin.page-header title="Referensi & Komisi" eyebrow="Komisi Referral PMB" subtitle="Kelola kategori pemberi referensi, aturan komisi, serta persetujuan dan pembayaran komisi yang lahir dari pembayaran pendaftaran terverifikasi." />
+
+    @include('livewire.admin.referrals.partials.subnav')
 
     @if (session('status'))
         <x-admin.alert type="success">{{ session('status') }}</x-admin.alert>
@@ -13,123 +10,41 @@
 
     <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <x-admin.card>
-            <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Menunggu Persetujuan</p>
-            <p class="mt-1 text-2xl font-black text-slate-900">Rp {{ number_format((float) $totals['pending_amount'], 0, ',', '.') }}</p>
-            <p class="mt-0.5 text-xs text-slate-500">{{ $totals['pending_count'] }} komisi belum disetujui</p>
+            <a href="{{ route('admin.referrals.index', ['status' => 'pending_approval']) }}#daftar-komisi" class="block">
+                <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Menunggu Persetujuan</p>
+                <p class="mt-1 text-2xl font-black text-slate-900">Rp {{ number_format((float) $totals['pending_amount'], 0, ',', '.') }}</p>
+                <p class="mt-0.5 text-xs text-slate-500">{{ $totals['pending_count'] }} komisi belum disetujui</p>
+                <p class="mt-1 text-[11px] font-semibold text-unmaris-blue">Buka antrean persetujuan →</p>
+            </a>
         </x-admin.card>
         <x-admin.card>
-            <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Siap Dibayarkan (Belum Masuk Batch)</p>
-            <p class="mt-1 text-2xl font-black text-slate-900">Rp {{ number_format((float) $totals['eligible_amount'], 0, ',', '.') }}</p>
-            <p class="mt-0.5 text-xs text-slate-500">{{ $totals['eligible_count'] }} komisi memenuhi syarat batch</p>
+            <a href="{{ route('admin.referrals.payouts.create') }}" class="block">
+                <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Siap Dibayarkan (Belum Masuk Batch)</p>
+                <p class="mt-1 text-2xl font-black text-slate-900">Rp {{ number_format((float) $totals['eligible_amount'], 0, ',', '.') }}</p>
+                <p class="mt-0.5 text-xs text-slate-500">{{ $totals['eligible_count'] }} komisi memenuhi syarat batch</p>
+                <p class="mt-1 text-[11px] font-semibold text-unmaris-blue">Buat draft pembayaran →</p>
+            </a>
         </x-admin.card>
         <x-admin.card>
-            <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Dalam Batch Draft</p>
-            <p class="mt-1 text-2xl font-black text-slate-900">Rp {{ number_format((float) $totals['draft_amount'], 0, ',', '.') }}</p>
-            <p class="mt-0.5 text-xs text-slate-500">{{ $totals['draft_count'] }} komisi sedang ter-reservasi</p>
+            <a href="{{ route('admin.referrals.index', ['allocationStatus' => 'reserved']) }}#daftar-komisi" class="block">
+                <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Dalam Batch Draft</p>
+                <p class="mt-1 text-2xl font-black text-slate-900">Rp {{ number_format((float) $totals['draft_amount'], 0, ',', '.') }}</p>
+                <p class="mt-0.5 text-xs text-slate-500">{{ $totals['draft_count'] }} komisi sedang ter-reservasi</p>
+                <p class="mt-1 text-[11px] font-semibold text-unmaris-blue">Buka antrean batch →</p>
+            </a>
         </x-admin.card>
         <x-admin.card>
-            <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Sudah Dibayarkan</p>
-            <p class="mt-1 text-2xl font-black text-slate-900">Rp {{ number_format((float) $totals['paid_amount'], 0, ',', '.') }}</p>
-            <p class="mt-0.5 text-xs text-slate-500">{{ $totals['paid_count'] }} komisi selesai dibayarkan</p>
-        </x-admin.card>
-    </div>
-
-    <div class="grid gap-6 xl:grid-cols-2">
-        <x-admin.card title="Kategori Pemberi Referensi" subtitle="Kategori orang yang membawa atau merekomendasikan calon mahasiswa.">
-            <div class="flex flex-col gap-3 sm:flex-row">
-                <div class="flex-1">
-                    <label class="adm-label" for="category-name">Nama Kategori</label>
-                    <input id="category-name" type="text" wire:model="categoryName" class="adm-input" placeholder="Contoh: Alumni">
-                    @error('categoryName') <span class="adm-error">{{ $message }}</span> @enderror
-                </div>
-                <div class="sm:w-28">
-                    <label class="adm-label" for="category-sort">Urutan</label>
-                    <input id="category-sort" type="number" min="0" wire:model="categorySort" class="adm-input">
-                </div>
-                <div class="flex items-end gap-2">
-                    <button type="button" wire:click="saveCategory" wire:loading.attr="disabled" class="adm-btn-primary">{{ $editingCategoryId ? 'Simpan Perubahan' : 'Tambah Kategori' }}</button>
-                    @if ($editingCategoryId)
-                        <button type="button" wire:click="$set('editingCategoryId', null)" class="adm-btn-secondary">Batal</button>
-                    @endif
-                </div>
-            </div>
-
-            <div class="mt-5 divide-y divide-slate-100">
-                @forelse ($categories as $category)
-                    <div class="flex items-center justify-between gap-3 py-3" wire:key="category-{{ $category->id }}">
-                        <div class="min-w-0">
-                            <p class="text-sm font-semibold text-slate-900">{{ $category->name }}</p>
-                            <p class="text-xs text-slate-500">{{ $category->applications_count }} pendaftaran &middot; {{ $category->commission_rules_count }} aturan komisi</p>
-                        </div>
-                        <div class="flex shrink-0 items-center gap-2">
-                            <x-admin.badge :tone="$category->is_active ? 'green' : 'slate'" dot>{{ $category->is_active ? 'Aktif' : 'Nonaktif' }}</x-admin.badge>
-                            <button type="button" wire:click="editCategory({{ $category->id }})" class="adm-btn-ghost adm-btn-sm">Edit</button>
-                            <button type="button" wire:click="toggleCategory({{ $category->id }})" class="adm-btn-ghost adm-btn-sm">{{ $category->is_active ? 'Nonaktifkan' : 'Aktifkan' }}</button>
-                        </div>
-                    </div>
-                @empty
-                    <p class="py-4 text-sm text-slate-500">Belum ada kategori pemberi referensi.</p>
-                @endforelse
-            </div>
-        </x-admin.card>
-
-        <x-admin.card title="Aturan Komisi" subtitle="Nominal komisi per jalur masuk dan kategori pemberi referensi.">
-            <div class="grid gap-3 sm:grid-cols-2">
-                <div>
-                    <label class="adm-label" for="rule-path">Jalur Masuk</label>
-                    <select id="rule-path" wire:model="rulePathId" class="adm-select">
-                        <option value="">Pilih jalur</option>
-                        @foreach ($paths as $path)
-                            <option value="{{ $path->id }}">{{ $path->name }}</option>
-                        @endforeach
-                    </select>
-                    @error('rulePathId') <span class="adm-error">{{ $message }}</span> @enderror
-                </div>
-                <div>
-                    <label class="adm-label" for="rule-category">Kategori Pemberi Referensi</label>
-                    <select id="rule-category" wire:model="ruleCategoryId" class="adm-select">
-                        <option value="">Pilih kategori</option>
-                        @foreach ($categories as $category)
-                            <option value="{{ $category->id }}">{{ $category->name }}</option>
-                        @endforeach
-                    </select>
-                    @error('ruleCategoryId') <span class="adm-error">{{ $message }}</span> @enderror
-                </div>
-            </div>
-            <div class="mt-3 flex flex-col gap-3 sm:flex-row sm:items-end">
-                <div class="flex-1">
-                    <label class="adm-label" for="rule-amount">Nominal Komisi (Rp)</label>
-                    <input id="rule-amount" type="number" min="0" step="1000" wire:model="ruleAmount" class="adm-input" placeholder="100000">
-                    @error('ruleAmount') <span class="adm-error">{{ $message }}</span> @enderror
-                </div>
-                <button type="button" wire:click="saveRule" wire:loading.attr="disabled" class="adm-btn-primary">{{ $editingRuleId ? 'Simpan Perubahan' : 'Simpan Aturan' }}</button>
-                @if ($editingRuleId)
-                    <button type="button" wire:click="$set('editingRuleId', null)" class="adm-btn-secondary">Batal</button>
-                @endif
-            </div>
-
-            <div class="mt-5 divide-y divide-slate-100">
-                @forelse ($rules as $rule)
-                    <div class="flex items-center justify-between gap-3 py-3" wire:key="rule-{{ $rule->id }}">
-                        <div class="min-w-0">
-                            <p class="text-sm font-semibold text-slate-900">{{ $rule->admissionPath?->name ?? '-' }} &middot; {{ $rule->referralCategory?->name ?? '-' }}</p>
-                            <p class="text-xs text-slate-500">Rp {{ number_format((float) $rule->amount, 0, ',', '.') }}</p>
-                        </div>
-                        <div class="flex shrink-0 items-center gap-2">
-                            <x-admin.badge :tone="$rule->is_active ? 'green' : 'slate'" dot>{{ $rule->is_active ? 'Aktif' : 'Nonaktif' }}</x-admin.badge>
-                            <button type="button" wire:click="editRule({{ $rule->id }})" class="adm-btn-ghost adm-btn-sm">Edit</button>
-                            <button type="button" wire:click="toggleRule({{ $rule->id }})" class="adm-btn-ghost adm-btn-sm">{{ $rule->is_active ? 'Nonaktifkan' : 'Aktifkan' }}</button>
-                        </div>
-                    </div>
-                @empty
-                    <p class="py-4 text-sm text-slate-500">Belum ada aturan komisi. Pendaftaran dengan referensi tanpa aturan tidak menghasilkan komisi.</p>
-                @endforelse
-            </div>
+            <a href="{{ route('admin.referrals.index', ['status' => 'paid']) }}#daftar-komisi" class="block">
+                <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Sudah Dibayarkan</p>
+                <p class="mt-1 text-2xl font-black text-slate-900">Rp {{ number_format((float) $totals['paid_amount'], 0, ',', '.') }}</p>
+                <p class="mt-0.5 text-xs text-slate-500">{{ $totals['paid_count'] }} komisi selesai dibayarkan</p>
+                <p class="mt-1 text-[11px] font-semibold text-unmaris-blue">Buka riwayat pembayaran →</p>
+            </a>
         </x-admin.card>
     </div>
 
     <x-admin.card title="Daftar Komisi" subtitle="Komisi lahir otomatis setelah pembayaran pendaftaran terverifikasi dan tidak dapat dibuat ganda untuk satu pendaftaran." :padding="false">
-        <div class="adm-toolbar">
+        <div class="adm-toolbar scroll-mt-24" id="daftar-komisi">
             <div class="adm-filter sm:min-w-[240px] sm:flex-1">
                 <label for="commission-search" class="sr-only">Cari komisi</label>
                 <div class="relative">
@@ -185,9 +100,9 @@
                 </select>
             </div>
             <div class="adm-filter sm:w-48">
-                <label for="commission-allocation" class="sr-only">Status allocation</label>
+                <label for="commission-allocation" class="sr-only">Tahap batch</label>
                 <select id="commission-allocation" wire:model.live="allocationStatus" class="adm-select">
-                    <option value="">Semua status allocation</option>
+                    <option value="">Semua tahap batch</option>
                     @foreach ($allocationStatuses as $value => $label)
                         <option value="{{ $value }}">{{ $label }}</option>
                     @endforeach
@@ -196,6 +111,11 @@
             <button type="button" wire:click="clearFilters" class="adm-btn-secondary">
                 <x-admin.icon name="refresh" class="h-4 w-4" /> Reset
             </button>
+        </div>
+
+        <div class="border-b border-slate-100 px-5 py-3 text-xs leading-relaxed text-slate-600">
+            <p><span class="font-semibold text-slate-800">Status komisi:</span> Menunggu Persetujuan → Disetujui → Sudah Dibayarkan / Dibatalkan. Penandaan “Siap Dibayarkan” bersifat opsional — komisi berstatus Disetujui maupun Siap Dibayarkan sama-sama dapat dimasukkan ke batch pembayaran.</p>
+            <p class="mt-1"><span class="font-semibold text-slate-800">Tahap batch:</span> Belum masuk batch = belum berada dalam draft pembayaran · Dalam batch = terkunci dalam draft pembayaran bernomor batch · Sudah dibayar = batch telah lunas · Sedang direversal = batch asal sedang dikompensasi lewat reversal.</p>
         </div>
 
         @if ($cancellingId)
@@ -327,8 +247,8 @@
         :title="$confirmKind === 'ready' ? 'Tandai Siap Dibayarkan' : 'Setujui Komisi'"
         :identity="$confirmIdentity"
         :consequence="$confirmKind === 'ready'
-            ? 'Status komisi akan berubah menjadi Siap Dibayarkan sehingga dapat dimasukkan ke batch pembayaran. Tindakan ini tidak membayar komisi.'
-            : 'Status komisi akan berubah dari Menunggu Persetujuan menjadi Disetujui. Komisi tetap belum dibayarkan dan baru dapat dimasukkan ke batch pembayaran setelah ditandai siap dibayarkan.'"
+            ? 'Status komisi akan berubah menjadi Siap Dibayarkan. Penandaan ini opsional: komisi berstatus Disetujui pun sudah dapat dimasukkan ke batch pembayaran. Tindakan ini tidak membayar komisi.'
+            : 'Status komisi akan berubah dari Menunggu Persetujuan menjadi Disetujui. Komisi dapat dimasukkan ke batch pembayaran baik berstatus Disetujui maupun setelah ditandai Siap Dibayarkan. Komisi tetap belum dibayarkan.'"
         :confirm-label="$confirmKind === 'ready' ? 'Tandai Siap Dibayarkan' : 'Setujui Komisi'"
         confirm-action="confirmCommission"
         error-key="commissions" />
