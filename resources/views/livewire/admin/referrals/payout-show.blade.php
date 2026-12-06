@@ -189,10 +189,7 @@
         </x-admin.card>
 
         <div class="grid gap-6 xl:grid-cols-2">
-            <x-admin.card title="Finalisasi Pembayaran" subtitle="Metode non-tunai wajib bukti dan referensi. Finalisator tidak boleh menjadi penyetuju komisi dalam batch.">
-                @if ($makerCheckerWarning)
-                    <x-admin.alert type="warning">Anda menyetujui salah satu komisi dalam batch ini. Penyelesaian pembayaran harus dilakukan petugas lain.</x-admin.alert>
-                @endif
+            <x-admin.card title="Finalisasi Pembayaran" subtitle="Metode non-tunai wajib bukti dan referensi.">
 
                 <label class="adm-label" for="finalize-method">Metode pembayaran</label>
                 <select id="finalize-method" wire:model.live="methodId" class="adm-input">
@@ -276,10 +273,7 @@
 
     @if ($isReversalDraft)
         <div class="grid gap-6 xl:grid-cols-2">
-            <x-admin.card title="Finalisasi Reversal" subtitle="Metode non-tunai wajib bukti dan referensi. Finalisator tidak boleh menjadi penyetuju komisi asal.">
-                @if ($makerCheckerWarning)
-                    <x-admin.alert type="warning">Anda menyetujui salah satu komisi asal dalam reversal ini. Finalisasi reversal harus dilakukan petugas lain.</x-admin.alert>
-                @endif
+            <x-admin.card title="Finalisasi Reversal" subtitle="Metode non-tunai wajib bukti dan referensi.">
 
                 <label class="adm-label" for="reversal-method">Metode pembayaran</label>
                 <select id="reversal-method" wire:model.live="reversalMethodId" class="adm-input">

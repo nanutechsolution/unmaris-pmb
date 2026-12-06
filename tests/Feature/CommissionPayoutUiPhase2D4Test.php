@@ -350,7 +350,7 @@ test('reversal finalization rejects inactive method, missing proof/reference, an
         ->and(Storage::disk('local')->files('pmb/commission-payouts/'.$reversal->id))->toBeEmpty();
 });
 
-test('reversal maker-checker is enforced by the service behind the UI warning', function () {
+test('reversal completion by the original approver is allowed from the payout page', function () {
     $approver = makeUser('keuangan');
     $creator = makeUser('keuangan');
     $finalizer = makeUser('keuangan');
@@ -360,15 +360,7 @@ test('reversal maker-checker is enforced by the service behind the UI warning', 
 
     $this->actingAs($approver);
     Livewire::test(PayoutShow::class, ['payout' => $reversal])
-        ->assertSee('Anda menyetujui salah satu komisi asal')
-        ->set('reversalMethodId', phase2d4Cash()->id)
-        ->set('reversalPaidAt', now()->format('Y-m-d\TH:i'))
-        ->call('completeReversal')
-        ->assertHasErrors('reversalComplete');
-    expect($reversal->fresh()->status)->toBe('draft');
-
-    $this->actingAs($finalizer);
-    Livewire::test(PayoutShow::class, ['payout' => $reversal])
+        ->assertDontSee('Anda menyetujui salah satu komisi asal')
         ->set('reversalMethodId', phase2d4Cash()->id)
         ->set('reversalPaidAt', now()->format('Y-m-d\TH:i'))
         ->call('completeReversal')

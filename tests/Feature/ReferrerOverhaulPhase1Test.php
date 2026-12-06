@@ -232,7 +232,7 @@ test('officer mapping preserves the snapshot, writes audit, and invalidates appr
             ->exists())->toBeTrue();
 });
 
-test('re-approval after a referrer change must come from a different officer', function () {
+test('re-approval after a referrer change may be done by the changing officer', function () {
     $changer = makeUser('keuangan');
     $approver = makeUser('keuangan');
     $application = phase1LegacyApplication();
@@ -244,10 +244,9 @@ test('re-approval after a referrer change must come from a different officer', f
 
     app(ReferrerLinkService::class)->link($application, phase1Referrer(), $changer);
 
-    expect(fn () => app(CommissionService::class)->approve($commission->fresh(), $changer))
-        ->toThrow(RuntimeException::class, 'petugas lain');
-
-    $approved = app(CommissionService::class)->approve($commission->fresh(), $approver);
+    // Authority comes from permission (referrals.manage), not from being a
+    // different person than the officer who changed the referrer.
+    $approved = app(CommissionService::class)->approve($commission->fresh(), $changer);
 
     expect($approved->status)->toBe(ReferralCommissionStatus::Approved)
         ->and($approved->referrer_changed_by)->toBeNull();
@@ -305,7 +304,7 @@ test('correction to another category refreshes snapshots and amount with full au
         ->and($commission->histories()->where('event_type', 'referrer_changed')->exists())->toBeTrue();
 });
 
-test('temporary cancellation can be reopened only by another officer and final cancellation never can', function () {
+test('temporary cancellation can be reopened by the cancelling officer and final cancellation never can', function () {
     $officerA = makeUser('keuangan');
     $officerB = makeUser('keuangan');
     $service = app(CommissionService::class);
@@ -313,10 +312,7 @@ test('temporary cancellation can be reopened only by another officer and final c
     $temporary = phase1Commission(phase1LegacyApplication());
     $service->cancel($temporary, $officerA, 'Salah taut referer.', CommissionService::CANCELLATION_TEMPORARY);
 
-    expect(fn () => $service->reopen($temporary->fresh(), $officerA, 'Sudah dikoreksi.'))
-        ->toThrow(RuntimeException::class, 'petugas lain');
-
-    $reopened = $service->reopen($temporary->fresh(), $officerB, 'Sudah dikoreksi.');
+    $reopened = $service->reopen($temporary->fresh(), $officerA, 'Sudah dikoreksi.');
     expect($reopened->status)->toBe(ReferralCommissionStatus::PendingApproval)
         ->and($reopened->cancellation_type)->toBeNull();
 

@@ -334,7 +334,7 @@ test('cancelling a reversal draft frees the slot for a new reversal', function (
         ->and($commission->fresh()->status->value)->toBe('approved');
 });
 
-test('reversal completion enforces maker-checker against the original approver', function () {
+test('reversal completion may be done by the original approver with permission', function () {
     $approver = makeUser('keuangan');
     $creator = makeUser('keuangan');
     $finalizer = makeUser('keuangan');
@@ -342,10 +342,7 @@ test('reversal completion enforces maker-checker against the original approver',
     $service = app(CommissionPayoutService::class);
     $reversal = $service->createReversalDraft($payout, $creator, 'Koreksi.');
 
-    expect(fn () => $service->completeReversal($reversal, $approver, phase2cCashMethod()->id))
-        ->toThrow(RuntimeException::class, 'penyetuju');
-
-    expect($service->completeReversal($reversal, $finalizer, phase2cCashMethod()->id)->status)->toBe('paid');
+    expect($service->completeReversal($reversal, $approver, phase2cCashMethod()->id)->status)->toBe('paid');
 });
 
 test('tampered reversal items are rejected at completion with full rollback', function () {

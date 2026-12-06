@@ -482,8 +482,8 @@ class CommissionPayoutService
                             throw new RuntimeException('Allocation komisi tidak lagi menunjuk item batch ini.');
                         }
 
-                        if ($commission->approved_by === null || (int) $commission->approved_by === (int) $actor->id) {
-                            throw new RuntimeException('Penyelesaian pembayaran tidak boleh dilakukan oleh penyetuju komisi yang sama.');
+                        if ($commission->approved_by === null) {
+                            throw new RuntimeException('Komisi belum memiliki penyetuju yang tercatat dan tidak dapat diselesaikan pembayarannya.');
                         }
 
                         $application = $commission->application()->first();
@@ -913,10 +913,6 @@ class CommissionPayoutService
                             || (int) $allocation->pending_reversal_item_id !== (int) $item->id
                             || $allocation->is_anomalous) {
                             throw new RuntimeException('Allocation komisi tidak lagi menunjuk pasangan item asal/reversal.');
-                        }
-
-                        if ($commission->approved_by !== null && (int) $commission->approved_by === (int) $actor->id) {
-                            throw new RuntimeException('Penyelesaian reversal tidak boleh dilakukan oleh penyetuju komisi yang sama.');
                         }
 
                         $total = $this->checkedAdd($total, $amount);

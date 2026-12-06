@@ -335,29 +335,19 @@ test('inactive method and future paid date are rejected at finalization', functi
     expect($payout->fresh()->status)->toBe('draft');
 });
 
-test('maker-checker warning shows and the approver is refused by the service', function () {
+test('the approver may finalize the payout from the payout page', function () {
     $approver = makeUser('keuangan');
     $creator = makeUser('keuangan');
-    $finalizer = makeUser('keuangan');
     [, , , $payout] = phase2d3Draft($approver, $creator);
 
     $this->actingAs($approver);
-    Livewire::test(PayoutShow::class, ['payout' => $payout])
-        ->assertSee('Penyelesaian pembayaran harus dilakukan petugas lain')
-        ->set('methodId', phase2d3Cash()->id)
-        ->set('paidAt', now()->format('Y-m-d\TH:i'))
-        ->call('completePayment')
-        ->assertHasErrors('complete');
-
-    expect($payout->fresh()->status)->toBe('draft');
-
-    $this->actingAs($finalizer);
     Livewire::test(PayoutShow::class, ['payout' => $payout])
         ->assertDontSee('Penyelesaian pembayaran harus dilakukan petugas lain')
         ->set('methodId', phase2d3Cash()->id)
         ->set('paidAt', now()->format('Y-m-d\TH:i'))
         ->call('completePayment')
         ->assertHasNoErrors();
+
     expect($payout->fresh()->status)->toBe('paid');
 });
 
@@ -365,9 +355,14 @@ test('a failed finalization attempt leaves no unmanaged proof file behind', func
     Storage::fake('local');
     $approver = makeUser('keuangan');
     $creator = makeUser('keuangan');
+    $finalizer = makeUser('keuangan');
     [, , , $payout] = phase2d3Draft($approver, $creator);
 
-    $this->actingAs($approver);
+    // Inconsistent header total makes the service reject finalization after
+    // the proof file was stored; the cleanup path must remove it again.
+    \Illuminate\Support\Facades\DB::table('commission_payouts')->where('id', $payout->id)->update(['total_amount' => 999999]);
+
+    $this->actingAs($finalizer);
     Livewire::test(PayoutShow::class, ['payout' => $payout])
         ->set('methodId', phase2d3Bank()->id)
         ->set('paidAt', now()->format('Y-m-d\TH:i'))

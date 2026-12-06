@@ -123,11 +123,6 @@ class CommissionService
                 throw new RuntimeException('Status komisi saat ini "'.$locked->status->label().'" tidak memungkinkan untuk disetujui.');
             }
 
-            if ($locked->referrer_changed_by !== null
-                && (int) $locked->referrer_changed_by === (int) $actor->id) {
-                throw new RuntimeException('Perubahan penerima referer harus disetujui oleh petugas lain.');
-            }
-
             $application = $locked->application()->first();
             if (! $application || ! $application->hasReferrer()) {
                 throw new RuntimeException('Referer pendaftaran tidak ditemukan; komisi tidak dapat disetujui.');
@@ -276,10 +271,6 @@ class CommissionService
             // NULL; they are treated as temporary recording errors.
             if ($locked->cancellation_type === self::CANCELLATION_FINAL) {
                 throw new RuntimeException('Komisi yang dibatalkan final tidak dapat dibuka kembali.');
-            }
-
-            if ($locked->cancelled_by !== null && (int) $locked->cancelled_by === (int) $actor->id) {
-                throw new RuntimeException('Pembukaan kembali komisi harus dilakukan petugas lain dari yang membatalkan.');
             }
 
             // A commission cancelled because the application's referer was

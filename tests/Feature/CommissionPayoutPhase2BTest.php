@@ -441,21 +441,17 @@ test('transfer finalization requires proof and reference; inactive methods are r
         ->toThrow(RuntimeException::class, 'tidak aktif');
 });
 
-test('maker-checker: the commission approver cannot finalize its payout', function () {
+test('the commission approver may finalize its payout with permission', function () {
     $approver = makeUser('keuangan');
     $creator = makeUser('keuangan');
-    $finalizer = makeUser('keuangan');
     [$referrer, , $commission] = phase2bEligible($approver);
     $service = app(CommissionPayoutService::class);
     $payout = $service->createDraft($referrer, [$commission->id], $creator);
     $cash = PaymentMethod::query()->where('code', 'CASH')->firstOrFail();
 
-    expect(fn () => $service->complete($payout, $approver, $cash->id))
-        ->toThrow(RuntimeException::class, 'penyetuju');
-
-    expect($payout->fresh()->status)->toBe('draft');
-
-    $completed = $service->complete($payout, $finalizer, $cash->id);
+    // Authority comes from permission, not from being a different person
+    // than the approver; status and allocation guards still apply.
+    $completed = $service->complete($payout, $approver, $cash->id);
     expect($completed->status)->toBe('paid');
 });
 

@@ -102,21 +102,21 @@ class CommissionShow extends Component
     }
 
     /**
-     * Informational next-step explanation mirroring the guards the services
-     * already enforce (status lifecycle, allocation state, identity-based
-     * separation of duties). Presentation only — no rule is defined here.
+     * Informational next-step explanation mirroring the status lifecycle
+     * and allocation state the services already enforce. Authority to act
+     * comes from the officer's permissions, not from who acted before.
+     * Presentation only — no rule is defined here.
      */
     private function nextActionText(): string
     {
         $commission = $this->commission();
-        $user = auth()->user();
         $allocationState = $commission->payoutAllocation?->state;
         $currentPayout = $commission->payoutAllocation?->currentItem?->payout;
 
         if ($commission->status === ReferralCommissionStatus::Cancelled) {
             return $commission->cancellation_type === 'final'
                 ? 'Komisi dibatalkan final dan tidak dapat dibuka kembali.'
-                : 'Komisi dibatalkan sementara dan hanya dapat dibuka kembali oleh petugas selain pembatalnya.';
+                : 'Komisi dibatalkan sementara dan dapat dibuka kembali oleh petugas komisi.';
         }
 
         if ($commission->status === ReferralCommissionStatus::Paid) {
@@ -132,23 +132,12 @@ class CommissionShow extends Component
         }
 
         if ($commission->status === ReferralCommissionStatus::PendingApproval) {
-            if ($commission->referrer_changed_by !== null
-                && (int) $commission->referrer_changed_by === (int) $user->id) {
-                return 'Menunggu persetujuan petugas lain — Anda tercatat sebagai petugas yang mengubah referrer, sehingga persetujuan harus dilakukan petugas yang berbeda.';
-            }
-
             return 'Menunggu persetujuan petugas komisi.';
         }
 
         // Approved / ready_to_pay.
         if ($allocationState === CommissionPayoutAllocation::STATE_RESERVED) {
-            $text = 'Berada dalam draft batch '.($currentPayout?->payout_number ?? '-').' — penyelesaian pembayaran dilakukan dari halaman detail batch.';
-
-            if ($commission->approved_by !== null && (int) $commission->approved_by === (int) $user->id) {
-                $text .= ' Anda menyetujui komisi ini, jadi penyelesaian batch harus dilakukan petugas lain.';
-            }
-
-            return $text;
+            return 'Berada dalam draft batch '.($currentPayout?->payout_number ?? '-').' — penyelesaian pembayaran dilakukan dari halaman detail batch.';
         }
 
         return $commission->status === ReferralCommissionStatus::Approved

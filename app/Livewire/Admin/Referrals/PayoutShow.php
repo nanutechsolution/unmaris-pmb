@@ -282,12 +282,6 @@ class PayoutShow extends Component
                 ->first()
             : null;
 
-        $makerCheckerWarning = ($isEditableDraft || $isReversalDraft) && $payout->items->contains(
-            fn (CommissionPayoutItem $item) => $item->commission !== null
-                && $item->commission->approved_by !== null
-                && (int) $item->commission->approved_by === (int) auth()->id(),
-        );
-
         $history = ReferralCommissionHistory::query()
             ->whereIn('referral_commission_id', $payout->items->pluck('commission_id')->all())
             ->where('meta->payout_id', $payout->id)
@@ -302,7 +296,6 @@ class PayoutShow extends Component
             'isReversalDraft' => $isReversalDraft,
             'liveReversal' => $liveReversal,
             'eligibleToAdd' => $eligibleToAdd,
-            'makerCheckerWarning' => $makerCheckerWarning,
             'history' => $history,
             'methods' => PaymentMethod::query()->active()->orderBy('sort_order')->get(),
             'formatRupiah' => fn ($value): string => $this->formatRupiah($value),
