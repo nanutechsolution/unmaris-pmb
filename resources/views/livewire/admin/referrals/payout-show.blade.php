@@ -107,7 +107,7 @@
                     @foreach ($payout->items as $item)
                         <tr class="adm-tr" wire:key="payout-item-{{ $item->id }}">
                             <td class="adm-td">
-                                <p class="font-semibold text-slate-900">{{ $item->commission?->application?->user?->name ?? '-' }}</p>
+                                <p class="font-semibold text-slate-900">@if ($item->commission)<a href="{{ route('admin.referrals.commissions.show', $item->commission) }}" class="hover:text-unmaris-blue hover:underline">{{ $item->commission?->application?->user?->name ?? '-' }}</a>@else{{ $item->commission?->application?->user?->name ?? '-' }}@endif</p>
                                 <p class="text-xs text-slate-500">{{ $item->commission?->application?->registration_number ?? '-' }} · {{ $item->commission?->admissionPath?->name ?? '-' }}</p>
                                 @if ($item->reverses_item_id)
                                     <p class="mt-0.5 text-[11px] text-amber-700">↩ mereversal item asal #{{ $item->reverses_item_id }}</p>
@@ -145,7 +145,7 @@
                 <div class="py-3" wire:key="payout-item-mobile-{{ $item->id }}">
                     <div class="flex items-start justify-between gap-3">
                         <div class="min-w-0">
-                            <p class="truncate text-sm font-semibold text-slate-900">{{ $item->commission?->application?->user?->name ?? '-' }}</p>
+                            <p class="truncate text-sm font-semibold text-slate-900">@if ($item->commission)<a href="{{ route('admin.referrals.commissions.show', $item->commission) }}" class="hover:text-unmaris-blue hover:underline">{{ $item->commission?->application?->user?->name ?? '-' }}</a>@else{{ $item->commission?->application?->user?->name ?? '-' }}@endif</p>
                             <p class="truncate text-xs text-slate-500">{{ $item->referrer_name_snapshot }} · {{ $item->commission?->application?->registration_number ?? '-' }}</p>
                             @if ($item->reverses_item_id)
                                 <p class="text-[11px] text-amber-700">↩ mereversal item asal #{{ $item->reverses_item_id }}</p>

@@ -26,6 +26,7 @@ use App\Livewire\Admin\Master\ProgramManager;
 use App\Livewire\Admin\Master\RequirementManager;
 use App\Livewire\Admin\Payments\VerificationQueue as PaymentQueue;
 use App\Livewire\Admin\Permissions\Index as PermissionsIndex;
+use App\Livewire\Admin\Referrals\CommissionShow;
 use App\Livewire\Admin\Referrals\Index as ReferralsIndex;
 use App\Livewire\Admin\Referrals\LegacyMapping;
 use App\Livewire\Admin\Referrals\PayoutCreate;
@@ -137,6 +138,10 @@ Route::middleware(['auth', 'verified', 'active', 'staff'])
             ->middleware('permission:referrals.manage')->name('referrals.payouts.create');
         Route::get('/referensi-komisi/pembayaran/{payout}', PayoutShow::class)
             ->middleware('permission:referrals.manage')->name('referrals.payouts.show');
+        // Registered after every static single-segment sibling so the
+        // wildcard can never shadow pengaturan/pemetaan/laporan/etc.
+        Route::get('/referensi-komisi/{commission}', CommissionShow::class)
+            ->middleware('permission:referrals.manage')->name('referrals.commissions.show');
         Route::get('/pembayaran/{payment}/kuitansi', PaymentReceiptController::class)
             ->middleware('permission:payments.view')->name('payments.receipt');
         Route::get('/verifikasi-dokumen', VerificationQueue::class)

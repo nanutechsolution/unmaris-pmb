@@ -159,7 +159,7 @@
                                 };
                             @endphp
                                 <td class="adm-td">
-                                    <p class="font-semibold text-slate-900">{{ $commission->application?->user?->name ?? '-' }}</p>
+                                    <p class="font-semibold text-slate-900"><a href="{{ route('admin.referrals.commissions.show', $commission) }}" class="hover:text-unmaris-blue hover:underline">{{ $commission->application?->user?->name ?? '-' }}</a></p>
                                     <p class="text-xs text-slate-500">{{ $commission->application?->registration_number ?? '-' }} &middot; {{ $commission->admissionPath?->name ?? '-' }}</p>
                                 </td>
                                 <td class="adm-td">
@@ -216,7 +216,7 @@
                         <div class="flex items-start justify-between gap-3">
                             <div class="min-w-0">
                                 <p class="truncate text-sm font-semibold text-slate-900">{{ $commission->application?->user?->name ?? '-' }}</p>
-                                <p class="truncate text-xs text-slate-500">{{ $commission->referrer_name }} &middot; {{ $commission->referral_category_name ?? '-' }}</p>
+                                <p class="truncate text-xs text-slate-500"><a href="{{ route('admin.referrals.commissions.show', $commission) }}" class="font-medium text-slate-700 hover:text-unmaris-blue hover:underline">{{ $commission->referrer_name }}</a> &middot; {{ $commission->referral_category_name ?? '-' }}</p>
                             </div>
                             <x-admin.badge :tone="$commission->status->tone()" dot>{{ $commission->status->label() }}</x-admin.badge>
                         </div>
