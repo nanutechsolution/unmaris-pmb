@@ -1,10 +1,14 @@
 @php
     $user = auth()->user();
     $canViewApplications = $user->hasPermission(\App\Enums\Permission::ApplicationsViewAny);
-    $canVerifyPayments = $user->hasPermission(\App\Enums\Permission::PaymentsVerify);
+    $canViewPayments = $user->hasPermission(\App\Enums\Permission::PaymentsView);
     $canManageReferrals = $user->hasPermission(\App\Enums\Permission::ReferralsManage);
-    $canVerifyDocuments = $user->hasPermission(\App\Enums\Permission::DocumentsVerify);
+    $canViewDocuments = $user->hasPermission(\App\Enums\Permission::DocumentsView);
     $canManageSelection = $user->hasPermission(\App\Enums\Permission::SelectionManage);
+    $canOpenSelection = $canManageSelection
+        || $user->hasPermission(\App\Enums\Permission::SelectionView)
+        || $user->hasPermission(\App\Enums\Permission::SelectionAssess)
+        || $user->hasPermission(\App\Enums\Permission::WawancaraAssess);
     $canManageExam = $user->hasPermission(\App\Enums\Permission::ExamSchedulesManage);
     $canManageAttendance = $user->hasPermission(\App\Enums\Permission::ExamAttendanceManage);
     $canViewLogs = $user->hasPermission(\App\Enums\Permission::ActivityView);
@@ -17,11 +21,13 @@
     $canViewAssignments = $user->hasPermission(\App\Enums\Permission::AssignmentsView);
     $hasMasterSection = $canManageMaster || $canManageCommittees;
     $hasSystemSection = $canManageSettings || $canViewUsers || $canManageRoles || $canManagePermissions || $canViewAssignments || $canViewLogs;
+    $hasPendaftaranSection = $canViewApplications || $canViewPayments || $canViewDocuments || $canManageReferrals || $canOpenSelection || $canManageExam || $canManageAttendance;
 @endphp
 
 <aside x-cloak class="adm-sidebar lg:translate-x-0" :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full'">
+    @php($brandHref = $canViewApplications ? route('admin.dashboard') : ($canManageAttendance ? route('admin.exam.attendance') : ($canOpenSelection ? route('admin.selection.index') : route('admin.exam.schedules.index'))))
     <div class="flex h-16 shrink-0 items-center gap-3 border-b border-white/10 px-5">
-        <a href="{{ route('admin.dashboard') }}" class="flex min-w-0 items-center gap-3">
+        <a href="{{ $brandHref }}" class="flex min-w-0 items-center gap-3">
             <span class="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-white/95 ring-1 ring-white/20">
                 <img src="{{ asset('images/logo.png') }}" alt="UNMARIS" class="h-8 w-8 object-contain">
             </span>
@@ -38,26 +44,31 @@
     </div>
 
     <nav class="adm-scrollbar flex-1 space-y-0.5 overflow-y-auto px-3 py-3" aria-label="Navigasi utama">
-        <x-admin.nav-link :href="route('admin.dashboard')" icon="home" :active="request()->routeIs('admin.dashboard')">Dashboard</x-admin.nav-link>
+        @if ($canViewApplications)
+            <x-admin.nav-link :href="route('admin.dashboard')" icon="home" :active="request()->routeIs('admin.dashboard')">Dashboard</x-admin.nav-link>
+        @endif
 
-        <p class="adm-nav-section">Pendaftaran</p>
+        @if ($hasPendaftaranSection)
+            <p class="adm-nav-section">Pendaftaran</p>
+        @endif
         @if ($canViewApplications)
             <x-admin.nav-link :href="route('admin.applications.index')" icon="users" :active="request()->routeIs('admin.applications.*')">Data Pendaftar</x-admin.nav-link>
         @endif
-        @if ($canVerifyPayments)
+        @if ($canViewPayments)
             <x-admin.nav-link :href="route('admin.payments.index')" icon="banknotes" :active="request()->routeIs('admin.payments.*')">Verifikasi Pembayaran</x-admin.nav-link>
         @endif
-        @if ($canVerifyDocuments)
+        @if ($canViewDocuments)
             <x-admin.nav-link :href="route('admin.documents.index')" icon="document-check" :active="request()->routeIs('admin.documents.*')">Verifikasi Dokumen</x-admin.nav-link>
         @endif
         @if ($canManageReferrals)
             <x-admin.nav-link :href="route('admin.referrals.index')" icon="banknotes" :active="request()->routeIs('admin.referrals.*')">Referensi & Komisi</x-admin.nav-link>
         @endif
-        @if ($canManageSelection)
+        @if ($canOpenSelection)
             <x-admin.nav-link :href="route('admin.selection.index')" icon="target" :active="request()->routeIs('admin.selection.*')">Seleksi & Kelulusan</x-admin.nav-link>
         @endif
         @if ($canManageExam)
-            <x-admin.nav-link :href="route('admin.exam.schedules.index')" icon="calendar" :active="request()->routeIs('admin.exam.*')">Jadwal Ujian</x-admin.nav-link>
+            <x-admin.nav-link :href="route('admin.exam.schedules.index')" icon="calendar" :active="request()->routeIs('admin.exam.schedules.*')">Jadwal Ujian</x-admin.nav-link>
+            <x-admin.nav-link :href="route('admin.exam.participants')" icon="identification" :active="request()->routeIs('admin.exam.participants')">Peserta Ujian</x-admin.nav-link>
         @endif
         @if ($canManageAttendance)
             <x-admin.nav-link :href="route('admin.exam.attendance')" icon="clipboard" :active="request()->routeIs('admin.exam.attendance')">Kehadiran Ujian</x-admin.nav-link>

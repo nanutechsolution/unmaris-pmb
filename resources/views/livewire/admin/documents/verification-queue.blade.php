@@ -1,7 +1,9 @@
 <div class="adm-page">
     <x-admin.page-header title="Verifikasi Dokumen" eyebrow="Administrasi" subtitle="Periksa keabsahan berkas yang diunggah calon mahasiswa.">
         <x-slot:actions>
-            <a href="{{ route('admin.dashboard') }}" class="adm-btn-secondary"><x-admin.icon name="home" class="h-4 w-4" /> Dashboard</a>
+            @if (auth()->user()->hasPermission(\App\Enums\Permission::ApplicationsViewAny))
+                <a href="{{ route('admin.dashboard') }}" class="adm-btn-secondary"><x-admin.icon name="home" class="h-4 w-4" /> Dashboard</a>
+            @endif
         </x-slot:actions>
     </x-admin.page-header>
 
@@ -38,6 +40,9 @@
 
         @if ($documents->isEmpty())
             <x-admin.empty-state icon="document-check" title="Tidak ada dokumen" description="Belum ada berkas yang cocok dengan filter saat ini." />
+            <div class="px-5 pb-5 text-center">
+                <button type="button" wire:click="clearFilters" class="adm-btn-secondary adm-btn-sm">Atur Ulang Filter</button>
+            </div>
         @else
             <div class="divide-y divide-slate-100">
                 @foreach ($documents as $document)
@@ -62,7 +67,7 @@
                                     <x-admin.icon name="eye" class="h-3.5 w-3.5" /> Lihat Berkas
                                 </a>
                             @endif
-                            @if ($document->status === \App\Enums\DocumentStatus::Pending)
+                            @if ($document->status === \App\Enums\DocumentStatus::Pending && auth()->user()->can('verify', $document))
                                 <button type="button" wire:click="openReview({{ $document->id }}, 'approved')" class="adm-btn-primary adm-btn-sm">Setujui</button>
                                 @can('documents.reject')
                                     <button type="button" wire:click="openReview({{ $document->id }}, 'rejected')" class="adm-btn-danger-soft adm-btn-sm">Tolak</button>
@@ -89,6 +94,7 @@
                     <button type="button" wire:click="closeReview" class="adm-btn-icon" aria-label="Tutup"><x-admin.icon name="x" class="h-5 w-5" /></button>
                 </div>
                 <div class="space-y-4 px-5 py-4">
+                    @error('review') <x-admin.alert type="warning">{{ $message }}</x-admin.alert> @enderror
                     @if ($reviewing->hasFile())
                         <a href="{{ route('files.document', $reviewing) }}" target="_blank" rel="noopener" class="inline-flex text-xs font-semibold text-unmaris-blue hover:underline">Buka berkas di tab baru &rarr;</a>
                     @endif

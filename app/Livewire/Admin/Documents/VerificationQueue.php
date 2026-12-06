@@ -7,6 +7,7 @@ use App\Enums\DocumentStatus;
 use App\Models\ApplicationDocument;
 use App\Models\DocumentRequirement;
 use App\Services\DocumentService;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Url;
@@ -36,7 +37,17 @@ class VerificationQueue extends Component
 
     public function mount(): void
     {
-        Gate::authorize('documents.verify');
+        // Page access is view-only; approve/reject actions are gated
+        // separately (permission + task assignment) on open and confirm.
+        Gate::authorize('documents.view');
+    }
+
+    public function clearFilters(): void
+    {
+        $this->search = '';
+        $this->status = 'pending';
+        $this->requirement = '';
+        $this->resetPage();
     }
 
     public function updating(string $property): void
@@ -50,7 +61,13 @@ class VerificationQueue extends Component
     {
         $document = ApplicationDocument::query()->with('requirement', 'application')->findOrFail($documentId);
 
-        Gate::authorize('verify', $document);
+        try {
+            Gate::authorize('verify', $document);
+        } catch (AuthorizationException) {
+            $this->addError('review', 'Anda tidak memiliki penugasan untuk memverifikasi dokumen ini.');
+
+            return;
+        }
 
         if ($document->status === DocumentStatus::Draft
             || $document->application?->status === ApplicationStatus::Draft) {
@@ -75,7 +92,13 @@ class VerificationQueue extends Component
     {
         $document = ApplicationDocument::query()->findOrFail($this->reviewingId);
 
-        Gate::authorize('verify', $document);
+        try {
+            Gate::authorize('verify', $document);
+        } catch (AuthorizationException) {
+            $this->addError('review', 'Anda tidak memiliki penugasan untuk memverifikasi dokumen ini. Tindakan tidak dijalankan; periksa kembali penugasan Anda.');
+
+            return;
+        }
 
         if ($this->decision === DocumentStatus::Rejected->value) {
             $this->validate([

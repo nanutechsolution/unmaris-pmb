@@ -5,6 +5,7 @@ namespace App\Livewire\Admin\Payments;
 use App\Enums\PaymentStatus;
 use App\Models\Payment;
 use App\Services\PaymentService;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Url;
@@ -31,7 +32,16 @@ class VerificationQueue extends Component
 
     public function mount(): void
     {
-        Gate::authorize('payments.verify');
+        // Page access is view-only; verify/reject actions are gated
+        // separately (permission + task assignment) on open and confirm.
+        Gate::authorize('payments.view');
+    }
+
+    public function clearFilters(): void
+    {
+        $this->search = '';
+        $this->status = 'pending';
+        $this->resetPage();
     }
 
     public function updating(string $property): void
@@ -45,7 +55,13 @@ class VerificationQueue extends Component
     {
         $payment = Payment::query()->with('application.user')->findOrFail($paymentId);
 
-        Gate::authorize('verify', $payment);
+        try {
+            Gate::authorize('verify', $payment);
+        } catch (AuthorizationException) {
+            $this->addError('review', 'Anda tidak memiliki penugasan untuk memverifikasi pembayaran ini.');
+
+            return;
+        }
 
         $this->reviewingId = $payment->id;
         $this->decision = $decision;
@@ -63,7 +79,13 @@ class VerificationQueue extends Component
     {
         $payment = Payment::query()->with('application')->findOrFail($this->reviewingId);
 
-        Gate::authorize('verify', $payment);
+        try {
+            Gate::authorize('verify', $payment);
+        } catch (AuthorizationException) {
+            $this->addError('review', 'Anda tidak memiliki penugasan untuk memverifikasi pembayaran ini. Tindakan tidak dijalankan; periksa kembali penugasan Anda.');
+
+            return;
+        }
 
         if ($this->decision === PaymentStatus::Rejected->value) {
             $this->validate([

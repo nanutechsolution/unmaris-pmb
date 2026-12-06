@@ -108,11 +108,15 @@ class SelectionFlowService
         if ($setting->written_pass_enabled) {
             $threshold = (float) $setting->written_pass_score;
 
-            if ($written->score === null) {
+            // Single source of truth: the threshold reads the score stored
+            // on selection_results, never exam_participants.score.
+            $writtenScore = $application->selection?->written_score;
+
+            if ($writtenScore === null) {
                 return ['eligible' => false, 'reason' => 'Nilai ujian tulis belum diisi.'];
             }
 
-            if ((float) $written->score < $threshold) {
+            if ((float) $writtenScore < $threshold) {
                 return ['eligible' => false, 'reason' => 'Nilai ujian tulis belum mencapai batas '.$threshold.'.'];
             }
         }

@@ -15,11 +15,12 @@ use App\Models\ExamParticipant;
 use App\Models\ExamSchedule;
 use App\Models\ExamSession;
 use App\Models\User;
+use App\Services\ApplicationService;
 use App\Services\ExamPlacementService;
 use App\Services\ExamScheduleService;
-use App\Services\ApplicationService;
 use App\Services\PaymentService;
 use App\Services\SelectionFlowService;
+use App\Services\SelectionService;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 
@@ -150,7 +151,7 @@ test('written then interview flow requires attendance at the written exam', func
     expect($service->eligibilityFor($application->fresh(), $interview)['eligible'])->toBeFalse();
 
     $service->markAttendance($writtenParticipant, ExamParticipantStatus::Attended, makeUser('admin'));
-    $writtenParticipant->forceFill(['score' => 80])->save();
+    app(SelectionService::class)->recordScores($application->fresh(), makeUser('admin'), 80.0, null);
 
     expect($service->eligibilityFor($application->fresh(), $interview)['eligible'])->toBeTrue();
 
@@ -196,7 +197,7 @@ test('interview eligibility follows configurable minimum score and can be disabl
 
     $participant = $service->assign($session, $application, makeUser('admin'));
     $service->markAttendance($participant, ExamParticipantStatus::Attended, makeUser('admin'));
-    $participant->forceFill(['score' => 60])->save();
+    app(SelectionService::class)->recordScores($application->fresh(), makeUser('admin'), 60.0, null);
 
     expect($service->eligibilityFor($application->fresh(), examMakeSchedule(['exam_type' => ExamType::Interview->value]))['eligible'])
         ->toBeFalse();

@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\Permission;
 use App\Http\Controllers\ActiveRoleController;
 use App\Http\Controllers\CommitteeDecreeController;
 use App\Http\Controllers\ExamCardController;
@@ -139,7 +140,7 @@ Route::middleware(['auth', 'verified', 'active', 'staff'])
             ->middleware('permission:documents.view')->name('documents.index');
 
         Route::get('/seleksi', SelectionIndex::class)
-            ->middleware('permission:selection.manage')->name('selection.index');
+            ->middleware('permission:selection.view,selection.manage,selection.assess,wawancara.assess')->name('selection.index');
         Route::get('/log-aktivitas', AdminLogs::class)
             ->middleware('permission:activity.view')->name('logs');
 
@@ -185,9 +186,34 @@ Route::middleware(['auth', 'verified', 'active', 'staff'])
 |--------------------------------------------------------------------------
 */
 Route::get('/dashboard', function () {
-    return auth()->user()?->isStaff()
-        ? redirect()->route('admin.dashboard')
-        : redirect()->route('camaba.dashboard');
+    $user = auth()->user();
+
+    if (! $user?->isStaff()) {
+        return redirect()->route('camaba.dashboard');
+    }
+
+    // Staff land on a workspace they can actually open: the general
+    // dashboard requires applications.viewAny, which task-only roles
+    // (exam proctors, interviewers) intentionally do not hold.
+    if ($user->hasPermission(Permission::ApplicationsViewAny)) {
+        return redirect()->route('admin.dashboard');
+    }
+
+    if ($user->hasPermission(Permission::ExamAttendanceManage)) {
+        return redirect()->route('admin.exam.attendance');
+    }
+
+    if ($user->hasPermission(Permission::SelectionView)
+        || $user->hasPermission(Permission::WawancaraAssess)
+        || $user->hasPermission(Permission::SelectionAssess)) {
+        return redirect()->route('admin.selection.index');
+    }
+
+    if ($user->hasPermission(Permission::ExamSchedulesManage)) {
+        return redirect()->route('admin.exam.schedules.index');
+    }
+
+    return redirect()->route('admin.dashboard');
 })->middleware(['auth', 'verified', 'active'])->name('dashboard');
 
 Route::middleware(['auth', 'active'])->group(function () {

@@ -1,7 +1,9 @@
 <div class="adm-page">
     <x-admin.page-header title="Verifikasi Pembayaran" eyebrow="Keuangan" subtitle="Periksa bukti transfer dan pastikan nominal sesuai tagihan.">
         <x-slot:actions>
-            <a href="{{ route('admin.dashboard') }}" class="adm-btn-secondary"><x-admin.icon name="home" class="h-4 w-4" /> Dashboard</a>
+            @if (auth()->user()->hasPermission(\App\Enums\Permission::ApplicationsViewAny))
+                <a href="{{ route('admin.dashboard') }}" class="adm-btn-secondary"><x-admin.icon name="home" class="h-4 w-4" /> Dashboard</a>
+            @endif
         </x-slot:actions>
     </x-admin.page-header>
 
@@ -30,6 +32,9 @@
 
         @if ($payments->isEmpty())
             <x-admin.empty-state icon="banknotes" title="Tidak ada pembayaran" description="Belum ada tagihan yang cocok dengan filter saat ini." />
+            <div class="px-5 pb-5 text-center">
+                <button type="button" wire:click="clearFilters" class="adm-btn-secondary adm-btn-sm">Atur Ulang Filter</button>
+            </div>
         @else
             <div class="divide-y divide-slate-100">
                 @foreach ($payments as $payment)
@@ -61,7 +66,7 @@
                             @else
                                 <span class="text-[11px] text-slate-400">Belum ada bukti</span>
                             @endif
-                            @if ($payment->status === \App\Enums\PaymentStatus::Pending && $payment->hasProof())
+                            @if ($payment->status === \App\Enums\PaymentStatus::Pending && $payment->hasProof() && auth()->user()->can('verify', $payment))
                                 <button type="button" wire:click="openReview({{ $payment->id }}, 'verified')" class="adm-btn-primary adm-btn-sm">Verifikasi</button>
                                 @can('payments.reject')
                                     <button type="button" wire:click="openReview({{ $payment->id }}, 'rejected')" class="adm-btn-danger-soft adm-btn-sm">Tolak</button>
@@ -88,6 +93,7 @@
                     <button type="button" wire:click="closeReview" class="adm-btn-icon" aria-label="Tutup"><x-admin.icon name="x" class="h-5 w-5" /></button>
                 </div>
                 <div class="space-y-4 px-5 py-4">
+                    @error('review') <x-admin.alert type="warning">{{ $message }}</x-admin.alert> @enderror
                     <div class="rounded-lg bg-slate-50 px-4 py-3 text-xs text-slate-600">
                         <p>Nominal tagihan: <span class="font-bold text-slate-900">Rp {{ number_format((float) $reviewing->amount, 0, ',', '.') }}</span></p>
                         <p class="mt-1">Rekening tujuan: {{ $reviewing->method?->name ?? '-' }}</p>

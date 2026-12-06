@@ -54,12 +54,13 @@ class Dashboard extends Component
         $submitted = (clone $applications)->whereIn('status', [
             ApplicationStatus::Submitted->value,
             ApplicationStatus::UnderReview->value,
-            ApplicationStatus::NeedsRevision->value,
         ])->count();
+        $needsRevision = (clone $applications)->where('status', ApplicationStatus::NeedsRevision->value)->count();
 
         $stats = [
             ['label' => 'Total Pendaftar', 'value' => number_format($total, 0, ',', '.'), 'hint' => $period?->name ?? 'Semua periode', 'icon' => 'users', 'tone' => 'blue', 'href' => route('admin.applications.index')],
-            ['label' => 'Menunggu Verifikasi', 'value' => number_format($submitted, 0, ',', '.'), 'hint' => 'Pendaftaran dalam proses', 'icon' => 'clipboard', 'tone' => 'yellow', 'href' => route('admin.applications.index')],
+            ['label' => 'Menunggu Pemeriksaan Petugas', 'value' => number_format($submitted, 0, ',', '.'), 'hint' => 'Pendaftaran yang diajukan dan belum terverifikasi', 'icon' => 'clock', 'tone' => 'yellow', 'href' => route('admin.applications.index')],
+            ['label' => 'Menunggu Perbaikan Pendaftar', 'value' => number_format($needsRevision, 0, ',', '.'), 'hint' => 'Pendaftaran dikembalikan untuk diperbaiki camaba', 'icon' => 'alert', 'tone' => 'red', 'href' => route('admin.applications.index', ['status' => ApplicationStatus::NeedsRevision->value])],
         ];
 
         if ($canVerifyPayments) {
@@ -109,8 +110,17 @@ class Dashboard extends Component
             ->whereHas('application', fn ($query) => $query->visibleTo($user))
             ->count();
 
+        // Mirror the Logs page scoping exactly: non-global staff only see
+        // logs for applications inside their data scope (plus system logs
+        // without an application), so the dashboard cannot leak cross-scope
+        // activity that the Logs page itself would hide.
+        $scopedLogs = ! $user->isSuperAdmin() && ! $user->hasAllDataScope();
         $recentLogs = $canViewLogs
-            ? ActivityLog::query()->with(['user', 'application'])->latest('id')->take(10)->get()
+            ? ActivityLog::query()
+                ->with(['user', 'application'])
+                ->when($scopedLogs, fn ($query) => $query->where(fn ($query) => $query->whereNull('application_id')
+                    ->orWhereHas('application', fn ($application) => $application->visibleTo($user))))
+                ->latest('id')->take(10)->get()
             : collect();
 
         $breakdown = function (string $column, string $relation, string $fallback) use ($applications) {

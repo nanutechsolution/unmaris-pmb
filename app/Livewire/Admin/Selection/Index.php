@@ -3,6 +3,8 @@
 namespace App\Livewire\Admin\Selection;
 
 use App\Enums\ApplicationStatus;
+use App\Enums\AssignmentTaskType;
+use App\Enums\Permission;
 use App\Enums\SelectionStatus;
 use App\Livewire\Concerns\ThrottlesActions;
 use App\Models\Application;
@@ -43,9 +45,28 @@ class Index extends Component
 
     public string $correction_reason = '';
 
+    public ?int $assessingId = null;
+
+    public string $assess_written = '';
+
+    public string $assess_interview = '';
+
+    public bool $assessCanWritten = false;
+
+    public bool $assessCanInterview = false;
+
     public function mount(): void
     {
-        Gate::authorize('selection.manage');
+        // Page access mirrors the route gate: holders of the view permission
+        // may monitor, assessors may record their own scores, and only
+        // selection managers may decide/announce (enforced per action).
+        abort_unless(
+            auth()->user()->hasPermission(Permission::SelectionView)
+            || auth()->user()->hasPermission(Permission::SelectionManage)
+            || auth()->user()->hasPermission(Permission::SelectionAssess)
+            || auth()->user()->hasPermission(Permission::WawancaraAssess),
+            403,
+        );
     }
 
     public function updating(string $property): void
@@ -131,6 +152,75 @@ class Index extends Component
         $this->closeDecision();
     }
 
+    public function openAssess(int $applicationId): void
+    {
+        $application = Application::query()
+            ->with(['selection'])
+            ->findOrFail($applicationId);
+
+        $user = auth()->user();
+        $this->assessCanWritten = $user->hasPermission(Permission::SelectionAssess)
+            && $user->canPerformTask($application, AssignmentTaskType::WrittenExam);
+        $this->assessCanInterview = $user->hasPermission(Permission::WawancaraAssess)
+            && $user->canPerformTask($application, AssignmentTaskType::Interview);
+
+        if (! $this->assessCanWritten && ! $this->assessCanInterview) {
+            $this->addError('assess', 'Anda tidak memiliki penugasan penilaian untuk pendaftar ini.');
+
+            return;
+        }
+
+        if ($application->selection && $application->selection->status !== SelectionStatus::Pending) {
+            $this->addError('assess', 'Keputusan seleksi sudah ditetapkan. Nilai hanya dapat diubah melalui koreksi keputusan oleh panitia seleksi.');
+
+            return;
+        }
+
+        $this->assessingId = $application->id;
+        // Single source of truth: prefill only from selection_results,
+        // never from the legacy exam_participants.score column.
+        $this->assess_written = $application->selection?->written_score !== null ? (string) $application->selection->written_score : '';
+        $this->assess_interview = $application->selection?->interview_score !== null ? (string) $application->selection->interview_score : '';
+        $this->resetErrorBag();
+    }
+
+    public function closeAssess(): void
+    {
+        $this->reset('assessingId', 'assess_written', 'assess_interview', 'assessCanWritten', 'assessCanInterview');
+        $this->resetErrorBag();
+    }
+
+    public function saveAssess(SelectionService $service): void
+    {
+        $application = Application::query()->findOrFail($this->assessingId);
+
+        $this->throttleAction('selection-assess', 'assess', 15, 300);
+
+        $validated = $this->validate([
+            'assess_written' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'assess_interview' => ['nullable', 'numeric', 'min:0', 'max:100'],
+        ], [
+            'assess_written.numeric' => 'Nilai tes tulis harus berupa angka.',
+            'assess_interview.numeric' => 'Nilai wawancara harus berupa angka.',
+        ]);
+
+        try {
+            $service->recordScores(
+                $application,
+                auth()->user(),
+                $this->assessCanWritten && ($validated['assess_written'] ?? '') !== '' ? (float) $validated['assess_written'] : null,
+                $this->assessCanInterview && ($validated['assess_interview'] ?? '') !== '' ? (float) $validated['assess_interview'] : null,
+            );
+            session()->flash('status', 'Nilai seleksi berhasil disimpan.');
+        } catch (RuntimeException $exception) {
+            $this->addError('assess', $exception->getMessage());
+
+            return;
+        }
+
+        $this->closeAssess();
+    }
+
     public function announce(int $applicationId, SelectionService $service): void
     {
         $application = Application::query()->findOrFail($applicationId);
@@ -177,6 +267,7 @@ class Index extends Component
             'applications' => $applications,
             'programs' => StudyProgram::active()->orderBy('name')->get(),
             'editing' => $this->editingId ? Application::with(['user', 'selection', 'firstChoice', 'secondChoice', 'acceptedProgram'])->find($this->editingId) : null,
+            'editingAssess' => $this->assessingId ? Application::with(['user', 'selection'])->find($this->assessingId) : null,
             'statuses' => SelectionStatus::options(),
             'canPublish' => auth()->user()->hasPermission(\App\Enums\Permission::SelectionPublish),
         ]);

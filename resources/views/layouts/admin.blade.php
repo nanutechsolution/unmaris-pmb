@@ -90,10 +90,12 @@
                                     <x-admin.icon name="user" class="h-4 w-4 text-slate-400" />
                                     Profil Saya
                                 </a>
-                                <a href="{{ route('admin.dashboard') }}" class="adm-user-menu-item" role="menuitem">
-                                    <x-admin.icon name="home" class="h-4 w-4 text-slate-400" />
-                                    Dashboard
-                                </a>
+                                @if (auth()->user()?->hasPermission(\App\Enums\Permission::ApplicationsViewAny))
+                                    <a href="{{ route('admin.dashboard') }}" class="adm-user-menu-item" role="menuitem">
+                                        <x-admin.icon name="home" class="h-4 w-4 text-slate-400" />
+                                        Dashboard
+                                    </a>
+                                @endif
                             </div>
                             <div class="border-t border-slate-100 py-1">
                                 <form method="POST" action="{{ route('logout') }}">

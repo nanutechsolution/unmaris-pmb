@@ -1,7 +1,9 @@
 <div class="adm-page">
     <x-admin.page-header title="Seleksi & Kelulusan" eyebrow="Keputusan" subtitle="Tetapkan nilai, keputusan kelulusan, dan umumkan hasil kepada pendaftar.">
         <x-slot:actions>
-            <a href="{{ route('admin.dashboard') }}" class="adm-btn-secondary"><x-admin.icon name="home" class="h-4 w-4" /> Dashboard</a>
+            @if (auth()->user()->hasPermission(\App\Enums\Permission::ApplicationsViewAny))
+                <a href="{{ route('admin.dashboard') }}" class="adm-btn-secondary"><x-admin.icon name="home" class="h-4 w-4" /> Dashboard</a>
+            @endif
         </x-slot:actions>
     </x-admin.page-header>
 
@@ -10,6 +12,7 @@
     @endif
     @error('decision') <x-admin.alert type="warning">{{ $message }}</x-admin.alert> @enderror
     @error('announce') <x-admin.alert type="warning">{{ $message }}</x-admin.alert> @enderror
+    @error('assess') <x-admin.alert type="warning">{{ $message }}</x-admin.alert> @enderror
 
     <x-admin.card :padding="false">
         <div class="adm-toolbar">
@@ -36,6 +39,7 @@
             <div class="divide-y divide-slate-100">
                 @foreach ($applications as $application)
                     @php($selection = $application->selection)
+                    @php($canAssessRow = (! $selection || $selection->status === \App\Enums\SelectionStatus::Pending) && ((auth()->user()->hasPermission(\App\Enums\Permission::SelectionAssess) && auth()->user()->canPerformTask($application, \App\Enums\AssignmentTaskType::WrittenExam)) || (auth()->user()->hasPermission(\App\Enums\Permission::WawancaraAssess) && auth()->user()->canPerformTask($application, \App\Enums\AssignmentTaskType::Interview))))
                     <div class="flex flex-col gap-4 px-5 py-4 xl:flex-row xl:items-center" wire:key="selection-{{ $application->id }}">
                         <div class="flex min-w-0 flex-1 items-start gap-3">
                             <x-admin.avatar :name="$application->user?->name ?? '?'" size="sm" />
@@ -61,9 +65,14 @@
 
                         <div class="flex flex-wrap items-center gap-2">
                             <a href="{{ route('admin.applications.show', $application) }}" class="adm-btn-ghost adm-btn-sm">Detail</a>
-                            <button type="button" wire:click="openDecision({{ $application->id }})" class="adm-btn-secondary adm-btn-sm">
-                                {{ $selection && $selection->status->value !== 'pending' ? 'Ubah Keputusan' : 'Tetapkan Keputusan' }}
-                            </button>
+                            @if ($canAssessRow)
+                                <button type="button" wire:click="openAssess({{ $application->id }})" class="adm-btn-secondary adm-btn-sm">Nilai</button>
+                            @endif
+                            @can('manageSelection', $application)
+                                <button type="button" wire:click="openDecision({{ $application->id }})" class="adm-btn-secondary adm-btn-sm">
+                                    {{ $selection && $selection->status->value !== 'pending' ? 'Ubah Keputusan' : 'Tetapkan Keputusan' }}
+                                </button>
+                            @endcan
                             @if ($canPublish && $selection && $selection->status->value !== 'pending' && ! $selection->announced_at)
                                 <button type="button" wire:click="announce({{ $application->id }})" wire:loading.attr="disabled" class="adm-btn-primary adm-btn-sm">
                                     Umumkan
@@ -141,6 +150,44 @@
                 <div class="flex flex-col-reverse gap-2 border-t border-slate-100 px-5 py-4 sm:flex-row sm:justify-end">
                     <button type="button" wire:click="closeDecision" class="adm-btn-secondary">Batal</button>
                     <button type="button" wire:click="saveDecision" wire:loading.attr="disabled" class="adm-btn-primary">Simpan Keputusan</button>
+                </div>
+            </div>
+        </div>
+    @endif
+
+    @if ($editingAssess)
+        <div class="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/60 p-0 backdrop-blur-sm sm:items-center sm:p-4" wire:key="selection-assess-modal">
+            <div class="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-t-2xl bg-white shadow-2xl sm:rounded-2xl">
+                <div class="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
+                    <div>
+                        <h2 class="text-sm font-bold text-slate-900">Penilaian Seleksi</h2>
+                        <p class="mt-0.5 text-xs text-slate-500">{{ $editingAssess->user?->name }} · {{ $editingAssess->registration_number }}</p>
+                    </div>
+                    <button type="button" wire:click="closeAssess" class="adm-btn-icon" aria-label="Tutup"><x-admin.icon name="x" class="h-5 w-5" /></button>
+                </div>
+
+                <div class="grid gap-4 px-5 py-4 sm:grid-cols-2">
+                    @error('assess') <x-admin.alert type="warning" class="sm:col-span-2">{{ $message }}</x-admin.alert> @enderror
+                    @if ($assessCanWritten)
+                        <div>
+                            <label class="adm-label" for="assess-written">Nilai Tes Tulis (0–100)</label>
+                            <input id="assess-written" type="number" min="0" max="100" step="0.01" wire:model="assess_written" class="adm-input" placeholder="Opsional">
+                            @error('assess_written') <span class="adm-error">{{ $message }}</span> @enderror
+                        </div>
+                    @endif
+                    @if ($assessCanInterview)
+                        <div>
+                            <label class="adm-label" for="assess-interview">Nilai Wawancara (0–100)</label>
+                            <input id="assess-interview" type="number" min="0" max="100" step="0.01" wire:model="assess_interview" class="adm-input" placeholder="Opsional">
+                            @error('assess_interview') <span class="adm-error">{{ $message }}</span> @enderror
+                        </div>
+                    @endif
+                    <p class="text-xs text-slate-500 sm:col-span-2">Nilai yang Anda simpan menjadi dasar keputusan panitia seleksi. Penetapan kelulusan dan pengumuman hasil dilakukan oleh panitia seleksi.</p>
+                </div>
+
+                <div class="flex flex-col-reverse gap-2 border-t border-slate-100 px-5 py-4 sm:flex-row sm:justify-end">
+                    <button type="button" wire:click="closeAssess" class="adm-btn-secondary">Batal</button>
+                    <button type="button" wire:click="saveAssess" wire:loading.attr="disabled" class="adm-btn-primary">Simpan Nilai</button>
                 </div>
             </div>
         </div>

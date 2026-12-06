@@ -50,7 +50,9 @@ class SelectionService
         }
 
         return DB::transaction(function () use ($application, $status, $writtenScore, $interviewScore, $notes, $actor, $acceptedProgramId, $correctionReason) {
-            $application = $application->fresh(['selection', 'payment', 'documents']);
+            // Same application-row lock as recordScores(): decision writes
+            // and assessor score writes are serialized per application.
+            $application = Application::query()->lockForUpdate()->with(['selection', 'payment', 'documents'])->findOrFail($application->id);
 
             $selection = $application->selection;
             $hasDecision = $selection !== null
@@ -178,6 +180,94 @@ class SelectionService
         ];
     }
 
+    /**
+     * Record assessor scores without granting decision/manage rights. Only
+     * the score types the actor is permitted to assess (permission + task
+     * assignment) may be written, and only before a final decision exists;
+     * changing the basis of a decided result remains the manager-only
+     * correction flow in decide(). Scores are stored only on
+     * selection_results (the single source of truth); exam participant
+     * rows keep operational attendance data and their legacy score column
+     * is never written or read by selection logic. A null score leaves
+     * that field unchanged.
+     */
+    public function recordScores(Application $application, User $actor, ?float $writtenScore, ?float $interviewScore): SelectionResult
+    {
+        if ($writtenScore !== null && (! $actor->hasPermission(Permission::SelectionAssess)
+            || ! $actor->canPerformTask($application, AssignmentTaskType::WrittenExam))) {
+            throw new RuntimeException('Anda tidak memiliki izin atau penugasan untuk menilai ujian tulis pendaftar ini.');
+        }
+
+        if ($interviewScore !== null && (! $actor->hasPermission(Permission::WawancaraAssess)
+            || ! $actor->canPerformTask($application, AssignmentTaskType::Interview))) {
+            throw new RuntimeException('Anda tidak memiliki izin atau penugasan untuk menilai wawancara pendaftar ini.');
+        }
+
+        if ($writtenScore === null && $interviewScore === null) {
+            throw new RuntimeException('Tidak ada nilai yang perlu disimpan.');
+        }
+
+        return DB::transaction(function () use ($application, $writtenScore, $interviewScore) {
+            // Serialize every selection-score writer on the application row:
+            // recordScores and decide() both lock it first, so concurrent
+            // writes are serialized and re-read under the lock instead of
+            // silently overwriting each other.
+            $application = Application::query()->lockForUpdate()->with('selection')->findOrFail($application->id);
+
+            if ($application->status === ApplicationStatus::Withdrawn) {
+                throw new RuntimeException('Pendaftaran sudah dibatalkan. Nilai seleksi tidak dapat dicatat.');
+            }
+
+            $selection = $application->selection;
+
+            if ($selection && $selection->status !== SelectionStatus::Pending) {
+                throw new RuntimeException('Keputusan seleksi sudah ditetapkan. Nilai hanya dapat diubah melalui koreksi keputusan oleh panitia seleksi.');
+            }
+
+            if (! $selection) {
+                if ($application->status !== ApplicationStatus::Verified) {
+                    throw new RuntimeException('Pendaftaran belum terverifikasi. Selesaikan verifikasi pembayaran dan dokumen terlebih dahulu.');
+                }
+
+                $selection = new SelectionResult([
+                    'application_id' => $application->id,
+                    'status' => SelectionStatus::Pending,
+                ]);
+            }
+
+            $before = [
+                'written_score' => $selection->written_score !== null ? (float) $selection->written_score : null,
+                'interview_score' => $selection->interview_score !== null ? (float) $selection->interview_score : null,
+                'final_score' => $selection->final_score !== null ? (float) $selection->final_score : null,
+            ];
+
+            if ($writtenScore !== null) {
+                $selection->written_score = $writtenScore;
+            }
+
+            if ($interviewScore !== null) {
+                $selection->interview_score = $interviewScore;
+            }
+
+            $scores = collect([$selection->written_score, $selection->interview_score])
+                ->filter(fn ($value) => $value !== null);
+            $selection->final_score = $scores->isNotEmpty() ? round($scores->avg(), 2) : null;
+            $selection->save();
+
+            ActivityLogger::log('selection.scored', 'Nilai seleksi dicatat oleh penilai.', $application, [
+                'selection_id' => $selection->id,
+                'before' => $before,
+                'after' => [
+                    'written_score' => $selection->written_score !== null ? (float) $selection->written_score : null,
+                    'interview_score' => $selection->interview_score !== null ? (float) $selection->interview_score : null,
+                    'final_score' => $selection->final_score !== null ? (float) $selection->final_score : null,
+                ],
+            ]);
+
+            return $selection->fresh();
+        });
+    }
+
     public function announce(Application $application, User $actor): SelectionResult
     {
         if (! $actor->hasPermission(Permission::SelectionManage)
@@ -187,7 +277,7 @@ class SelectionService
         }
 
         return DB::transaction(function () use ($application, $actor) {
-            $application = $application->fresh(['selection', 'user', 'firstChoice', 'acceptedProgram']);
+            $application = Application::query()->lockForUpdate()->with(['selection', 'user', 'firstChoice', 'acceptedProgram'])->findOrFail($application->id);
             $selection = $application->selection;
 
             if (! $selection || $selection->status === SelectionStatus::Pending) {

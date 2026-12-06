@@ -143,7 +143,13 @@ class Show extends Component
             return;
         }
 
-        Gate::authorize('verify', $payment);
+        try {
+            Gate::authorize('verify', $payment);
+        } catch (\Illuminate\Auth\Access\AuthorizationException) {
+            $this->addError('cash', 'Anda tidak memiliki penugasan untuk memverifikasi pembayaran ini. Tindakan tidak dijalankan; periksa kembali penugasan Anda.');
+
+            return;
+        }
 
         $this->validate([
             'cashPaidAt' => ['required', 'date'],
@@ -175,7 +181,13 @@ class Show extends Component
             return;
         }
 
-        Gate::authorize('verify', $payment);
+        try {
+            Gate::authorize('verify', $payment);
+        } catch (\Illuminate\Auth\Access\AuthorizationException) {
+            $this->addError('cash', 'Anda tidak memiliki penugasan untuk memverifikasi pembayaran ini. Tindakan tidak dijalankan; periksa kembali penugasan Anda.');
+
+            return;
+        }
 
         $this->validate([
             'cashCancelReason' => ['required', 'string', 'max:500'],
@@ -199,7 +211,13 @@ class Show extends Component
 
     public function syncVerification(WorkflowService $workflow): void
     {
-        Gate::authorize('verify', $this->application);
+        try {
+            Gate::authorize('verify', $this->application);
+        } catch (\Illuminate\Auth\Access\AuthorizationException) {
+            $this->addError('verification', 'Anda tidak memiliki penugasan untuk memverifikasi pendaftaran ini.');
+
+            return;
+        }
 
         $workflow->syncApplicationStatus($this->application);
         $this->reloadApplication();
@@ -213,7 +231,13 @@ class Show extends Component
 
     public function openCorrection(string $section): void
     {
-        Gate::authorize('verify', $this->application);
+        try {
+            Gate::authorize('verify', $this->application);
+        } catch (\Illuminate\Auth\Access\AuthorizationException) {
+            $this->addError('verification', 'Anda tidak memiliki penugasan untuk mengoreksi data pendaftaran ini.');
+
+            return;
+        }
 
         if (! in_array($section, ['profile', 'education', 'family'], true)) {
             return;
@@ -246,7 +270,13 @@ class Show extends Component
 
     public function saveCorrection(ApplicationService $service): void
     {
-        Gate::authorize('verify', $this->application);
+        try {
+            Gate::authorize('verify', $this->application);
+        } catch (\Illuminate\Auth\Access\AuthorizationException) {
+            $this->addError('correctionReason', 'Anda tidak memiliki penugasan untuk mengoreksi data pendaftaran ini. Tindakan tidak dijalankan; periksa kembali penugasan Anda.');
+
+            return;
+        }
 
         $this->throttleAction('application-correction', 'correctionReason', 10, 300);
 
@@ -282,11 +312,16 @@ class Show extends Component
         $user = auth()->user();
 
         return view('livewire.admin.applications.show', [
-            'canVerify' => $user->hasPermission(\App\Enums\Permission::ApplicationsVerify),
+            // Action visibility mirrors the service gates exactly
+            // (permission + task assignment via policies), so buttons are
+            // never shown to staff who could only fail with a 403.
+            'canVerify' => $user->can('verify', $this->application),
             'canViewSensitive' => $user->id === $this->application->user_id
                 || $user->hasPermission(\App\Enums\Permission::ApplicationsViewSensitive),
-            'canSelect' => $user->hasPermission(\App\Enums\Permission::SelectionManage),
-            'canVerifyPayments' => $user->hasPermission(\App\Enums\Permission::PaymentsVerify),
+            'canSelect' => $user->can('manageSelection', $this->application),
+            'canVerifyPayments' => $this->application->payment
+                ? $user->can('verify', $this->application->payment)
+                : false,
             'referralCategories' => ReferralCategory::query()
                 ->where(fn ($query) => $query->where('is_active', true)
                     ->orWhere('id', $this->application->referral_category_id))
