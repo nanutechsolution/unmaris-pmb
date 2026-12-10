@@ -40,7 +40,7 @@
                             <tr class="adm-tr" wire:key="facility-{{ $facility->id }}">
                                 <td class="adm-td">
                                     @if ($facility->image_path)
-                                        <img src="{{ asset('storage/'.$facility->image_path) }}" alt="{{ $facility->name }}" class="h-12 w-20 rounded-lg object-cover">
+                                        <img src="{{ $facility->imageUrl() }}" alt="{{ $facility->name }}" class="h-12 w-20 rounded-lg object-cover">
                                     @else
                                         <span class="inline-flex h-12 w-20 items-center justify-center rounded-lg bg-slate-100 text-[11px] font-semibold text-slate-400">Belum ada foto</span>
                                     @endif
@@ -94,7 +94,7 @@
                         @if ($photo)
                             <img src="{{ $photo->temporaryUrl() }}" alt="Pratinjau foto baru" class="mt-3 aspect-[4/3] w-full max-w-sm rounded-xl object-cover">
                         @elseif (!empty($form['image_path'] ?? null))
-                            <img src="{{ asset('storage/'.$form['image_path']) }}" alt="Foto fasilitas saat ini" class="mt-3 aspect-[4/3] w-full max-w-sm rounded-xl object-cover">
+                            <img src="{{ str_starts_with($form['image_path'], 'images/') ? asset($form['image_path']) : asset('storage/'.$form['image_path']) }}" alt="Foto fasilitas saat ini" class="mt-3 aspect-[4/3] w-full max-w-sm rounded-xl object-cover">
                         @endif
                     </div>
                     <div>

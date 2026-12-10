@@ -92,7 +92,7 @@ class FacilityManager extends Component
         $facility = Facility::updateOrCreate(['id' => $this->editingId], $payload);
 
         if ($this->photo && $oldImagePath && $oldImagePath !== $facility->image_path) {
-            Storage::disk('public')->delete($oldImagePath);
+            $this->deleteStoredPhoto($oldImagePath);
         }
 
         session()->flash('status', $this->editingId ? 'Fasilitas berhasil diperbarui.' : 'Fasilitas berhasil ditambahkan.');
@@ -114,12 +114,22 @@ class FacilityManager extends Component
         Gate::authorize('master.manage');
 
         $facility = Facility::findOrFail($id);
-        if ($facility->image_path) {
-            Storage::disk('public')->delete($facility->image_path);
-        }
+        $this->deleteStoredPhoto($facility->image_path);
         $facility->delete();
 
         session()->flash('status', 'Fasilitas berhasil dihapus.');
+    }
+
+    /**
+     * Hapus hanya berkas unggahan admin di disk public. Foto bawaan
+     * seeder (folder images/ pada public) adalah aset repo dan tidak
+     * boleh ikut terhapus saat fasilitas dihapus/diganti fotonya.
+     */
+    private function deleteStoredPhoto(?string $path): void
+    {
+        if ($path && ! str_starts_with($path, 'images/')) {
+            Storage::disk('public')->delete($path);
+        }
     }
 
     public function closeForm(): void

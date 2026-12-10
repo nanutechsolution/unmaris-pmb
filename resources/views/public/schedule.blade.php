@@ -31,11 +31,26 @@
                 </dl>
             </div>
 
-            <ol class="mt-6 space-y-3">
+            @php
+                $today = now()->startOfDay();
+                $nextItemId = $items->first(fn ($i) => $i->ends_on && $today->lte($i->ends_on))?->id;
+                $statusFor = function ($item) use ($today) {
+                    if ($item->starts_on && $today->lt($item->starts_on)) {
+                        return ['Akan datang', 'bg-slate-100 text-slate-600'];
+                    }
+                    if ($item->ends_on && $today->gt($item->ends_on)) {
+                        return ['Selesai', 'bg-slate-100 text-slate-500'];
+                    }
+                    return ['Berlangsung', 'bg-emerald-50 text-emerald-700'];
+                };
+            @endphp
+
+            <ol class="relative mt-6 space-y-3 before:absolute before:bottom-6 before:left-[26px] before:top-6 before:w-px before:bg-slate-200">
                 @forelse ($items as $item)
-                    <li class="flex gap-4 public-card p-5">
-                        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-royal-50 text-xs font-bold text-unmaris-blue">{{ $loop->iteration }}</span>
-                        <div class="min-w-0">
+                    @php($status = $statusFor($item))
+                    <li class="public-card relative flex gap-4 p-5 {{ $item->id === $nextItemId ? 'ring-2 ring-unmaris-blue/30' : '' }}">
+                        <span class="relative z-10 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-royal-50 text-xs font-bold text-unmaris-blue ring-4 ring-white">{{ $loop->iteration }}</span>
+                        <div class="min-w-0 flex-1">
                             <p class="text-sm font-bold text-slate-900">{{ $item->title }}</p>
                             <p class="mt-1 text-xs font-medium text-slate-500">
                                 @if ($item->starts_on && $item->ends_on && $item->starts_on->ne($item->ends_on))
@@ -48,6 +63,12 @@
                             </p>
                             @if ($item->description)<p class="mt-1 text-xs leading-relaxed text-slate-600">{{ $item->description }}</p>@endif
                         </div>
+                        <span class="flex shrink-0 flex-col items-end gap-1.5">
+                            @if ($item->id === $nextItemId)
+                                <span class="rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-bold text-amber-800">Berikutnya</span>
+                            @endif
+                            <span class="rounded-full px-2.5 py-1 text-[11px] font-bold {{ $status[1] }}">{{ $status[0] }}</span>
+                        </span>
                     </li>
                 @empty
                     <li class="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">Rincian jadwal belum diatur.</li>

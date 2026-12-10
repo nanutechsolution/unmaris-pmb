@@ -13,14 +13,31 @@ beforeEach(function () {
 
 test('brochure facilities are seeded in order', function () {
     expect(Facility::query()->count())->toBe(16)
+        ->and(Facility::query()->where('is_active', true)->count())->toBe(16)
         ->and(Facility::query()->orderBy('sort_order')->first()?->name)->toBe('Ruang Kuliah')
-        ->and(Facility::query()->orderByDesc('sort_order')->first()?->name)->toBe('Laboratorium Teknik Lingkungan');
+        ->and(Facility::query()->orderByDesc('sort_order')->first()?->name)->toBe('Laboratorium Teknik Lingkungan')
+        ->and(Facility::query()->whereNotNull('description')->count())->toBe(16)
+        ->and(Facility::where('name', 'Laboratorium Aplikasi')->first()?->image_path)
+        ->toBe('images/kampus/laboratorium-komputer.webp');
 
     $this->get(route('home'))
         ->assertOk()
         ->assertSee('Fasilitas Unggulan')
         ->assertSee('Laboratorium Multimedia')
-        ->assertSee('Aula Kampus');
+        ->assertSee('Aula Kampus')
+        ->assertSee('images/kampus/laboratorium-komputer.webp', false);
+});
+
+test('deleting a seeded facility does not delete the bundled repo photo', function () {
+    $this->actingAs(makeUser('admin'));
+    $facility = Facility::where('name', 'Laboratorium Aplikasi')->firstOrFail();
+
+    Livewire::test(FacilityManager::class)
+        ->call('delete', $facility->id)
+        ->assertHasNoErrors();
+
+    expect(Facility::whereKey($facility->id)->exists())->toBeFalse()
+        ->and(file_exists(public_path('images/kampus/laboratorium-komputer.webp')))->toBeTrue();
 });
 
 test('admin can add a facility with a photo and toggle its public visibility', function () {

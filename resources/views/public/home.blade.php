@@ -145,12 +145,12 @@
             <x-public.section-heading eyebrow="Program Studi" title="Pilihan program studi"
                 description="Program studi yang dibuka pada penerimaan mahasiswa baru tahun ini.">
                 <x-slot:link>
-                    <a href="{{ route('public.programs') }}" class="public-link text-sm">Lihat semua &rarr;</a>
+                    <a href="{{ route('public.programs') }}" class="public-link text-sm">Lihat semua {{ $programs->count() }} program studi &rarr;</a>
                 </x-slot:link>
             </x-public.section-heading>
 
-            <div class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                @forelse ($programs->take(6) as $program)
+            <div class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                @forelse ($programs as $program)
                     <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-royal-200 hover:shadow-md">
                         <div class="flex items-start justify-between gap-3">
                             <span class="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-royal-50 text-unmaris-blue" aria-hidden="true">
@@ -161,7 +161,10 @@
                         <h3 class="mt-4 text-base font-bold text-slate-900">{{ $program->name }}</h3>
                         <p class="mt-1 text-xs text-slate-500">{{ $program->faculty ?: 'Fakultas belum dicantumkan' }}</p>
                         @if ($program->accreditation)
-                            <p class="mt-1 text-xs font-semibold text-emerald-700">Terakreditasi {{ $program->accreditation }}</p>
+                            <span class="mt-2 inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700">
+                                <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke-width="2.2" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" /></svg>
+                                Terakreditasi {{ $program->accreditation }}
+                            </span>
                         @endif
                         @if ($program->tuition_fee)
                             <p class="mt-1 text-xs text-slate-500">Biaya pendidikan <span class="font-bold text-slate-800">Rp {{ number_format((float) $program->tuition_fee, 0, ',', '.') }}</span></p>
@@ -205,32 +208,109 @@
         </div>
     </section>
 
+    @push('head')
+        <style>
+            #facilities-track { scrollbar-width: none; -ms-overflow-style: none; }
+            #facilities-track::-webkit-scrollbar { display: none; }
+        </style>
+    @endpush
+
     <section class="public-container pb-14 sm:pb-16" aria-label="Fasilitas unggulan kampus">
-        <x-public.section-heading eyebrow="Fasilitas Unggulan" title="Belajar di lingkungan yang mendukung"
-            description="Fasilitas kampus yang menunjang pembelajaran dan praktik mahasiswa Universitas Stella Maris Sumba.">
-        </x-public.section-heading>
+        <div class="flex flex-wrap items-end justify-between gap-4">
+            <div>
+                <p class="public-eyebrow">Fasilitas Unggulan</p>
+                <h2 class="mt-1 public-section-title">Belajar di lingkungan yang mendukung</h2>
+                <p class="mt-3 max-w-xl public-prose">Fasilitas kampus yang menunjang pembelajaran dan praktik mahasiswa Universitas Stella Maris Sumba.</p>
+            </div>
+            @if ($facilities->count() > 3)
+                <div id="facilities-controls" class="flex gap-2">
+                    <button type="button" id="facilities-prev" aria-controls="facilities-track" aria-label="Fasilitas sebelumnya"
+                            class="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-slate-300 bg-white text-unmaris-blue transition hover:border-royal-300 hover:bg-royal-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-unmaris-blue disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-slate-300 disabled:hover:bg-white">
+                        <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5 8.25 12l7.5-7.5" /></svg>
+                    </button>
+                    <button type="button" id="facilities-next" aria-controls="facilities-track" aria-label="Fasilitas berikutnya"
+                            class="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-slate-300 bg-white text-unmaris-blue transition hover:border-royal-300 hover:bg-royal-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-unmaris-blue disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-slate-300 disabled:hover:bg-white">
+                        <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5" /></svg>
+                    </button>
+                </div>
+            @endif
+        </div>
 
         @if ($facilities->isNotEmpty())
-            <div class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div id="facilities-track" tabindex="0" role="region" aria-roledescription="carousel" aria-label="Fasilitas unggulan"
+                 class="mt-6 flex snap-x snap-mandatory gap-4 overflow-x-auto rounded-3xl pb-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-unmaris-blue motion-safe:scroll-smooth">
                 @foreach ($facilities as $facility)
-                    <figure class="public-card overflow-hidden">
+                    <figure data-facility-card role="group" aria-roledescription="slide"
+                            aria-label="{{ $loop->iteration }} dari {{ $facilities->count() }}: {{ $facility->name }}"
+                            class="public-card w-[86%] shrink-0 snap-start overflow-hidden sm:w-[48%] lg:w-[31.8%]">
                         @if ($facility->image_path)
-                            <img src="{{ asset('storage/'.$facility->image_path) }}" alt="{{ $facility->name }}" width="1200" height="800" loading="lazy" decoding="async"
-                                 class="aspect-[4/3] w-full object-cover">
+                            <img src="{{ $facility->imageUrl() }}" alt="{{ $facility->name }}" width="1200" height="750" loading="lazy" decoding="async"
+                                 class="aspect-[16/10] w-full object-cover">
                         @else
-                            <div class="flex aspect-[4/3] w-full items-center justify-center bg-unmaris-blue" aria-hidden="true">
-                                <span class="text-6xl font-black text-white/25">{{ strtoupper(substr($facility->name, 0, 1)) }}</span>
+                            <div class="flex aspect-[16/10] w-full items-center justify-center bg-gradient-to-br from-royal-50 via-white to-slate-100" aria-hidden="true">
+                                <svg class="h-14 w-14 text-royal-200" fill="none" viewBox="0 0 24 24" stroke-width="1.2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M4.26 10.147a60.438 60.438 0 0 0-.491 6.347A48.62 48.62 0 0 1 12 20.904a48.62 48.62 0 0 1 8.232-4.41 60.46 60.46 0 0 0-.491-6.347m-15.482 0a50.636 50.636 0 0 0-2.658-.813A59.906 59.906 0 0 1 12 3.493a59.902 59.902 0 0 1 10.399 5.84c-.896.248-1.783.52-2.658.814m-15.482 0A50.702 50.702 0 0 1 12 13.489a50.702 50.702 0 0 1 7.74-3.342M6.75 15a.75.75 0 100-1.5.75.75 0 000 1.5zm0 0v-3.675A55.378 55.378 0 0112 8.443m-7.007 11.55A5.981 5.981 0 006.75 15.75v-1.5" /></svg>
                             </div>
                         @endif
                         <figcaption class="p-5">
                             <h3 class="text-sm font-bold text-slate-900">{{ $facility->name }}</h3>
                             @if ($facility->description)
-                                <p class="mt-1 text-xs leading-relaxed text-slate-600">{{ $facility->description }}</p>
+                                <p class="mt-1 line-clamp-2 text-xs leading-relaxed text-slate-600">{{ $facility->description }}</p>
                             @endif
                         </figcaption>
                     </figure>
                 @endforeach
             </div>
+
+            @if ($facilities->count() > 3)
+                <div id="facilities-progress-wrap" class="mt-4 flex items-center gap-4">
+                    <div class="h-1 flex-1 overflow-hidden rounded-full bg-slate-200" aria-hidden="true">
+                        <div id="facilities-progress" class="h-full w-0 rounded-full bg-unmaris-blue transition-[width] duration-150"></div>
+                    </div>
+                    <span id="facilities-counter" class="text-xs font-semibold tabular-nums text-slate-500" aria-hidden="true">1 / {{ $facilities->count() }}</span>
+                </div>
+                <p class="sr-only">Gunakan tombol sebelumnya dan berikutnya, atau geser area fasilitas untuk melihat fasilitas lainnya.</p>
+            @endif
+
+            @push('scripts')
+                <script>
+                    (function () {
+                        var track = document.getElementById('facilities-track');
+                        if (!track) return;
+                        var prev = document.getElementById('facilities-prev');
+                        var next = document.getElementById('facilities-next');
+                        var bar = document.getElementById('facilities-progress');
+                        var counter = document.getElementById('facilities-counter');
+                        var wrap = document.getElementById('facilities-progress-wrap');
+                        var controls = document.getElementById('facilities-controls');
+                        var cards = track.querySelectorAll('[data-facility-card]');
+                        var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+                        function step() {
+                            var card = cards[0];
+                            return card ? card.getBoundingClientRect().width + 16 : 320;
+                        }
+                        function update() {
+                            var max = track.scrollWidth - track.clientWidth;
+                            if (max <= 4) {
+                                if (wrap) wrap.style.display = 'none';
+                                if (controls) controls.style.display = 'none';
+                                return;
+                            }
+                            if (bar) bar.style.width = ((track.scrollLeft / max) * 100).toFixed(1) + '%';
+                            if (counter) {
+                                var idx = Math.min(cards.length, Math.max(1, Math.round(track.scrollLeft / step()) + 1));
+                                counter.textContent = idx + ' / ' + cards.length;
+                            }
+                            if (prev) prev.disabled = track.scrollLeft <= 4;
+                            if (next) next.disabled = track.scrollLeft >= max - 4;
+                        }
+                        if (prev) prev.addEventListener('click', function () { track.scrollBy({ left: -step(), behavior: reduced ? 'auto' : 'smooth' }); });
+                        if (next) next.addEventListener('click', function () { track.scrollBy({ left: step(), behavior: reduced ? 'auto' : 'smooth' }); });
+                        track.addEventListener('scroll', function () { window.requestAnimationFrame(update); }, { passive: true });
+                        window.addEventListener('resize', update);
+                        update();
+                    })();
+                </script>
+            @endpush
         @else
             <div class="mt-6 rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">Fasilitas kampus belum diatur.</div>
         @endif

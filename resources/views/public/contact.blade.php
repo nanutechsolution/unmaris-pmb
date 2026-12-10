@@ -27,10 +27,30 @@
                     Chat WhatsApp
                 </a>
                 <p class="mt-4 text-xs leading-relaxed text-slate-500">Panitia tidak pernah meminta transfer ke rekening pribadi. Pembayaran hanya melalui rekening resmi di portal camaba.</p>
+                @php($contactSocials = array_filter([
+                    'Instagram' => $settings['campus_instagram'] ?? null,
+                    'TikTok' => $settings['campus_tiktok'] ?? null,
+                    'Facebook' => $settings['campus_facebook'] ?? null,
+                    'YouTube' => $settings['campus_youtube'] ?? null,
+                ]))
+                @if ($contactSocials)
+                    <p class="mt-5 text-xs font-bold uppercase tracking-wider text-slate-500">Media Sosial</p>
+                    <ul class="mt-2 space-y-1.5 text-sm">
+                        @foreach ($contactSocials as $platform => $url)
+                            <li>
+                                <a href="{{ $url }}" target="_blank" rel="noopener"
+                                   class="inline-flex rounded font-semibold text-slate-700 hover:text-unmaris-blue focus:outline-none focus-visible:ring-2 focus-visible:ring-unmaris-blue">
+                                    {{ $platform }}
+                                    <span class="ml-1.5 text-xs font-normal text-slate-500">{{ \Illuminate\Support\Str::afterLast(rtrim($url, '/'), '/') }}</span>
+                                </a>
+                            </li>
+                        @endforeach
+                    </ul>
+                @endif
             </div>
 
             <div>
-                <h2 class="text-sm font-bold text-slate-900">Panitia yang dapat dihubungi</h2>
+                <h2 class="text-sm font-bold text-slate-900">Panitia yang dapat dihubungi <span class="font-normal text-slate-500">&middot; {{ $contacts->count() }} orang</span></h2>
                 <div class="mt-3 space-y-3">
                     @forelse ($contacts as $member)
                         <div class="flex items-center justify-between gap-4 public-card p-5">
@@ -38,7 +58,7 @@
                                 <p class="text-sm font-bold text-slate-900">{{ $member->user?->name ?? 'Panitia PMB' }}</p>
                                 <p class="mt-0.5 text-xs font-medium text-unmaris-blue">{{ $member->position->label() }}</p>
                                 @if ($member->user?->nomor_hp)
-                                    <p class="mt-0.5 text-xs text-slate-500">{{ $member->user->nomor_hp }}</p>
+                                    <p class="mt-0.5 text-xs text-slate-500"><a href="tel:{{ $member->user->nomor_hp }}" class="rounded hover:text-unmaris-blue focus:outline-none focus-visible:ring-2 focus-visible:ring-unmaris-blue">{{ $member->user->nomor_hp }}</a></p>
                                 @endif
                             </div>
                             @if ($member->whatsappNumber())
@@ -59,14 +79,6 @@
                 </div>
             </div>
         </div>
-
-        <figure class="mt-10 overflow-hidden rounded-3xl shadow-sm">
-            <img src="{{ asset('images/auth/mahasiswa-login-mobile.webp') }}"
-                 alt="Mahasiswa UNMARIS di depan gedung kampus Universitas Stella Maris Sumba"
-                 width="1920" height="1080" loading="lazy" decoding="async"
-                 class="aspect-[16/9] w-full object-cover object-[center_20%] sm:aspect-[21/9]">
-        </figure>
-
         <div class="mt-10 flex flex-col items-start justify-between gap-4 rounded-2xl bg-unmaris-blue p-6 text-white sm:flex-row sm:items-center sm:p-8">
             <div>
                 <p class="text-lg font-bold">Sudah siap mendaftar?</p>

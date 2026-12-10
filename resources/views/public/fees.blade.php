@@ -6,7 +6,27 @@
         description="Biaya mengikuti jalur penerimaan yang dipilih dan tercantum pada tagihan di portal camaba." />
 
     <section class="public-container max-w-4xl py-12 sm:py-16">
-        <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        @php($minFee = $fees->min('amount'))
+        <div class="grid gap-4 sm:grid-cols-3">
+            <div class="public-card p-5">
+                <p class="text-[11px] font-bold uppercase tracking-wide text-slate-500">Biaya Pendaftaran Mulai</p>
+                <p class="mt-1 text-xl font-black text-slate-900">@if ($minFee)Rp {{ number_format((float) $minFee, 0, ',', '.') }}@else<span class="text-base font-bold text-slate-500">Hubungi panitia</span>@endif</p>
+                <p class="mt-0.5 text-xs text-slate-500">Sesuai jalur yang dipilih pada tagihan di portal.</p>
+            </div>
+            <div class="public-card p-5">
+                <p class="text-[11px] font-bold uppercase tracking-wide text-slate-500">Dana Pembangunan</p>
+                <p class="mt-1 text-xl font-black text-emerald-700">Gratis</p>
+                <p class="mt-0.5 text-xs text-slate-500">Tanpa biaya dana pembangunan untuk mahasiswa baru.</p>
+            </div>
+            <div class="public-card p-5">
+                <p class="text-[11px] font-bold uppercase tracking-wide text-slate-500">Cicilan Biaya Pendidikan</p>
+                <p class="mt-1 text-xl font-black text-slate-900">3 tahap</p>
+                <p class="mt-0.5 text-xs text-slate-500">Tahap I 50% &middot; Tahap II 25% &middot; Tahap III 25%.</p>
+            </div>
+        </div>
+
+        <h2 class="mt-8 text-base font-bold text-slate-900">Biaya Pendaftaran per Jalur</h2>
+        <div class="mt-3 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
             <div class="overflow-x-auto">
                 <table class="min-w-full divide-y divide-slate-200 text-sm">
                     <thead class="bg-slate-50">

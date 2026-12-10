@@ -27,6 +27,14 @@ class Facility extends Model
 
     public function imageUrl(): ?string
     {
-        return $this->image_path ? asset('storage/'.$this->image_path) : null;
+        if (! $this->image_path) {
+            return null;
+        }
+
+        // Foto unggahan admin tersimpan di disk public (storage), sedangkan
+        // foto bawaan seeder merujuk aset statis di folder public/images.
+        return str_starts_with($this->image_path, 'images/')
+            ? asset($this->image_path)
+            : asset('storage/'.$this->image_path);
     }
 }

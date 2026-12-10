@@ -47,14 +47,40 @@ test('auth pages use the split screen image layout', function () {
         ->assertOk()
         ->assertSee('Belajar di lingkungan yang mendukung')
         ->assertSee('Fasilitas Unggulan')
+        ->assertSee('id="facilities-track"', false)
+        ->assertSee('id="facilities-prev"', false)
+        ->assertSee('id="facilities-next"', false)
         ->assertSee('Ruang Kuliah');
 
     $this->get(route('public.programs'))
-        ->assertOk();
+        ->assertOk()
+        ->assertSee('id="program-search"', false)
+        ->assertSee('Saring berdasarkan jenjang', false)
+        ->assertSee('Pendidikan Teknologi Informasi');
 
     $this->get(route('public.contact'))
         ->assertOk()
         ->assertSee('mahasiswa-login-mobile.webp');
+
+    $this->get(route('public.requirements'))
+        ->assertOk()
+        ->assertSee('Dokumen Wajib');
+
+    $this->get(route('public.fees'))
+        ->assertOk()
+        ->assertSee('Cicilan Biaya Pendidikan');
+
+    $this->get(route('public.schedule'))
+        ->assertOk()
+        ->assertSee('Pendaftaran Gelombang 1');
+
+    $this->get(route('public.faq'))
+        ->assertOk()
+        ->assertSee('id="faq-search"', false);
+
+    $this->get(route('public.guide'))
+        ->assertOk()
+        ->assertSee('ijazah SMP');
 
     // Other guest pages keep the default hero imagery.
     $this->get(route('password.request'))
