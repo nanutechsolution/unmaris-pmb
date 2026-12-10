@@ -20,6 +20,7 @@ class DatabaseSeeder extends Seeder
             ReferralSeeder::class,
             SiteSettingSeeder::class,
             FaqSeeder::class,
+            CommitteeContactSeeder::class,
         ]);
     }
 }

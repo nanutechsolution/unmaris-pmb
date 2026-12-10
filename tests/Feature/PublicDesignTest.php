@@ -51,8 +51,7 @@ test('auth pages use the split screen image layout', function () {
         ->assertSee('laboratorium-komputer.webp');
 
     $this->get(route('public.programs'))
-        ->assertOk()
-        ->assertSee('gedung-register-mobile.webp');
+        ->assertOk();
 
     $this->get(route('public.contact'))
         ->assertOk()

@@ -174,6 +174,26 @@
                        class="mt-2 inline-flex rounded text-sm font-semibold text-unmaris-blue hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-unmaris-blue">
                         WhatsApp Panitia PMB
                     </a>
+                    @php($socialLinks = array_filter([
+                        'Instagram' => $settings['campus_instagram'] ?? null,
+                        'TikTok' => $settings['campus_tiktok'] ?? null,
+                        'Facebook' => $settings['campus_facebook'] ?? null,
+                        'YouTube' => $settings['campus_youtube'] ?? null,
+                    ]))
+                    @if ($socialLinks)
+                        <p class="mt-5 text-xs font-bold uppercase tracking-wider text-slate-500">Media Sosial</p>
+                        <ul class="mt-2 space-y-1.5 text-sm">
+                            @foreach ($socialLinks as $platform => $url)
+                                <li>
+                                    <a href="{{ $url }}" target="_blank" rel="noopener"
+                                       class="inline-flex rounded font-semibold text-slate-700 hover:text-unmaris-blue focus:outline-none focus-visible:ring-2 focus-visible:ring-unmaris-blue">
+                                        {{ $platform }}
+                                        <span class="ml-1.5 text-xs font-normal text-slate-500">{{ \Illuminate\Support\Str::afterLast(rtrim($url, '/'), '/') }}</span>
+                                    </a>
+                                </li>
+                            @endforeach
+                        </ul>
+                    @endif
                 </div>
             </div>
             <div class="border-t border-slate-100 py-4 text-center text-xs text-slate-500">

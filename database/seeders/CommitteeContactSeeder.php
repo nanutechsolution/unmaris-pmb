@@ -2,7 +2,6 @@
 
 namespace Database\Seeders;
 
-use App\Enums\CommitteePosition;
 use App\Enums\UserType;
 use App\Models\AcademicYear;
 use App\Models\AdmissionPeriod;
@@ -18,17 +17,20 @@ use Illuminate\Support\Str;
 class CommitteeContactSeeder extends Seeder
 {
     /**
-     * Demo committee contacts. The public contact page reads from the
+     * Public committee contacts. The public contact page reads from the
      * committee module, so each contact is a real (staff) user attached to the
-     * active committee and flagged for public display.
+     * active committee and flagged for public display. These are the
+     * "Informasi Pendaftaran" contacts printed on the official PMB
+     * 2027/2028 brochure; the brochure gives no committee positions for
+     * them, so they are listed as members.
      *
      * @var array<int, array{name: string, position: string, phone: string}>
      */
     private const CONTACTS = [
-        ['name' => 'Pak Yolen', 'position' => 'ketua', 'phone' => '6281216156883'],
-        ['name' => 'Ibu Ritha', 'position' => 'sekretaris', 'phone' => '6281237584754'],
-        ['name' => 'Pak Alex Popo', 'position' => 'koordinator', 'phone' => '6282122139190'],
-        ['name' => 'Ibu Ningsi', 'position' => 'anggota', 'phone' => '6282139649085'],
+        ['name' => 'Robby Bulu Manu', 'position' => 'anggota', 'phone' => '081236273625'],
+        ['name' => 'Sius Bora', 'position' => 'anggota', 'phone' => '082341647080'],
+        ['name' => 'Paulus Mikku Ate', 'position' => 'anggota', 'phone' => '089604143317'],
+        ['name' => 'Maria Sulistiawati Bili Kali', 'position' => 'anggota', 'phone' => '081337169944'],
     ];
 
     public function run(): void
@@ -44,7 +46,7 @@ class CommitteeContactSeeder extends Seeder
         $committee = Committee::firstOrCreate(
             [
                 'academic_year_id' => $year->id,
-                'name' => 'Panitia PMB '.$year->name,
+                'name' => 'Panitia PMB ' . $year->name,
             ],
             [
                 'description' => 'Kontak panitia yang tampil di halaman publik.',
@@ -67,13 +69,13 @@ class CommitteeContactSeeder extends Seeder
 
             $user = User::query()
                 ->where('nomor_hp', $phone)
-                ->orWhere('email', $phone.'@panitia.unmaris.local')
+                ->orWhere('email', $phone . '@panitia.unmaris.local')
                 ->first();
 
             if (! $user) {
                 $user = User::create([
                     'name' => $contact['name'],
-                    'email' => $phone.'@panitia.unmaris.local',
+                    'email' => $phone . '@panitia.unmaris.local',
                     'nomor_hp' => $phone,
                     'password' => Hash::make(Str::random(32)),
                     'email_verified_at' => now(),
@@ -117,7 +119,7 @@ class CommitteeContactSeeder extends Seeder
         }
 
         $this->command?->info(
-            'Kontak panitia publik siap: '.count(self::CONTACTS).' orang pada '.$committee->name.'.'
+            'Kontak panitia publik siap: ' . count(self::CONTACTS) . ' orang pada ' . $committee->name . '.'
         );
     }
 
@@ -126,7 +128,7 @@ class CommitteeContactSeeder extends Seeder
         $digits = preg_replace('/\D+/', '', $phone) ?? '';
 
         if (str_starts_with($digits, '0')) {
-            $digits = '62'.substr($digits, 1);
+            $digits = '62' . substr($digits, 1);
         }
 
         return $digits;

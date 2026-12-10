@@ -34,6 +34,38 @@
             </div>
         </div>
 
+        <h2 class="mt-10 text-base font-bold text-slate-900">Biaya Pendidikan per Program Studi</h2>
+        <div class="mt-3 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+            <div class="overflow-x-auto">
+                <table class="min-w-full divide-y divide-slate-200 text-sm">
+                    <thead class="bg-slate-50">
+                        <tr>
+                            <th scope="col" class="px-5 py-3 text-left text-[11px] font-bold uppercase tracking-wide text-slate-500">Program Studi</th>
+                            <th scope="col" class="px-5 py-3 text-right text-[11px] font-bold uppercase tracking-wide text-slate-500">Biaya Pendidikan</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        @forelse ($programs as $program)
+                            <tr>
+                                <td class="px-5 py-4">
+                                    <p class="font-semibold text-slate-900">{{ $program->name }} <span class="font-medium text-slate-500">({{ $program->degree }})</span></p>
+                                    @if ($program->faculty)<p class="mt-0.5 text-xs text-slate-500">{{ $program->faculty }}</p>@endif
+                                </td>
+                                <td class="whitespace-nowrap px-5 py-4 text-right font-bold text-slate-900">
+                                    @if ($program->tuition_fee)Rp {{ number_format((float) $program->tuition_fee, 0, ',', '.') }}@else Hubungi panitia @endif
+                                </td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="2" class="px-5 py-10 text-center text-sm text-slate-500">Biaya pendidikan belum dikonfigurasi.</td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <p class="mt-3 text-xs leading-relaxed text-slate-600">Biaya pendidikan dapat dibayar dalam 3 tahap (Tahap I 50%, Tahap II 25%, Tahap III 25%). Dana pembangunan gratis. Hubungi panitia PMB UNMARIS Sumba untuk informasi lengkap mengenai rincian biaya pendidikan dan mekanisme pembayaran.</p>
+
         <div class="mt-6 rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900">
             <p class="font-semibold">Catatan pembayaran</p>
             <p class="mt-1">{{ $settings['registration_fee_note'] ?? 'Biaya pendaftaran sesuai jalur yang dipilih dan tercantum pada tagihan.' }}</p>

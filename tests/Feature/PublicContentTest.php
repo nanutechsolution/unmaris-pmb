@@ -110,11 +110,12 @@ test('seeded committee contacts appear on the public contact page', function () 
 
     $this->get(route('public.contact'))
         ->assertOk()
-        ->assertSee('Pak Yolen')
-        ->assertSee('Ibu Ritha')
-        ->assertSee('Pak Alex Popo')
-        ->assertSee('Ibu Ningsi')
-        ->assertSee('wa.me/6281216156883', false);
+        ->assertSee('Robby Bulu Manu')
+        ->assertSee('Sius Bora')
+        ->assertSee('Paulus Mikku Ate')
+        ->assertSee('Maria Sulistiawati Bili Kali')
+        ->assertDontSee('Pak Yolen')
+        ->assertSee('wa.me/6281236273625', false);
 });
 
 test('public contact page only shows active committee members flagged for public contact', function () {

@@ -38,6 +38,9 @@
                 <p class="mt-4 max-w-[520px] text-base leading-relaxed text-blue-50 sm:text-lg">
                     Daftar online, lengkapi dokumen, dan pantau hasil seleksi.
                 </p>
+                @if (!empty($settings['pmb_tagline']))
+                    <p class="mt-3 max-w-[520px] text-sm font-semibold italic leading-relaxed text-unmaris-yellow">&ldquo;{{ $settings['pmb_tagline'] }}&rdquo;</p>
+                @endif
 
                 <div class="mt-7 flex flex-col gap-3 sm:flex-row">
                     <a href="{{ route('register') }}" class="public-btn-primary">
@@ -157,6 +160,15 @@
                         </div>
                         <h3 class="mt-4 text-base font-bold text-slate-900">{{ $program->name }}</h3>
                         <p class="mt-1 text-xs text-slate-500">{{ $program->faculty ?: 'Fakultas belum dicantumkan' }}</p>
+                        @if ($program->accreditation)
+                            <p class="mt-1 text-xs font-semibold text-emerald-700">Terakreditasi {{ $program->accreditation }}</p>
+                        @endif
+                        @if ($program->tuition_fee)
+                            <p class="mt-1 text-xs text-slate-500">Biaya pendidikan <span class="font-bold text-slate-800">Rp {{ number_format((float) $program->tuition_fee, 0, ',', '.') }}</span></p>
+                        @endif
+                        @if ($program->description)
+                            <p class="mt-2 line-clamp-3 text-xs leading-relaxed text-slate-600">{{ $program->description }}</p>
+                        @endif
                     </article>
                 @empty
                     <div class="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center sm:col-span-2 lg:col-span-3">
@@ -216,6 +228,41 @@
         </div>
     </section>
 
+    <section class="public-container pb-14 sm:pb-16" aria-label="Beasiswa, fasilitas, dan kegiatan mahasiswa">
+        <x-public.section-heading eyebrow="Kehidupan Kampus" title="Lebih dari sekadar kuliah"
+            description="Belajar, praktik, berkarya, dan berprestasi — kembangkan potensi dan raih masa depan bersama Universitas Stella Maris Sumba.">
+        </x-public.section-heading>
+
+        <div class="mt-6 grid gap-4 md:grid-cols-3">
+            <article class="public-card p-6">
+                <h3 class="text-base font-bold text-slate-900">Beasiswa Pendidikan</h3>
+                <ul class="mt-3 list-disc space-y-2 pl-5 text-sm leading-relaxed text-slate-600">
+                    <li><strong class="text-slate-800">KIP Kuliah</strong></li>
+                    <li><strong class="text-slate-800">Beasiswa PEMDA</strong> — Pemerintah Kabupaten Sumba Barat Daya, Sumba Barat, dan Sumba Tengah</li>
+                </ul>
+                <p class="mt-3 text-xs leading-relaxed text-slate-500">Hubungi panitia PMB untuk informasi dan ketentuan masing-masing beasiswa.</p>
+            </article>
+
+            <article class="public-card p-6">
+                <h3 class="text-base font-bold text-slate-900">Fasilitas Unggulan</h3>
+                <p class="mt-3 text-sm leading-relaxed text-slate-600">
+                    Ruang kuliah, ruang perpustakaan, lapangan futsal dan voli, aula kampus, ruang bimbingan konseling, internet Wi-Fi, kantin, ruang live streaming &amp; podcast/videotron, serta laboratorium multimedia, aplikasi, hardware, jaringan, K3, ARS, dan Teknik Lingkungan.
+                </p>
+            </article>
+
+            <article class="public-card p-6">
+                <h3 class="text-base font-bold text-slate-900">Kegiatan Mahasiswa</h3>
+                <ul class="mt-3 list-disc space-y-2 pl-5 text-sm leading-relaxed text-slate-600">
+                    <li><strong class="text-slate-800">Olahraga:</strong> futsal, voli, dan kegiatan olahraga lainnya</li>
+                    <li><strong class="text-slate-800">Seni dan budaya:</strong> tari tradisional, musik, dan kreativitas seni</li>
+                    <li><strong class="text-slate-800">Organisasi:</strong> BEM, kepemimpinan, dan pengembangan karakter</li>
+                    <li><strong class="text-slate-800">Multimedia:</strong> fotografi, videografi, desain grafis, dan jurnalistik</li>
+                    <li><strong class="text-slate-800">Pengembangan diri:</strong> pelatihan, seminar, kompetisi, dan kegiatan sosial</li>
+                </ul>
+            </article>
+        </div>
+    </section>
+
     <section class="border-y border-slate-200 bg-white">
         <div class="public-container py-14 sm:py-16">
             <div class="grid gap-6 lg:grid-cols-2">
@@ -239,6 +286,9 @@
                             <p class="py-3 text-sm text-slate-500">Biaya pendaftaran belum dikonfigurasi untuk periode aktif.</p>
                         @endforelse
                     </dl>
+                    @if (!empty($settings['registration_fee_note']))
+                        <p class="mt-3 text-xs leading-relaxed text-slate-500">{{ $settings['registration_fee_note'] }}</p>
+                    @endif
                     <a href="{{ route('public.fees') }}" class="mt-4 public-link text-sm">Detail biaya &rarr;</a>
                 </div>
 

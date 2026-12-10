@@ -33,6 +33,7 @@
                             <th class="adm-th">Jenjang</th>
                             <th class="adm-th">Akreditasi</th>
                             <th class="adm-th">Kuota</th>
+                            <th class="adm-th">Biaya Pendidikan</th>
                             <th class="adm-th">Status</th>
                             <th class="adm-th text-right">Aksi</th>
                         </tr>
@@ -47,6 +48,7 @@
                                 <td class="adm-td"><x-admin.badge tone="blue">{{ $program->degree }}</x-admin.badge></td>
                                 <td class="adm-td text-sm text-slate-600">{{ $program->accreditation ?: '—' }}</td>
                                 <td class="adm-td text-sm text-slate-600">{{ $program->quota ?? '—' }}</td>
+                                <td class="adm-td text-sm text-slate-600">{{ $program->tuition_fee ? 'Rp '.number_format((float) $program->tuition_fee, 0, ',', '.') : '—' }}</td>
                                 <td class="adm-td">
                                     <x-admin.badge :tone="$program->is_active ? 'green' : 'slate'" dot>{{ $program->is_active ? 'Aktif' : 'Nonaktif' }}</x-admin.badge>
                                 </td>
@@ -106,6 +108,11 @@
                         <label class="adm-label" for="p-quota">Kuota</label>
                         <input id="p-quota" type="number" min="0" wire:model="form.quota" class="adm-input">
                         @error('form.quota') <span class="adm-error">{{ $message }}</span> @enderror
+                    </div>
+                    <div>
+                        <label class="adm-label" for="p-tuition">Biaya Pendidikan (Rp)</label>
+                        <input id="p-tuition" type="number" min="0" step="any" wire:model="form.tuition_fee" class="adm-input" placeholder="contoh: 3000000">
+                        @error('form.tuition_fee') <span class="adm-error">{{ $message }}</span> @enderror
                     </div>
                     <div>
                         <label class="adm-label" for="p-sort">Urutan</label>

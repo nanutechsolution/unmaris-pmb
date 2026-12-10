@@ -340,13 +340,18 @@ test('pending document and payment queues are oldest first', function () {
 
     $this->actingAs($admin);
 
+    // Enam dokumen wajib per pendaftar memenuhi halaman pertama (12 baris)
+    // dengan dua pendaftar tertua; pendaftar terbaru ada di halaman dua.
     $this->get(route('admin.documents.index'))
         ->assertOk()
         ->assertSeeInOrder([
             $oldest->user->name,
             $middle->user->name,
-            $newest->user->name,
         ]);
+
+    $this->get(route('admin.documents.index', ['page' => 2]))
+        ->assertOk()
+        ->assertSee($newest->user->name);
 
     $this->get(route('admin.payments.index'))
         ->assertOk()

@@ -40,6 +40,26 @@
                     <input id="s-wa" type="text" wire:model="settings.campus_whatsapp" class="adm-input" placeholder="628xxxxxxxxxx">
                     @error('settings.campus_whatsapp') <span class="adm-error">{{ $message }}</span> @enderror
                 </div>
+                <div>
+                    <label class="adm-label" for="s-ig">Instagram (URL)</label>
+                    <input id="s-ig" type="url" wire:model="settings.campus_instagram" class="adm-input" placeholder="https://www.instagram.com/">
+                    @error('settings.campus_instagram') <span class="adm-error">{{ $message }}</span> @enderror
+                </div>
+                <div>
+                    <label class="adm-label" for="s-tiktok">TikTok (URL)</label>
+                    <input id="s-tiktok" type="url" wire:model="settings.campus_tiktok" class="adm-input" placeholder="https://www.tiktok.com/@">
+                    @error('settings.campus_tiktok') <span class="adm-error">{{ $message }}</span> @enderror
+                </div>
+                <div>
+                    <label class="adm-label" for="s-fb">Facebook (URL)</label>
+                    <input id="s-fb" type="url" wire:model="settings.campus_facebook" class="adm-input" placeholder="https://www.facebook.com/">
+                    @error('settings.campus_facebook') <span class="adm-error">{{ $message }}</span> @enderror
+                </div>
+                <div>
+                    <label class="adm-label" for="s-yt">YouTube (URL)</label>
+                    <input id="s-yt" type="url" wire:model="settings.campus_youtube" class="adm-input" placeholder="https://www.youtube.com/@">
+                    @error('settings.campus_youtube') <span class="adm-error">{{ $message }}</span> @enderror
+                </div>
                 <div class="sm:col-span-2">
                     <label class="adm-label" for="s-tagline">Tagline PMB</label>
                     <input id="s-tagline" type="text" wire:model="settings.pmb_tagline" class="adm-input">

@@ -46,19 +46,21 @@ class AdmissionPeriodSeeder extends Seeder
         }
         $period->save();
 
-        $wave = AdmissionWave::firstOrNew([
-            'admission_period_id' => $period->id,
-            'name' => $periodConfig['wave_name'],
-        ]);
-        $wave->fill([
-            'registration_start' => $periodConfig['registration_start'],
-            'registration_end' => $periodConfig['wave_end'],
-            'sort_order' => 1,
-        ]);
-        if (! $wave->exists) {
-            $wave->is_active = true;
+        foreach ($periodConfig['waves'] as $index => $waveConfig) {
+            $wave = AdmissionWave::firstOrNew([
+                'admission_period_id' => $period->id,
+                'name' => $waveConfig['name'],
+            ]);
+            $wave->fill([
+                'registration_start' => $waveConfig['registration_start'],
+                'registration_end' => $waveConfig['registration_end'],
+                'sort_order' => $index + 1,
+            ]);
+            if (! $wave->exists) {
+                $wave->is_active = true;
+            }
+            $wave->save();
         }
-        $wave->save();
 
         $amount = (float) config('pmb.fee.default');
 
@@ -76,11 +78,22 @@ class AdmissionPeriodSeeder extends Seeder
             $fee->save();
         });
 
-        $schedule = [
-            ['title' => 'Pendaftaran dan pengunggahan berkas', 'starts_on' => $periodConfig['registration_start'], 'ends_on' => $periodConfig['registration_end'], 'sort_order' => 1],
-            ['title' => 'Verifikasi administrasi', 'starts_on' => $periodConfig['registration_end'], 'ends_on' => $periodConfig['announcement_date'], 'sort_order' => 2],
-            ['title' => 'Pengumuman hasil seleksi', 'starts_on' => $periodConfig['announcement_date'], 'ends_on' => $periodConfig['announcement_date'], 'sort_order' => 3],
-        ];
+        // Jadwal publik mengikuti tiga gelombang pada brosur resmi PMB
+        // 2027/2028. Item generik lama diganti agar tidak menampilkan
+        // tanggal usang; tanggal pengumuman tetap dari konfigurasi periode
+        // dan dapat diubah panitia dari panel admin.
+        AdmissionScheduleItem::query()->where('admission_period_id', $period->id)->delete();
+
+        $schedule = [];
+        foreach ($periodConfig['waves'] as $index => $waveConfig) {
+            $schedule[] = [
+                'title' => 'Pendaftaran '.$waveConfig['name'],
+                'starts_on' => $waveConfig['registration_start'],
+                'ends_on' => $waveConfig['registration_end'],
+                'sort_order' => $index + 1,
+            ];
+        }
+        $schedule[] = ['title' => 'Pengumuman hasil seleksi', 'starts_on' => $periodConfig['announcement_date'], 'ends_on' => $periodConfig['announcement_date'], 'sort_order' => count($schedule) + 1];
 
         foreach ($schedule as $item) {
             AdmissionScheduleItem::updateOrCreate(

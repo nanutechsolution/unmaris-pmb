@@ -29,10 +29,28 @@ return [
         'academic_year_end' => env('PMB_ACADEMIC_YEAR_END', '2028-07-31'),
         'name' => env('PMB_PERIOD_NAME', 'Penerimaan Mahasiswa Baru 2027/2028'),
         'registration_start' => env('PMB_REGISTRATION_START', '2026-12-01'),
-        'registration_end' => env('PMB_REGISTRATION_END', '2027-03-31'),
+        // registration_end mengikuti akhir Gelombang 3 pada brosur resmi
+        // PMB 2027/2028 (1 Juli – 16 Agustus 2027).
+        'registration_end' => env('PMB_REGISTRATION_END', '2027-08-16'),
         'announcement_date' => env('PMB_ANNOUNCEMENT_DATE', '2027-04-15'),
-        'wave_name' => env('PMB_WAVE_NAME', 'Gelombang 1'),
-        'wave_end' => env('PMB_WAVE_END', '2027-03-31'),
+        // Tiga gelombang pendaftaran sesuai brosur resmi PMB 2027/2028.
+        'waves' => [
+            [
+                'name' => env('PMB_WAVE1_NAME', 'Gelombang 1'),
+                'registration_start' => env('PMB_WAVE1_START', '2026-12-01'),
+                'registration_end' => env('PMB_WAVE1_END', '2027-02-27'),
+            ],
+            [
+                'name' => env('PMB_WAVE2_NAME', 'Gelombang 2'),
+                'registration_start' => env('PMB_WAVE2_START', '2027-03-01'),
+                'registration_end' => env('PMB_WAVE2_END', '2027-06-30'),
+            ],
+            [
+                'name' => env('PMB_WAVE3_NAME', 'Gelombang 3'),
+                'registration_start' => env('PMB_WAVE3_START', '2027-07-01'),
+                'registration_end' => env('PMB_WAVE3_END', '2027-08-16'),
+            ],
+        ],
     ],
 
     'fee' => [

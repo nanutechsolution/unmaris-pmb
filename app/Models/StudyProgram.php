@@ -15,6 +15,7 @@ class StudyProgram extends Model
         'faculty',
         'accreditation',
         'quota',
+        'tuition_fee',
         'description',
         'is_active',
         'sort_order',
@@ -23,6 +24,7 @@ class StudyProgram extends Model
     protected $casts = [
         'is_active' => 'boolean',
         'quota' => 'integer',
+        'tuition_fee' => 'decimal:2',
     ];
 
     public function firstChoiceApplications(): HasMany

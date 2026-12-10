@@ -47,6 +47,7 @@ class ProgramManager extends Component
             'faculty' => $program->faculty,
             'accreditation' => $program->accreditation,
             'quota' => $program->quota,
+            'tuition_fee' => $program->tuition_fee,
             'description' => $program->description,
             'sort_order' => $program->sort_order,
             'is_active' => (bool) $program->is_active,
@@ -66,6 +67,7 @@ class ProgramManager extends Component
             'form.faculty' => ['nullable', 'string', 'max:255'],
             'form.accreditation' => ['nullable', 'string', 'max:50'],
             'form.quota' => ['nullable', 'integer', 'min:0', 'max:9999'],
+            'form.tuition_fee' => ['nullable', 'numeric', 'min:0', 'max:999999999999'],
             'form.description' => ['nullable', 'string', 'max:2000'],
             'form.sort_order' => ['nullable', 'integer', 'min:0', 'max:999'],
             'form.is_active' => ['boolean'],
@@ -79,6 +81,7 @@ class ProgramManager extends Component
         $payload['code'] = strtolower(trim($payload['code']));
         $payload['sort_order'] = (int) ($payload['sort_order'] ?? 0);
         $payload['quota'] = $payload['quota'] !== '' ? (int) $payload['quota'] : null;
+        $payload['tuition_fee'] = ($payload['tuition_fee'] ?? '') !== '' ? (float) $payload['tuition_fee'] : null;
 
         StudyProgram::updateOrCreate(['id' => $this->editingId], $payload);
 
@@ -174,6 +177,7 @@ class ProgramManager extends Component
             'faculty' => '',
             'accreditation' => '',
             'quota' => '',
+            'tuition_fee' => '',
             'description' => '',
             'sort_order' => 0,
             'is_active' => true,

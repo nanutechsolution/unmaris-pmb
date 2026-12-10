@@ -170,13 +170,13 @@ test('duplikasi kepanitiaan tahun sebelumnya menghasilkan draft tahun baru tanpa
         ->call('selectCommittee', $source->id)
         ->call('openDuplicate')
         ->assertSet('duplicateForm.academic_year_id', (string) $targetYear->id)
-        ->set('duplicateForm.name', 'Panitia PMB 2027/2028')
+        ->set('duplicateForm.name', 'Panitia PMB 2027/2028 Duplikat')
         ->call('duplicate')
         ->assertHasNoErrors();
 
     $copy = Committee::query()
         ->where('academic_year_id', $targetYear->id)
-        ->where('name', 'Panitia PMB 2027/2028')
+        ->where('name', 'Panitia PMB 2027/2028 Duplikat')
         ->firstOrFail();
 
     expect($copy->is_active)->toBeFalse()

@@ -51,7 +51,9 @@ test('submission blockers name every unmet requirement group', function () {
         ->and($blockers)->toContain('Pilihan program studi pertama belum dipilih.')
         ->and($blockers)->toContain('Dokumen wajib belum diunggah:')
         ->and($blockers)->toContain('Pas Foto')
-        ->and($blockers)->toContain('Transkrip / Nilai Rapor');
+        ->and($blockers)->toContain('Ijazah SMP')
+        ->and($blockers)->toContain('Akta Kelahiran')
+        ->and($blockers)->not->toContain('Transkrip / Nilai Rapor');
 
     // Complete the form data; only the documents remain missing.
     completeApplicantData($application);
