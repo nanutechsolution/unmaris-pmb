@@ -78,6 +78,7 @@
             <p class="adm-nav-section">Master PMB</p>
             @if ($canManageMaster)
                 <x-admin.nav-link :href="route('admin.master.programs')" icon="building" :active="request()->routeIs('admin.master.programs')">Program Studi</x-admin.nav-link>
+                <x-admin.nav-link :href="route('admin.master.facilities')" icon="photo" :active="request()->routeIs('admin.master.facilities')">Fasilitas Kampus</x-admin.nav-link>
                 <x-admin.nav-link :href="route('admin.master.periods')" icon="calendar" :active="request()->routeIs('admin.master.periods')">Periode & Gelombang</x-admin.nav-link>
                 <x-admin.nav-link :href="route('admin.master.paths')" icon="adjustments" :active="request()->routeIs('admin.master.paths')">Jalur & Biaya</x-admin.nav-link>
                 <x-admin.nav-link :href="route('admin.master.requirements')" icon="clipboard" :active="request()->routeIs('admin.master.requirements')">Persyaratan Dokumen</x-admin.nav-link>

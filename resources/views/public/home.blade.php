@@ -205,35 +205,43 @@
         </div>
     </section>
 
-    <section class="public-container pb-14 sm:pb-16" aria-label="Suasana kampus UNMARIS">
-        <x-public.section-heading eyebrow="Kehidupan Kampus" title="Belajar di lingkungan yang mendukung"
-            description="Lihat suasana pembelajaran dan aktivitas mahasiswa di Universitas Stella Maris Sumba.">
+    <section class="public-container pb-14 sm:pb-16" aria-label="Fasilitas unggulan kampus">
+        <x-public.section-heading eyebrow="Fasilitas Unggulan" title="Belajar di lingkungan yang mendukung"
+            description="Fasilitas kampus yang menunjang pembelajaran dan praktik mahasiswa Universitas Stella Maris Sumba.">
         </x-public.section-heading>
 
-        <div class="mt-6 grid gap-4 md:grid-cols-3">
-            @foreach ([
-                ['images/kampus/gedung-utama.webp', 'Gedung utama kampus', 'Fasad utama Universitas Stella Maris Sumba dikelilingi area hijau yang asri.', 'Fasad depan gedung utama Universitas Stella Maris Sumba'],
-                ['images/kampus/laboratorium.webp', 'Praktikum laboratorium', 'Mahasiswa berlatih menggunakan mikroskop dan peralatan laboratorium.', 'Mahasiswa melakukan praktikum menggunakan mikroskop di laboratorium'],
-                ['images/kampus/laboratorium-komputer.webp', 'Laboratorium komputer', 'Pembelajaran berbasis teknologi dengan pendampingan dosen dan teman sejawat.', 'Mahasiswa belajar menggunakan komputer di laboratorium kampus'],
-            ] as [$image, $title, $caption, $alt])
-                <figure class="public-card overflow-hidden">
-                    <img src="{{ asset($image) }}" alt="{{ $alt }}" width="1200" height="800" loading="lazy" decoding="async"
-                         class="aspect-[4/3] w-full object-cover">
-                    <figcaption class="p-5">
-                        <h3 class="text-sm font-bold text-slate-900">{{ $title }}</h3>
-                        <p class="mt-1 text-xs leading-relaxed text-slate-600">{{ $caption }}</p>
-                    </figcaption>
-                </figure>
-            @endforeach
-        </div>
+        @if ($facilities->isNotEmpty())
+            <div class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                @foreach ($facilities as $facility)
+                    <figure class="public-card overflow-hidden">
+                        @if ($facility->image_path)
+                            <img src="{{ asset('storage/'.$facility->image_path) }}" alt="{{ $facility->name }}" width="1200" height="800" loading="lazy" decoding="async"
+                                 class="aspect-[4/3] w-full object-cover">
+                        @else
+                            <div class="flex aspect-[4/3] w-full items-center justify-center bg-unmaris-blue" aria-hidden="true">
+                                <span class="text-6xl font-black text-white/25">{{ strtoupper(substr($facility->name, 0, 1)) }}</span>
+                            </div>
+                        @endif
+                        <figcaption class="p-5">
+                            <h3 class="text-sm font-bold text-slate-900">{{ $facility->name }}</h3>
+                            @if ($facility->description)
+                                <p class="mt-1 text-xs leading-relaxed text-slate-600">{{ $facility->description }}</p>
+                            @endif
+                        </figcaption>
+                    </figure>
+                @endforeach
+            </div>
+        @else
+            <div class="mt-6 rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">Fasilitas kampus belum diatur.</div>
+        @endif
     </section>
 
     <section class="public-container pb-14 sm:pb-16" aria-label="Beasiswa, fasilitas, dan kegiatan mahasiswa">
-        <x-public.section-heading eyebrow="Kehidupan Kampus" title="Lebih dari sekadar kuliah"
+        <x-public.section-heading eyebrow="Kehidupan Mahasiswa" title="Lebih dari sekadar kuliah"
             description="Belajar, praktik, berkarya, dan berprestasi — kembangkan potensi dan raih masa depan bersama Universitas Stella Maris Sumba.">
         </x-public.section-heading>
 
-        <div class="mt-6 grid gap-4 md:grid-cols-3">
+        <div class="mt-6 grid gap-4 md:grid-cols-2">
             <article class="public-card p-6">
                 <h3 class="text-base font-bold text-slate-900">Beasiswa Pendidikan</h3>
                 <ul class="mt-3 list-disc space-y-2 pl-5 text-sm leading-relaxed text-slate-600">
@@ -241,13 +249,6 @@
                     <li><strong class="text-slate-800">Beasiswa PEMDA</strong> — Pemerintah Kabupaten Sumba Barat Daya, Sumba Barat, dan Sumba Tengah</li>
                 </ul>
                 <p class="mt-3 text-xs leading-relaxed text-slate-500">Hubungi panitia PMB untuk informasi dan ketentuan masing-masing beasiswa.</p>
-            </article>
-
-            <article class="public-card p-6">
-                <h3 class="text-base font-bold text-slate-900">Fasilitas Unggulan</h3>
-                <p class="mt-3 text-sm leading-relaxed text-slate-600">
-                    Ruang kuliah, ruang perpustakaan, lapangan futsal dan voli, aula kampus, ruang bimbingan konseling, internet Wi-Fi, kantin, ruang live streaming &amp; podcast/videotron, serta laboratorium multimedia, aplikasi, hardware, jaringan, K3, ARS, dan Teknik Lingkungan.
-                </p>
             </article>
 
             <article class="public-card p-6">

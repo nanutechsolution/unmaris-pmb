@@ -8,6 +8,7 @@ use App\Models\AdmissionPeriod;
 use App\Models\Announcement;
 use App\Models\CommitteeMember;
 use App\Models\DocumentRequirement;
+use App\Models\Facility;
 use App\Models\Faq;
 use App\Models\StudyProgram;
 use App\Services\SettingService;
@@ -26,6 +27,7 @@ class PublicController extends Controller
                 ->latest('published_at')
                 ->take(3)
                 ->get(),
+            'facilities' => Facility::active()->orderBy('sort_order')->orderBy('name')->get(),
             'fees' => $period?->fees()->with('admissionPath')->where('is_active', true)->get() ?? collect(),
             'scheduleItems' => $period?->scheduleItems()->take(4)->get() ?? collect(),
             'faqs' => Faq::query()

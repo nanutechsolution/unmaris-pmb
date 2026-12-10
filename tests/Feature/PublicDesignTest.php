@@ -42,13 +42,12 @@ test('auth pages use the split screen image layout', function () {
         expect(file_exists(public_path('images/auth/'.$asset)))->toBeTrue($asset);
     }
 
-    // Public sections carry campus imagery inside their content sections.
+    // The home campus section is the admin-managed facilities showcase.
     $this->get(route('home'))
         ->assertOk()
         ->assertSee('Belajar di lingkungan yang mendukung')
-        ->assertSee('gedung-utama.webp')
-        ->assertSee('laboratorium.webp')
-        ->assertSee('laboratorium-komputer.webp');
+        ->assertSee('Fasilitas Unggulan')
+        ->assertSee('Ruang Kuliah');
 
     $this->get(route('public.programs'))
         ->assertOk();
@@ -56,10 +55,6 @@ test('auth pages use the split screen image layout', function () {
     $this->get(route('public.contact'))
         ->assertOk()
         ->assertSee('mahasiswa-login-mobile.webp');
-
-    foreach (['gedung-utama.webp', 'laboratorium.webp', 'laboratorium-komputer.webp'] as $asset) {
-        expect(file_exists(public_path('images/kampus/'.$asset)))->toBeTrue($asset);
-    }
 
     // Other guest pages keep the default hero imagery.
     $this->get(route('password.request'))

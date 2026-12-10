@@ -12,6 +12,7 @@ class DatabaseSeeder extends Seeder
             AccessSeeder::class,
             AdminUserSeeder::class,
             StudyProgramSeeder::class,
+            FacilitySeeder::class,
             AdmissionPathSeeder::class,
             DocumentRequirementSeeder::class,
             PaymentMethodSeeder::class,

@@ -19,6 +19,7 @@ use App\Livewire\Admin\Exam\Participants as ExamParticipants;
 use App\Livewire\Admin\Exam\Schedules as ExamSchedules;
 use App\Livewire\Admin\Exam\Settings as ExamSettings;
 use App\Livewire\Admin\Logs\Index as AdminLogs;
+use App\Livewire\Admin\Master\FacilityManager;
 use App\Livewire\Admin\Master\PathManager;
 use App\Livewire\Admin\Master\PaymentMethodManager;
 use App\Livewire\Admin\Master\PeriodManager;
@@ -163,6 +164,8 @@ Route::middleware(['auth', 'verified', 'active', 'staff'])
 
         Route::get('/master/program-studi', ProgramManager::class)
             ->middleware('permission:master.manage')->name('master.programs');
+        Route::get('/master/fasilitas', FacilityManager::class)
+            ->middleware('permission:master.manage')->name('master.facilities');
         Route::get('/master/periode', PeriodManager::class)
             ->middleware('permission:master.manage')->name('master.periods');
         Route::get('/kepanitiaan', CommitteeIndex::class)
