@@ -17,6 +17,13 @@ class Reports extends Component
 {
     use WithPagination;
 
+    public int $perPage = 15;
+
+    public function updatingPerPage(): void
+    {
+        $this->resetPage();
+    }
+
     #[Url(history: true)]
     public string $periodId = '';
 
@@ -89,7 +96,7 @@ class Reports extends Component
                 'kind' => $this->txKind !== '' ? $this->txKind : null,
                 'status' => $this->txStatus !== '' ? $this->txStatus : null,
                 'search' => $this->txSearch !== '' ? $this->txSearch : null,
-            ]),
+            ], $this->perPage),
             'periods' => AdmissionPeriod::query()->orderByDesc('id')->get(),
             'referrers' => Referrer::query()->whereIn('id', $visibleReferrerIds->all())->orderBy('name')->get(),
             'formatRupiah' => fn ($value): string => $this->formatRupiah($value),

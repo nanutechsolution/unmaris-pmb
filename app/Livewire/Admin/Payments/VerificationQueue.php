@@ -19,6 +19,13 @@ class VerificationQueue extends Component
 {
     use WithPagination;
 
+    public int $perPage = 12;
+
+    public function updatingPerPage(): void
+    {
+        $this->resetPage();
+    }
+
     #[Url(history: true)]
     public string $search = '';
 
@@ -136,7 +143,7 @@ class VerificationQueue extends Component
             })
             ->when($this->status === PaymentStatus::Pending->value, fn ($query) => $query->orderByRaw('paid_at IS NULL')->orderBy('paid_at')->orderBy('id'))
             ->when($this->status !== PaymentStatus::Pending->value, fn ($query) => $query->latest('updated_at'))
-            ->paginate(12);
+            ->paginate($this->perPage);
 
         return view('livewire.admin.payments.verification-queue', [
             'payments' => $payments,

@@ -18,6 +18,13 @@ class Index extends Component
 {
     use WithPagination;
 
+    public int $perPage = 15;
+
+    public function updatingPerPage(): void
+    {
+        $this->resetPage();
+    }
+
     #[Url(history: true)]
     public string $search = '';
 
@@ -67,7 +74,7 @@ class Index extends Component
             ->when($this->path !== '', fn ($query) => $query->where('admission_path_id', $this->path))
             ->when($this->program !== '', fn ($query) => $query->where('study_program_choice_1_id', $this->program))
             ->latest('created_at')
-            ->paginate(15);
+            ->paginate($this->perPage);
 
         return view('livewire.admin.applications.index', [
             'applications' => $applications,

@@ -314,7 +314,8 @@
             </div>
         @endif
 
-        <div class="border-t border-slate-100 px-4 py-3">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-4 py-3">
+            @include('livewire.admin.partials.per-page-select')
             {{ $transactions->links() }}
         </div>
     </x-admin.card>

@@ -29,6 +29,13 @@ class LegacyMapping extends Component
 {
     use WithPagination;
 
+    public int $perPage = 15;
+
+    public function updatingPerPage(): void
+    {
+        $this->resetPage();
+    }
+
     #[Url(history: true)]
     public string $queue = 'unmapped';
 
@@ -198,7 +205,7 @@ class LegacyMapping extends Component
         $applications = $this->queueQuery()
             ->with(['referralCategory', 'referrer', 'referralCommission', 'user'])
             ->orderByDesc('applications.id')
-            ->paginate(15);
+            ->paginate($this->perPage);
 
         $selected = $this->selectedApplication(respectQueue: false);
         [$strongCandidates, $hintCandidates] = $selected

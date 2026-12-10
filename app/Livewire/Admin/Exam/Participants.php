@@ -20,6 +20,13 @@ class Participants extends Component
 {
     use WithPagination;
 
+    public int $perPage = 15;
+
+    public function updatingPerPage(): void
+    {
+        $this->resetPage('candidatesPage');
+    }
+
     public ?int $scheduleId = null;
 
     public ?int $programId = null;
@@ -233,7 +240,7 @@ class Participants extends Component
         $candidates = $schedule
             ? app(ExamPlacementService::class)
                 ->candidatesForSchedule($schedule, $this->filters(), auth()->user())
-                ->paginate(15, ['*'], 'candidatesPage')
+                ->paginate($this->perPage, ['*'], 'candidatesPage')
             : null;
 
         if ($candidates && $schedule) {

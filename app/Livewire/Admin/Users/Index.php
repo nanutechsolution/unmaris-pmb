@@ -29,6 +29,13 @@ class Index extends Component
 {
     use WithPagination;
 
+    public int $perPage = 15;
+
+    public function updatingPerPage(): void
+    {
+        $this->resetPage();
+    }
+
     #[Url(history: true)]
     public string $search = '';
 
@@ -576,7 +583,7 @@ class Index extends Component
             ))
             ->when($this->active !== '', fn ($query) => $query->where('is_active', (bool) $this->active))
             ->orderBy('name')
-            ->paginate(15);
+            ->paginate($this->perPage);
 
         $detailUser = $this->detailUserId
             ? User::with(['roles', 'dataScopes'])->withCount(['staffAssignments', 'committeeMemberships'])->find($this->detailUserId)

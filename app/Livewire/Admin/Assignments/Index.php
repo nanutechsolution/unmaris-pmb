@@ -22,6 +22,13 @@ class Index extends Component
 {
     use WithPagination;
 
+    public int $perPage = 15;
+
+    public function updatingPerPage(): void
+    {
+        $this->resetPage();
+    }
+
     #[Url(history: true)]
     public string $search = '';
 
@@ -327,7 +334,7 @@ class Index extends Component
             ->when($this->task !== '', fn ($query) => $query->where('task_type', $this->task))
             ->when($this->status !== '', fn ($query) => $query->where('status', $this->status))
             ->latest('id')
-            ->paginate(15);
+            ->paginate($this->perPage);
 
         // Preserve a just-chosen draft across renders until it is either
         // confirmed or cancelled; only fill in drafts that are missing.

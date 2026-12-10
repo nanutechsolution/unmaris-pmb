@@ -105,7 +105,8 @@
             </table>
         </div>
 
-        <div class="mt-4">
+        <div class="mt-4 flex flex-wrap items-center justify-between gap-3">
+            @include('livewire.admin.partials.per-page-select')
             {{ $applications->links() }}
         </div>
     </x-admin.card>

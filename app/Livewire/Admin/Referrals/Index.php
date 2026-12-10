@@ -22,6 +22,13 @@ class Index extends Component
 {
     use WithPagination;
 
+    public int $perPage = 15;
+
+    public function updatingPerPage(): void
+    {
+        $this->resetPage();
+    }
+
     #[Url(history: true)]
     public string $status = '';
 
@@ -200,7 +207,7 @@ class Index extends Component
                 });
             })
             ->latest('id')
-            ->paginate(15);
+            ->paginate($this->perPage);
 
         $totals = [
             'pending_amount' => (clone $base)->where('status', ReferralCommissionStatus::PendingApproval->value)->sum('amount'),

@@ -18,6 +18,13 @@ class Payouts extends Component
 {
     use WithPagination;
 
+    public int $perPage = 15;
+
+    public function updatingPerPage(): void
+    {
+        $this->resetPage();
+    }
+
     #[Url(history: true)]
     public string $kindTab = 'payment';
 
@@ -101,7 +108,7 @@ class Payouts extends Component
                     });
             }))
             ->latest('id')
-            ->paginate(15);
+            ->paginate($this->perPage);
 
         $totals = [
             'draft' => (clone $base)->where('status', CommissionPayout::STATUS_DRAFT)

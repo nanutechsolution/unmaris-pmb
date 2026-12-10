@@ -15,6 +15,13 @@ class Index extends Component
 {
     use WithPagination;
 
+    public int $perPage = 30;
+
+    public function updatingPerPage(): void
+    {
+        $this->resetPage();
+    }
+
     #[Url(history: true)]
     public string $search = '';
 
@@ -73,7 +80,7 @@ class Index extends Component
                 });
             })
             ->latest('id')
-            ->paginate(30);
+            ->paginate($this->perPage);
 
         return view('livewire.admin.logs.index', [
             'logs' => $logs,
