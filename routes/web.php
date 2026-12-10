@@ -36,6 +36,7 @@ use App\Livewire\Admin\Referrals\PayoutShow;
 use App\Livewire\Admin\Referrals\Reconciliation;
 use App\Livewire\Admin\Referrals\Reports;
 use App\Livewire\Admin\Referrals\Settings as ReferralSettings;
+use App\Livewire\Admin\Reports\PmbReport;
 use App\Livewire\Admin\Roles\Index as RolesIndex;
 use App\Livewire\Admin\Selection\Index as SelectionIndex;
 use App\Livewire\Admin\Settings\Index as SettingsIndex;
@@ -131,6 +132,10 @@ Route::middleware(['auth', 'verified', 'active', 'staff'])
             ->middleware('permission:referrals.manage')->name('referrals.reports.export');
         Route::get('/referensi-komisi/rekonsiliasi', Reconciliation::class)
             ->middleware('permission:referrals.manage')->name('referrals.reconciliation');
+        Route::get('/laporan-pmb', PmbReport::class)
+            ->middleware('permission:applications.viewAny,payments.view,selection.view,documents.view')->name('reports.pmb');
+        Route::get('/laporan-pmb/ekspor', \App\Http\Controllers\PmbReportExportController::class)
+            ->middleware('permission:applications.viewAny,payments.view,selection.view,documents.view')->name('reports.pmb.export');
         Route::get('/referensi-komisi/pembayaran/{payout}/bukti', [PrivateFileController::class, 'payoutProof'])
             ->middleware('permission:referrals.manage')->name('referrals.payouts.proof');
         Route::get('/referensi-komisi/pembayaran', Payouts::class)

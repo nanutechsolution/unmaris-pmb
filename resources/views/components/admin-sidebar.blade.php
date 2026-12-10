@@ -19,6 +19,7 @@
     $canManageRoles = $user->hasPermission(\App\Enums\Permission::RolesManage);
     $canManagePermissions = $user->hasPermission(\App\Enums\Permission::PermissionsManage);
     $canViewAssignments = $user->hasPermission(\App\Enums\Permission::AssignmentsView);
+    $canViewPmbReports = $canViewApplications || $canViewPayments || $canOpenSelection || $canViewDocuments;
     $hasMasterSection = $canManageMaster || $canManageCommittees;
     $hasSystemSection = $canManageSettings || $canViewUsers || $canManageRoles || $canManagePermissions || $canViewAssignments || $canViewLogs;
     $hasPendaftaranSection = $canViewApplications || $canViewPayments || $canViewDocuments || $canManageReferrals || $canOpenSelection || $canManageExam || $canManageAttendance;
@@ -72,6 +73,11 @@
         @endif
         @if ($canManageAttendance)
             <x-admin.nav-link :href="route('admin.exam.attendance')" icon="clipboard" :active="request()->routeIs('admin.exam.attendance')">Kehadiran Ujian</x-admin.nav-link>
+        @endif
+
+        @if ($canViewPmbReports)
+            <p class="adm-nav-section">Laporan</p>
+            <x-admin.nav-link :href="route('admin.reports.pmb')" icon="chart-bar" :active="request()->routeIs('admin.reports.pmb')">Laporan PMB</x-admin.nav-link>
         @endif
 
         @if ($hasMasterSection)
