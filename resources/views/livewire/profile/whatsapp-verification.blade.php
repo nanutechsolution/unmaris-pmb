@@ -1,12 +1,17 @@
+@php
+    $currentUser = $this->currentUser();
+    $resendIn = $this->remainingResendSeconds();
+    $ttlMinutes = $this->ttlMinutes();
+@endphp
 <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
     <div class="flex flex-wrap items-start justify-between gap-2">
         <div>
             <h2 class="text-sm font-bold text-slate-900">Verifikasi WhatsApp</h2>
             <p class="mt-1 text-xs leading-relaxed text-slate-500">Verifikasi nomor WhatsApp Anda untuk menerima informasi penting PMB.</p>
         </div>
-        @if ($this->user->hasVerifiedPhone())
+        @if ($currentUser->hasVerifiedPhone())
             <span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700 ring-1 ring-inset ring-emerald-200">Terverifikasi</span>
-        @elseif ($this->user->nomor_hp)
+        @elseif ($currentUser->nomor_hp)
             <span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-700 ring-1 ring-inset ring-amber-200">Belum terverifikasi</span>
         @endif
     </div>
@@ -19,26 +24,26 @@
         <div class="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{{ $this->error }}</div>
     @endif
 
-    @if ($this->user->hasVerifiedPhone())
+    @if ($currentUser->hasVerifiedPhone())
         <p class="mt-4 text-sm text-slate-600">
-            Nomor <span class="font-semibold text-slate-800">{{ $this->user->nomor_hp }}</span> terverifikasi pada
-            {{ $this->user->nomor_hp_verified_at?->translatedFormat('d F Y, H:i') }} WITA.
+            Nomor <span class="font-semibold text-slate-800">{{ $currentUser->nomor_hp }}</span> terverifikasi pada
+            {{ $currentUser->nomor_hp_verified_at?->translatedFormat('d F Y, H:i') }} WITA.
         </p>
-    @elseif (! $this->user->nomor_hp)
+    @elseif (! $currentUser->nomor_hp)
         <p class="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
             Nomor WhatsApp belum diisi. Lengkapi kolom <strong>Nomor HP</strong> pada Informasi Akun lalu tekan Simpan Perubahan.
         </p>
     @else
         <p class="mt-4 text-sm text-slate-600">
-            Nomor tujuan: <span class="font-semibold text-slate-800">{{ $this->user->nomor_hp }}</span>.
-            Kode OTP 6 digit berlaku {{ $this->ttlMinutes }} menit.
+            Nomor tujuan: <span class="font-semibold text-slate-800">{{ $currentUser->nomor_hp }}</span>.
+            Kode OTP 6 digit berlaku {{ $ttlMinutes }} menit.
         </p>
 
         <div class="mt-4 flex flex-wrap items-center gap-3">
             <button type="button" wire:click="sendCode" wire:loading.attr="disabled" wire:target="sendCode"
-                    @disabled($this->resendIn > 0)
+                    @disabled($resendIn > 0)
                     class="inline-flex min-h-[44px] items-center justify-center rounded-lg bg-unmaris-blue px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-900 disabled:cursor-not-allowed disabled:opacity-60">
-                <span wire:loading.remove wire:target="sendCode">{{ $this->resendIn > 0 ? "Kirim Ulang ({$this->resendIn} dtk)" : 'Kirim Kode OTP' }}</span>
+                <span wire:loading.remove wire:target="sendCode">{{ $resendIn > 0 ? "Kirim Ulang ({$resendIn} dtk)" : 'Kirim Kode OTP' }}</span>
                 <span wire:loading wire:target="sendCode">Mengirim…</span>
             </button>
             <span class="text-xs text-slate-500">Pastikan aplikasi WhatsApp aktif pada nomor tersebut.</span>

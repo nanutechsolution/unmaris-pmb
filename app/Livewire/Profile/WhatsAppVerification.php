@@ -6,7 +6,6 @@ use App\Exceptions\WhatsAppOtpException;
 use App\Models\User;
 use App\Services\WhatsAppOtpService;
 use Illuminate\Support\Facades\Auth;
-use Livewire\Attributes\Computed;
 use Livewire\Component;
 
 class WhatsAppVerification extends Component
@@ -27,7 +26,7 @@ class WhatsAppVerification extends Component
         try {
             $service->send($user);
             $this->status = 'Kode OTP telah dikirim ke WhatsApp '.$user->nomor_hp.'. Kode berlaku '
-                .$this->ttlMinutes.' menit.';
+                .$this->ttlMinutes().' menit.';
         } catch (WhatsAppOtpException $e) {
             $this->error = $e->getMessage();
         } catch (\Throwable $e) {
@@ -67,15 +66,7 @@ class WhatsAppVerification extends Component
         };
     }
 
-    private function resetMessages(): void
-    {
-        $this->resetErrorBag('code');
-        $this->status = '';
-        $this->error = '';
-    }
-
-    #[Computed]
-    public function user(): User
+    public function currentUser(): User
     {
         /** @var User $user */
         $user = Auth::user();
@@ -83,20 +74,27 @@ class WhatsAppVerification extends Component
         return $user;
     }
 
-    #[Computed]
-    public function resendIn(): int
+    public function remainingResendSeconds(): int
     {
-        if ($this->user->hasVerifiedPhone()) {
+        $user = $this->currentUser();
+
+        if ($user->hasVerifiedPhone()) {
             return 0;
         }
 
-        return app(WhatsAppOtpService::class)->remainingResendSeconds($this->user);
+        return app(WhatsAppOtpService::class)->remainingResendSeconds($user);
     }
 
-    #[Computed]
     public function ttlMinutes(): int
     {
         return max(1, (int) config('pmb.whatsapp_otp.ttl_minutes', 5));
+    }
+
+    private function resetMessages(): void
+    {
+        $this->resetErrorBag('code');
+        $this->status = '';
+        $this->error = '';
     }
 
     public function render()
