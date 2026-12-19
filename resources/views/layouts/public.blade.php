@@ -12,6 +12,7 @@
     <link href="https://fonts.bunny.net/css?family=figtree:400,500,600,700,800,900&display=swap" rel="stylesheet">
     <link rel="icon" type="image/png" href="{{ asset('images/logo.png') }}">
     @stack('head')
+    @livewireStyles
     @vite(['resources/css/app.css', 'resources/js/public.js'])
 </head>
 <body class="min-h-screen bg-slate-50 font-sans text-slate-900 antialiased">
@@ -201,6 +202,7 @@
             </div>
         </footer>
     </div>
+    @livewireScripts
     @stack('scripts')
 </body>
 </html>

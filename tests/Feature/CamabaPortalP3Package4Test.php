@@ -101,14 +101,17 @@ test('camaba profile uses the portal layout and explains account versus registra
         ->assertSee('Kembali ke Portal Camaba');
 });
 
-// 3. Non-camaba profile is unchanged (public layout, no portal explanation).
-test('non camaba profile remains unchanged', function () {
+// 3. Staff profile uses the admin panel chrome and does not show the applicant-only WhatsApp card.
+test('non camaba profile uses the admin panel layout without applicant WhatsApp verification', function () {
     $admin = makeUser('admin');
     $this->actingAs($admin);
 
     $this->get(route('profile'))
         ->assertOk()
         ->assertSee('Informasi Akun')
+        ->assertSee('Ubah Kata Sandi')
+        ->assertSee('Panel Admin')
+        ->assertDontSee('Verifikasi WhatsApp')
         ->assertDontSee('tidak otomatis mengubah data formulir pendaftaran')
         ->assertDontSee('Kembali ke Portal Camaba')
         ->assertDontSee('Belum ada pendaftaran');

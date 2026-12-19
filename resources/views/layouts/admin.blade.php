@@ -112,7 +112,7 @@
             </header>
 
             <main class="adm-content flex-1">
-                {{ $slot }}
+                {{ $slot ?? '' }}@yield('content')
             </main>
 
             <footer class="border-t border-slate-200/70 px-4 py-4 text-center text-[11px] text-slate-400 sm:px-6 lg:px-8">

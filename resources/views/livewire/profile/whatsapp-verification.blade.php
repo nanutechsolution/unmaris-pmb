@@ -1,43 +1,36 @@
-@php
-    $currentUser = auth()->user();
-    $resendIn = $currentUser->hasVerifiedPhone()
-        ? 0
-        : app(\App\Services\WhatsAppOtpService::class)->remainingResendSeconds($currentUser);
-    $ttlMinutes = max(1, (int) config('pmb.whatsapp_otp.ttl_minutes', 5));
-@endphp
 <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
     <div class="flex flex-wrap items-start justify-between gap-2">
         <div>
             <h2 class="text-sm font-bold text-slate-900">Verifikasi WhatsApp</h2>
             <p class="mt-1 text-xs leading-relaxed text-slate-500">Verifikasi nomor WhatsApp Anda untuk menerima informasi penting PMB.</p>
         </div>
-        @if ($currentUser->hasVerifiedPhone())
+        @if ($user->hasVerifiedPhone())
             <span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700 ring-1 ring-inset ring-emerald-200">Terverifikasi</span>
-        @elseif ($currentUser->nomor_hp)
+        @elseif ($user->nomor_hp)
             <span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-700 ring-1 ring-inset ring-amber-200">Belum terverifikasi</span>
         @endif
     </div>
 
-    @if ($status ?? '')
+    @if ($status)
         <div class="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{{ $status }}</div>
     @endif
 
-    @if ($error ?? '')
+    @if ($error)
         <div class="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{{ $error }}</div>
     @endif
 
-    @if ($currentUser->hasVerifiedPhone())
+    @if ($user->hasVerifiedPhone())
         <p class="mt-4 text-sm text-slate-600">
-            Nomor <span class="font-semibold text-slate-800">{{ $currentUser->nomor_hp }}</span> terverifikasi pada
-            {{ $currentUser->nomor_hp_verified_at?->translatedFormat('d F Y, H:i') }} WITA.
+            Nomor <span class="font-semibold text-slate-800">{{ $user->nomor_hp }}</span> terverifikasi pada
+            {{ $user->nomor_hp_verified_at?->translatedFormat('d F Y, H:i') }} WITA.
         </p>
-    @elseif (! $currentUser->nomor_hp)
+    @elseif (! $user->nomor_hp)
         <p class="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
             Nomor WhatsApp belum diisi. Lengkapi kolom <strong>Nomor HP</strong> pada Informasi Akun lalu tekan Simpan Perubahan.
         </p>
     @else
         <p class="mt-4 text-sm text-slate-600">
-            Nomor tujuan: <span class="font-semibold text-slate-800">{{ $currentUser->nomor_hp }}</span>.
+            Nomor tujuan: <span class="font-semibold text-slate-800">{{ $user->nomor_hp }}</span>.
             Kode OTP 6 digit berlaku {{ $ttlMinutes }} menit.
         </p>
 
