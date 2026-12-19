@@ -59,7 +59,7 @@
         <form wire:submit="verify" class="mt-5 border-t border-slate-100 pt-4">
             <label for="whatsapp-otp-code" class="mb-1.5 block text-xs font-bold uppercase tracking-wide text-slate-500">Masukkan Kode OTP</label>
             <div class="flex flex-wrap items-start gap-2">
-                <input id="whatsapp-otp-code" type="text" wire:model="code" inputmode="numeric" maxlength="6" autocomplete="one-time-code"
+                <input id="whatsapp-otp-code" type="text" wire:model="code" inputmode="numeric" required pattern="[0-9]{6}" minlength="6" maxlength="6" autocomplete="one-time-code"
                        placeholder="6 digit"
                        class="w-36 rounded-lg border border-slate-300 px-3 py-2.5 text-center text-sm tracking-[0.3em] focus:border-unmaris-blue focus:outline-none focus:ring-1 focus:ring-unmaris-blue">
                 <button type="submit" wire:loading.attr="disabled" wire:target="verify"

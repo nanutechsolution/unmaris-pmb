@@ -130,6 +130,25 @@ test('expired OTP is rejected', function () {
     expect($user->fresh()->hasVerifiedPhone())->toBeFalse();
 });
 
+test('clicking verify before filling the OTP code shows validation instead of an error', function () {
+    Http::fake();
+
+    $user = makeUser('camaba', [
+        'nomor_hp' => '081234567891',
+        'nomor_hp_verified_at' => null,
+    ]);
+
+    $this->actingAs($user);
+
+    Livewire::test('profile.whatsapp-verification')
+        ->call('verify')
+        ->assertHasErrors(['code' => 'required'])
+        ->assertSee('Masukkan 6 digit kode OTP.');
+
+    Http::assertNothingSent();
+    expect($user->fresh()->hasVerifiedPhone())->toBeFalse();
+});
+
 test('resending OTP is throttled for 60 seconds per account', function () {
     $message = '';
     fakeFonnteOtp($message);
