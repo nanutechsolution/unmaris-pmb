@@ -1,7 +1,9 @@
 @php
-    $currentUser = $this->currentUser();
-    $resendIn = $this->remainingResendSeconds();
-    $ttlMinutes = $this->ttlMinutes();
+    $currentUser = auth()->user();
+    $resendIn = $currentUser->hasVerifiedPhone()
+        ? 0
+        : app(\App\Services\WhatsAppOtpService::class)->remainingResendSeconds($currentUser);
+    $ttlMinutes = max(1, (int) config('pmb.whatsapp_otp.ttl_minutes', 5));
 @endphp
 <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
     <div class="flex flex-wrap items-start justify-between gap-2">
