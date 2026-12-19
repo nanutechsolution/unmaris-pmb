@@ -42,7 +42,14 @@ class Start extends CamabaComponent
         }
 
         $this->admission_path_id = $this->application->admission_path_id;
-        $this->admission_wave_id = $this->application->admission_wave_id;
+        $storedWaveId = $this->application->admission_wave_id;
+        $this->admission_wave_id = $storedWaveId && AdmissionWave::query()
+            ->where('admission_period_id', $this->application->admission_period_id)
+            ->open()
+            ->whereKey($storedWaveId)
+            ->exists()
+            ? (int) $storedWaveId
+            : null;
         $this->study_program_choice_1_id = $this->application->study_program_choice_1_id;
         $this->study_program_choice_2_id = $this->application->study_program_choice_2_id;
         // Historical source values from the previous flow are kept in the
@@ -114,7 +121,7 @@ class Start extends CamabaComponent
         return view('livewire.camaba.start', [
             'period' => $this->application?->admissionPeriod ?? $service->openPeriod(),
             'paths' => $periodId ? $service->pathsAvailableFor($periodId) : collect(),
-            'waves' => $periodId ? AdmissionWave::query()->where('admission_period_id', $periodId)->where('is_active', true)->orderBy('sort_order')->get() : collect(),
+            'waves' => $periodId ? AdmissionWave::query()->where('admission_period_id', $periodId)->open()->orderBy('sort_order')->orderBy('id')->get() : collect(),
             'programs' => $periodId && $this->admission_path_id
                 ? $service->programsAvailableFor($periodId, $this->admission_path_id)
                 : collect(),

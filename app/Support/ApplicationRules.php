@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Enums\RegistrationSource;
+use App\Models\AdmissionWave;
 use Illuminate\Validation\Rule;
 
 class ApplicationRules
@@ -64,7 +65,7 @@ class ApplicationRules
     {
         return [
             'admission_path_id' => ['required', Rule::exists('admission_paths', 'id')->where('is_active', true)],
-            'admission_wave_id' => ['nullable', Rule::exists('admission_waves', 'id')->where('admission_period_id', $periodId)],
+            'admission_wave_id' => ['nullable', Rule::in(self::openWaveIds($periodId))],
             'study_program_choice_1_id' => ['required', Rule::exists('study_programs', 'id')->where('is_active', true)],
             'study_program_choice_2_id' => ['nullable', 'different:study_program_choice_1_id', Rule::exists('study_programs', 'id')->where('is_active', true)],
         ];
@@ -112,6 +113,7 @@ class ApplicationRules
             'study_program_choice_1_id.required' => 'Pilihan program studi pertama wajib dipilih.',
             'registration_source.required' => 'Sumber informasi wajib dipilih.',
             'registration_source_notes.required' => 'Keterangan sumber informasi wajib diisi untuk pilihan Lainnya.',
+            'admission_wave_id.in' => 'Gelombang yang dipilih tidak aktif atau sudah di luar jadwal pendaftaran.',
         ];
     }
 
@@ -181,7 +183,7 @@ class ApplicationRules
     {
         return [
             'admission_path_id' => ['required', Rule::exists('admission_paths', 'id')->where('is_active', true)],
-            'admission_wave_id' => ['nullable', Rule::exists('admission_waves', 'id')->where('admission_period_id', $periodId)],
+            'admission_wave_id' => ['nullable', Rule::in(self::openWaveIds($periodId))],
             'study_program_choice_1_id' => ['required', Rule::exists('study_programs', 'id')->where('is_active', true)],
             'study_program_choice_2_id' => ['nullable', 'different:study_program_choice_1_id', Rule::exists('study_programs', 'id')->where('is_active', true)],
             'registration_source' => ['required', Rule::in(collect(RegistrationSource::cases())->pluck('value')->all())],
@@ -191,5 +193,16 @@ class ApplicationRules
                 'max:500',
             ],
         ];
+    }
+
+    /** @return array<int, int> */
+    private static function openWaveIds(int $periodId): array
+    {
+        return AdmissionWave::query()
+            ->where('admission_period_id', $periodId)
+            ->open()
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
     }
 }

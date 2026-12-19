@@ -55,23 +55,41 @@ class PaymentMethodManager extends Component
     {
         Gate::authorize('master.manage');
 
-        $validated = $this->validate([
+        $editing = $this->editingId ? PaymentMethod::find($this->editingId) : null;
+
+        $rules = [
             'form.code' => ['required', 'string', 'max:30', 'alpha_dash', Rule::unique('payment_methods', 'code')->ignore($this->editingId)],
             'form.name' => ['required', 'string', 'max:255'],
-            'form.account_number' => ['required', 'string', 'max:50'],
-            'form.account_holder' => ['required', 'string', 'max:255'],
             'form.instructions' => ['nullable', 'string', 'max:1000'],
             'form.sort_order' => ['nullable', 'integer', 'min:0', 'max:999'],
             'form.is_active' => ['boolean'],
-        ]);
+        ];
+
+        // Cash is officer-recorded and has no bank account fields in the form.
+        if (! $editing?->is_cash) {
+            $rules['form.account_number'] = ['required', 'string', 'max:50'];
+            $rules['form.account_holder'] = ['required', 'string', 'max:255'];
+        }
+
+        $validated = $this->validate($rules);
 
         $payload = $validated['form'];
-        $payload['code'] = strtoupper(trim($payload['code']));
+        $payload['code'] = $editing?->is_cash
+            ? $editing->code
+            : strtoupper(trim($payload['code']));
         $payload['sort_order'] = (int) ($payload['sort_order'] ?? 0);
+
+        if ($editing?->is_cash) {
+            // Keep the existing row's account placeholders untouched.
+            $payload['account_number'] = $editing->account_number;
+            $payload['account_holder'] = $editing->account_holder;
+        }
 
         PaymentMethod::updateOrCreate(['id' => $this->editingId], $payload);
 
-        session()->flash('status', $this->editingId ? 'Rekening pembayaran berhasil diperbarui.' : 'Rekening pembayaran berhasil ditambahkan.');
+        session()->flash('status', $editing?->is_cash
+            ? 'Metode pembayaran tunai berhasil diperbarui.'
+            : ($this->editingId ? 'Rekening pembayaran berhasil diperbarui.' : 'Rekening pembayaran berhasil ditambahkan.'));
 
         $this->closeForm();
     }
@@ -82,19 +100,23 @@ class PaymentMethodManager extends Component
 
     public bool $confirmingActive = false;
 
+    public bool $confirmingIsCash = false;
+
     public function openConfirmToggle(int $id): void
     {
-        $method = \App\Models\PaymentMethod::query()->findOrFail($id);
+        $method = PaymentMethod::query()->findOrFail($id);
 
         $this->confirmingToggleId = $method->id;
-        $this->confirmingName = $method->name.($method->account_number ? ' · '.$method->account_number : '');
+        $this->confirmingName = $method->name.($method->account_number && $method->account_number !== '-' ? ' · '.$method->account_number : '');
         $this->confirmingActive = (bool) $method->is_active;
+        $this->confirmingIsCash = (bool) $method->is_cash;
         $this->resetErrorBag('action');
     }
 
     public function closeConfirm(): void
     {
         $this->confirmingToggleId = null;
+        $this->confirmingIsCash = false;
         $this->resetErrorBag('action');
     }
 
@@ -133,8 +155,16 @@ class PaymentMethodManager extends Component
 
         $method = PaymentMethod::findOrFail($id);
 
-        if ($method->payments()->exists()) {
-            $this->addError('delete', 'Rekening sudah dipakai pada pembayaran. Nonaktifkan saja.');
+        if ($method->is_cash) {
+            $this->addError('delete', 'Metode pembayaran tunai adalah konfigurasi sistem dan tidak dapat dihapus. Nonaktifkan saja.');
+
+            return;
+        }
+
+        if ($method->payments()->exists()
+            || \App\Models\PaymentSubmission::query()->where('payment_method_id', $method->id)->exists()
+            || \App\Models\CommissionPayout::query()->where('payment_method_id', $method->id)->exists()) {
+            $this->addError('delete', 'Rekening sudah dipakai pada pembayaran atau riwayat transaksi. Nonaktifkan saja.');
 
             return;
         }

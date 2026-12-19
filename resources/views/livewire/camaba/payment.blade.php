@@ -13,7 +13,13 @@
         <div>
             <p class="text-xs font-bold uppercase tracking-[0.14em] text-unmaris-blue">Keuangan</p>
             <h1 class="mt-1 text-2xl font-bold text-slate-900">Pembayaran Pendaftaran</h1>
-            <p class="mt-1 text-sm text-slate-600">Transfer sesuai nominal tagihan, lalu unggah bukti pembayaran.</p>
+            <p class="mt-1 text-sm text-slate-600">
+                @if ($cashMethod)
+                    Transfer sesuai nominal tagihan lalu unggah bukti pembayaran, atau bayar tunai langsung kepada panitia PMB.
+                @else
+                    Transfer sesuai nominal tagihan, lalu unggah bukti pembayaran.
+                @endif
+            </p>
         </div>
 
         @if ($statusMessage)
@@ -25,6 +31,13 @@
             <x-camaba.button href="{{ route('camaba.mulai') }}" variant="primary">Mulai Pendaftaran</x-camaba.button>
         @else
             @php $payment = $application->payment; @endphp
+
+            @if ($cashMethod && ! $application->isFinal() && in_array($payment->status->value, ['unpaid', 'rejected'], true))
+                <x-camaba.alert tone="info" title="Pembayaran tunai tersedia">
+                    <p>{{ $cashMethod->instructions ?: 'Bayar tunai langsung kepada panitia PMB.' }}</p>
+                    <p class="mt-1">Metode <strong>{{ $cashMethod->name }}</strong> tidak dipilih melalui unggah bukti transfer. Bayar langsung kepada petugas panitia agar pembayaran dicatat dan kuitansi resmi diterbitkan.</p>
+                </x-camaba.alert>
+            @endif
 
             <div class="grid gap-4 sm:grid-cols-[1.1fr_0.9fr]">
                 <x-camaba.card>
@@ -92,13 +105,15 @@
                 <x-camaba.card>
                     <h2 class="text-sm font-bold text-slate-900">Rekening Resmi</h2>
                     <div class="mt-3 space-y-3">
-                        @foreach ($methods as $method)
+                        @forelse ($methods as $method)
                             <div class="rounded-lg border border-slate-200 p-3">
                                 <p class="text-xs font-bold text-slate-800">{{ $method->name }}</p>
                                 <p class="mt-1 font-mono text-sm font-bold text-slate-900">{{ $method->account_number }}</p>
                                 <p class="mt-0.5 text-[11px] text-slate-500">a.n. {{ $method->account_holder }}</p>
                             </div>
-                        @endforeach
+                        @empty
+                            <p class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">Belum ada rekening tujuan transfer yang aktif. Hubungi panitia PMB.</p>
+                        @endforelse
                     </div>
                     <p class="mt-3 text-[11px] leading-relaxed text-slate-500">Panitia tidak pernah meminta transfer ke rekening pribadi.</p>
                 </x-camaba.card>
@@ -109,54 +124,60 @@
             @elseif ($payment->status->value !== 'verified' && $payment->status->value !== 'pending')
                 <x-camaba.card>
                     <h2 class="text-sm font-bold text-slate-900">Unggah Bukti Transfer</h2>
-                    <p class="mt-1 text-xs text-slate-500">Pastikan nominal, tanggal, dan tujuan transfer terlihat jelas.</p>
+                    @if ($methods->isEmpty())
+                        <x-camaba.alert tone="warning" class="mt-3" title="Rekening transfer belum tersedia">
+                            Belum ada rekening tujuan transfer yang aktif. Hubungi panitia PMB untuk informasi pembayaran.
+                        </x-camaba.alert>
+                    @else
+                        <p class="mt-1 text-xs text-slate-500">Pastikan nominal, tanggal, dan tujuan transfer terlihat jelas.</p>
 
-                    @error('proof') <x-camaba.alert tone="danger" class="mt-3">{{ $message }}</x-camaba.alert> @enderror
+                        @error('proof') <x-camaba.alert tone="danger" class="mt-3">{{ $message }}</x-camaba.alert> @enderror
 
-                    <form wire:submit="uploadProof" class="mt-4 grid gap-4 sm:grid-cols-2"
-                          x-data="{ uploading: false, progress: 0 }"
-                          x-on:livewire-upload-start="uploading = true; progress = 0"
-                          x-on:livewire-upload-progress="progress = $event.detail.progress"
-                          x-on:livewire-upload-finish="uploading = false"
-                          x-on:livewire-upload-error="uploading = false">
-                        <div>
-                            <label class="mb-1.5 block text-xs font-bold uppercase tracking-wide text-slate-500">Rekening Tujuan</label>
-                            <select wire:model="payment_method_id" class="block w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm focus:border-unmaris-blue focus:outline-none focus:ring-1 focus:ring-unmaris-blue">
-                                <option value="">Pilih rekening</option>
-                                @foreach ($methods as $method)
-                                    <option value="{{ $method->id }}">{{ $method->name }} – {{ $method->account_number }}</option>
-                                @endforeach
-                            </select>
-                            @error('payment_method_id')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
-                        </div>
-                        <div>
-                            <label class="mb-1.5 block text-xs font-bold uppercase tracking-wide text-slate-500">Tanggal Transfer</label>
-                            <input type="date" max="{{ now()->format('Y-m-d') }}" wire:model="paid_at" class="block w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm focus:border-unmaris-blue focus:outline-none focus:ring-1 focus:ring-unmaris-blue">
-                            @error('paid_at')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
-                        </div>
-                        <div class="sm:col-span-2">
-                            <label class="mb-1.5 block text-xs font-bold uppercase tracking-wide text-slate-500">Bukti Transfer (JPG, PNG, PDF maks. 5 MB)</label>
-                            <input type="file" wire:model="proof" accept=".jpg,.jpeg,.png,.pdf"
-                                   class="block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-600 file:mr-3 file:rounded-md file:border-0 file:bg-slate-100 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-slate-700">
-                            <div x-show="uploading" x-cloak class="mt-2">
-                                <div class="flex items-center justify-between text-[11px] font-semibold text-unmaris-blue">
-                                    <span>Mengunggah bukti transfer...</span>
-                                    <span x-text="progress + '%'"></span>
-                                </div>
-                                <div class="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
-                                    <div class="h-full rounded-full bg-unmaris-blue transition-all duration-150" :style="'width: ' + progress + '%'"></div>
-                                </div>
+                        <form wire:submit="uploadProof" class="mt-4 grid gap-4 sm:grid-cols-2"
+                              x-data="{ uploading: false, progress: 0 }"
+                              x-on:livewire-upload-start="uploading = true; progress = 0"
+                              x-on:livewire-upload-progress="progress = $event.detail.progress"
+                              x-on:livewire-upload-finish="uploading = false"
+                              x-on:livewire-upload-error="uploading = false">
+                            <div>
+                                <label class="mb-1.5 block text-xs font-bold uppercase tracking-wide text-slate-500">Rekening Tujuan</label>
+                                <select wire:model="payment_method_id" class="block w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm focus:border-unmaris-blue focus:outline-none focus:ring-1 focus:ring-unmaris-blue">
+                                    <option value="">Pilih rekening</option>
+                                    @foreach ($methods as $method)
+                                        <option value="{{ $method->id }}">{{ $method->name }} – {{ $method->account_number }}</option>
+                                    @endforeach
+                                </select>
+                                @error('payment_method_id')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
                             </div>
-                            @error('proof')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
-                        </div>
-                        <div class="sm:col-span-2">
-                            <button type="submit" wire:loading.attr="disabled" :disabled="uploading"
-                                    class="inline-flex min-h-[44px] items-center justify-center rounded-lg bg-unmaris-blue px-5 py-2.5 text-sm font-bold text-white hover:bg-blue-900 disabled:cursor-not-allowed disabled:opacity-60">
-                                <span x-show="! uploading">Kirim Bukti Pembayaran</span>
-                                <span x-show="uploading" x-cloak>Menunggu unggahan selesai...</span>
-                            </button>
-                        </div>
-                    </form>
+                            <div>
+                                <label class="mb-1.5 block text-xs font-bold uppercase tracking-wide text-slate-500">Tanggal Transfer</label>
+                                <input type="date" max="{{ now()->format('Y-m-d') }}" wire:model="paid_at" class="block w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm focus:border-unmaris-blue focus:outline-none focus:ring-1 focus:ring-unmaris-blue">
+                                @error('paid_at')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
+                            </div>
+                            <div class="sm:col-span-2">
+                                <label class="mb-1.5 block text-xs font-bold uppercase tracking-wide text-slate-500">Bukti Transfer (JPG, PNG, PDF maks. 5 MB)</label>
+                                <input type="file" wire:model="proof" accept=".jpg,.jpeg,.png,.pdf"
+                                       class="block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-600 file:mr-3 file:rounded-md file:border-0 file:bg-slate-100 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-slate-700">
+                                <div x-show="uploading" x-cloak class="mt-2">
+                                    <div class="flex items-center justify-between text-[11px] font-semibold text-unmaris-blue">
+                                        <span>Mengunggah bukti transfer...</span>
+                                        <span x-text="progress + '%'"></span>
+                                    </div>
+                                    <div class="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+                                        <div class="h-full rounded-full bg-unmaris-blue transition-all duration-150" :style="'width: ' + progress + '%'"></div>
+                                    </div>
+                                </div>
+                                @error('proof')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
+                            </div>
+                            <div class="sm:col-span-2">
+                                <button type="submit" wire:loading.attr="disabled" :disabled="uploading"
+                                        class="inline-flex min-h-[44px] items-center justify-center rounded-lg bg-unmaris-blue px-5 py-2.5 text-sm font-bold text-white hover:bg-blue-900 disabled:cursor-not-allowed disabled:opacity-60">
+                                    <span x-show="! uploading">Kirim Bukti Pembayaran</span>
+                                    <span x-show="uploading" x-cloak>Menunggu unggahan selesai...</span>
+                                </button>
+                            </div>
+                        </form>
+                    @endif
                 </x-camaba.card>
             @elseif ($payment->status->value === 'pending')
                 <x-camaba.alert tone="info" title="Menunggu verifikasi">

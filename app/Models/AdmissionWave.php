@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -31,6 +32,13 @@ class AdmissionWave extends Model
     public function examSchedules(): HasMany
     {
         return $this->hasMany(ExamSchedule::class);
+    }
+
+    public function scopeOpen(Builder $query): Builder
+    {
+        return $query->where('is_active', true)
+            ->whereDate('registration_start', '<=', now())
+            ->whereDate('registration_end', '>=', now());
     }
 
     public function isOpen(): bool

@@ -240,6 +240,24 @@ test('changing the profile phone number resets WhatsApp verification', function 
         ->and($user->fresh()->nomor_hp_verified_at)->toBeNull();
 });
 
+test('whatsapp verification view is self-contained when render variables are absent', function () {
+    $user = makeUser('camaba', [
+        'nomor_hp' => '081234567899',
+        'nomor_hp_verified_at' => null,
+    ]);
+
+    $this->actingAs($user);
+
+    $html = view('livewire.profile.whatsapp-verification', [
+        'errors' => new \Illuminate\Support\ViewErrorBag,
+    ])->render();
+
+    expect($html)
+        ->toContain('Verifikasi WhatsApp')
+        ->toContain('Kirim Kode OTP')
+        ->toContain('081234567899');
+});
+
 test('profile page renders the WhatsApp verification component', function () {
     $user = makeUser('camaba', [
         'nomor_hp' => '081234567898',

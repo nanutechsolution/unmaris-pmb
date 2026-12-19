@@ -1,3 +1,15 @@
+@php
+    // Keep this view self-contained: it must also render when an older
+    // component instance does not pass variables from render() (e.g. a
+    // partially deployed or opcache-stale production server).
+    $user = $user ?? auth()->user();
+    $status = $status ?? '';
+    $error = $error ?? '';
+    $ttlMinutes = $ttlMinutes ?? max(1, (int) config('pmb.whatsapp_otp.ttl_minutes', 5));
+    $resendIn = $resendIn ?? ($user && ! $user->hasVerifiedPhone()
+        ? app(\App\Services\WhatsAppOtpService::class)->remainingResendSeconds($user)
+        : 0);
+@endphp
 <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
     <div class="flex flex-wrap items-start justify-between gap-2">
         <div>

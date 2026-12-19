@@ -36,6 +36,14 @@ class PaymentService
             throw new RuntimeException('Tagihan pembayaran belum tersedia. Selesaikan pilihan jalur dan program studi terlebih dahulu.');
         }
 
+        $method = isset($data['payment_method_id'])
+            ? \App\Models\PaymentMethod::query()->find($data['payment_method_id'])
+            : null;
+
+        if (! $method || ! $method->is_active || $method->is_cash) {
+            throw new RuntimeException('Rekening tujuan transfer tidak aktif atau tidak tersedia. Pilih rekening transfer yang aktif.');
+        }
+
         return DB::transaction(function () use ($application, $payment, $data, $file) {
             // Lock the payment row so two simultaneous uploads cannot both
             // pass the pending check and create duplicate submissions.
@@ -316,7 +324,7 @@ class PaymentService
 
             $cashMethod = \App\Models\PaymentMethod::cash()->first();
             if (! $cashMethod) {
-                throw new RuntimeException('Metode pembayaran tunai belum dikonfigurasi. Hubungi administrator.');
+                throw new RuntimeException('Metode pembayaran tunai belum aktif atau belum dikonfigurasi. Hubungi administrator.');
             }
 
             $paidAt = isset($data['paid_at']) && $data['paid_at'] !== ''

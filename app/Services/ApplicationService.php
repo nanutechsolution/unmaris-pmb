@@ -240,6 +240,17 @@ class ApplicationService
         }
     }
 
+    public function assertWaveAvailable(int $periodId, ?int $waveId): void
+    {
+        if ($waveId && ! AdmissionWave::query()
+            ->where('admission_period_id', $periodId)
+            ->open()
+            ->whereKey($waveId)
+            ->exists()) {
+            throw new RuntimeException('Gelombang yang dipilih tidak aktif atau sudah di luar jadwal pendaftaran.');
+        }
+    }
+
     /**
      * Stage 2 of the new flow: confirm period/path/programs and the
      * registration source/referrer, then create the registration invoice.
@@ -274,9 +285,7 @@ class ApplicationService
         $this->assertChoicesAvailable($period->id, $pathId, $choice1, $choice2);
         $fee = $this->feeFor($period->id, $pathId);
 
-        if ($waveId && ! AdmissionWave::query()->where('admission_period_id', $period->id)->whereKey($waveId)->exists()) {
-            throw new RuntimeException('Gelombang tidak valid untuk periode ini.');
-        }
+        $this->assertWaveAvailable($period->id, $waveId);
 
         $source = RegistrationSource::tryFrom((string) ($data['registration_source'] ?? ''));
         if (! $source) {
@@ -667,9 +676,12 @@ class ApplicationService
             isset($data['study_program_choice_2_id']) && $data['study_program_choice_2_id'] !== '' ? (int) $data['study_program_choice_2_id'] : null,
         );
 
+        $waveId = isset($data['admission_wave_id']) && $data['admission_wave_id'] !== '' ? (int) $data['admission_wave_id'] : null;
+        $this->assertWaveAvailable((int) $application->admission_period_id, $waveId);
+
         $application->update([
             'admission_path_id' => $data['admission_path_id'],
-            'admission_wave_id' => $data['admission_wave_id'] ?? null,
+            'admission_wave_id' => $waveId,
             'study_program_choice_1_id' => $data['study_program_choice_1_id'],
             'study_program_choice_2_id' => $data['study_program_choice_2_id'] ?? null,
         ]);

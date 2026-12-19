@@ -55,7 +55,13 @@
                             @foreach ($selectedPeriod->waves as $wave)
                                 <div class="flex items-center justify-between gap-2 rounded-lg border border-slate-200 px-3 py-2" wire:key="wave-{{ $wave->id }}">
                                     <div class="min-w-0">
-                                        <p class="text-sm font-semibold text-slate-800">{{ $wave->name }}</p>
+                                        <div class="flex flex-wrap items-center gap-2">
+                                            <p class="text-sm font-semibold text-slate-800">{{ $wave->name }}</p>
+                                            <x-admin.badge :tone="$wave->is_active ? 'green' : 'slate'" dot>{{ $wave->is_active ? 'Aktif' : 'Nonaktif' }}</x-admin.badge>
+                                            @if ($wave->isOpen())
+                                                <x-admin.badge tone="blue">Sedang dibuka</x-admin.badge>
+                                            @endif
+                                        </div>
                                         <p class="text-xs text-slate-500">{{ $wave->registration_start?->translatedFormat('d M Y') }} – {{ $wave->registration_end?->translatedFormat('d M Y') }}</p>
                                     </div>
                                     <div class="flex shrink-0 gap-1">
@@ -86,6 +92,10 @@
                                 @error('waveForm.registration_end') <span class="adm-error">{{ $message }}</span> @enderror
                             </div>
                         </div>
+                        <label class="flex items-center gap-2 text-sm text-slate-700">
+                            <input type="checkbox" wire:model="waveForm.is_active" class="adm-checkbox">
+                            Gelombang aktif (dapat dipilih camaba pada rentang tanggalnya)
+                        </label>
                         <div class="flex items-center gap-2">
                             <button type="button" wire:click="saveWave" wire:loading.attr="disabled" class="adm-btn-primary adm-btn-sm">Simpan Gelombang</button>
                             <button type="button" wire:click="createWave" class="adm-btn-secondary adm-btn-sm">Reset</button>
