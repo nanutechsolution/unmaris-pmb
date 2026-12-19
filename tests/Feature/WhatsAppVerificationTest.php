@@ -277,6 +277,48 @@ test('whatsapp verification view is self-contained when render variables are abs
         ->toContain('081234567899');
 });
 
+test('whatsapp verification also works through the Volt view fallback when the class is unavailable', function () {
+    $message = '';
+    fakeFonnteOtp($message);
+
+    $user = makeUser('camaba', [
+        'nomor_hp' => '081234567892',
+        'nomor_hp_verified_at' => null,
+    ]);
+
+    $this->actingAs($user);
+
+    $componentClass = app(\Livewire\Volt\ComponentResolver::class)->resolve(
+        'profile.whatsapp-verification',
+        [resource_path('views/livewire')],
+    );
+
+    expect($componentClass)->toBeString();
+
+    \Livewire\Livewire::component('profile.whatsapp-verification', $componentClass);
+
+    Livewire::test('profile.whatsapp-verification')
+        ->call('sendCode')
+        ->assertSet('error', '')
+        ->assertSee('Kode OTP telah dikirim');
+
+    Livewire::test('profile.whatsapp-verification')
+        ->call('verify')
+        ->assertHasErrors(['code' => 'required'])
+        ->assertSee('Masukkan 6 digit kode OTP.');
+
+    $code = extractOtpCode($message);
+
+    Livewire::test('profile.whatsapp-verification')
+        ->set('code', $code)
+        ->call('verify')
+        ->assertHasNoErrors()
+        ->assertSet('error', '')
+        ->assertSee('Nomor WhatsApp berhasil diverifikasi');
+
+    expect($user->fresh()->hasVerifiedPhone())->toBeTrue();
+});
+
 test('profile page renders the WhatsApp verification component', function () {
     $user = makeUser('camaba', [
         'nomor_hp' => '081234567898',
