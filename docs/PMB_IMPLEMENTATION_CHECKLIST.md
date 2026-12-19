@@ -29,7 +29,7 @@ Laporan terkait: `docs/PMB_REPORT_EMAIL_WAOTP_FINAL_REPORT.md`.
 | Verifikasi WhatsApp OTP Fonnte | Selesai (aktif setelah `FONNTE_TOKEN` diisi) |
 | Notifikasi info PMB via WhatsApp camaba | Selesai (hanya nomor terverifikasi) |
 | Pembersihan file debug root | Selesai |
-| Pengujian otomatis | 581 tes lulus (3.620 assertion) |
+| Pengujian otomatis | 581 tes lulus (3.622 assertion) |
 | Build aset produksi | Lulus |
 
 ## 2. Checklist per Fase
@@ -283,7 +283,7 @@ Hasil terakhir:
 - Seed ulang: berhasil, tidak ada duplikasi.
 - Route: 64 route terdaftar tanpa error (termasuk 4 route unduhan berkas privat,
   4 route admin ujian, dan 2 route jadwal/kartu ujian camaba).
-- Tes: **581 passed, 3.620 assertions** (termasuk 9 tes verifikasi email,
+- Tes: **581 passed, 3.622 assertions** (termasuk 9 tes verifikasi email,
   9 tes OTP WhatsApp Fonnte, 7 tes notifikasi WhatsApp, 6 tes laporan PMB, 20 tes penjadwalan ujian,
   9 tes portal camaba, 12 tes master data wilayah, serta tes
   auth/portal publik/admin).

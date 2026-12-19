@@ -110,7 +110,7 @@ sekarang juga diteruskan ke WhatsApp camaba:
 
 ## 6. Hasil Verifikasi
 
-- Suite penuh: **581 passed (3.620 assertions)**.
+- Suite penuh: **581 passed (3.622 assertions)**.
 - Tes fokus: `EmailVerificationTest` 9 tes, `WhatsAppVerificationTest` 9 tes,
   `PmbReportTest` 6 tes, dan regresi admin/wizard/portal publik 35 tes —
   semuanya lulus.

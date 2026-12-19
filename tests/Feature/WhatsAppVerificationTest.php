@@ -250,5 +250,7 @@ test('profile page renders the WhatsApp verification component', function () {
         ->get(route('profile'))
         ->assertOk()
         ->assertSeeLivewire('profile.whatsapp-verification')
-        ->assertSee('Verifikasi WhatsApp');
+        ->assertSee('Verifikasi WhatsApp')
+        ->assertSee('Kirim Kode OTP')
+        ->assertSee('Belum terverifikasi');
 });
