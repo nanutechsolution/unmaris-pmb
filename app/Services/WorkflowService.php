@@ -2,10 +2,10 @@
 
 namespace App\Services;
 
+use App\Enums\StatusStage;
 use App\Models\Application;
 use App\Models\StatusHistory;
 use App\Notifications\ApplicationStatusNotification;
-use App\Enums\StatusStage;
 
 class WorkflowService
 {
@@ -37,7 +37,17 @@ class WorkflowService
 
     public function notify(Application $application, string $title, string $message, ?string $url = null): void
     {
-        $application->user?->notify(new ApplicationStatusNotification($title, $message, $url ?? route('camaba.dashboard')));
+        $user = $application->user;
+
+        if (! $user) {
+            return;
+        }
+
+        $url ??= route('camaba.dashboard');
+
+        $user->notify(new ApplicationStatusNotification($title, $message, $url));
+
+        app(WhatsAppNotificationService::class)->sendToUser($user, $title, $message, $url);
     }
 
     /**

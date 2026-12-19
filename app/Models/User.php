@@ -2,8 +2,8 @@
 
 namespace App\Models;
 
-use App\Enums\AssignmentTaskType;
 use App\Enums\AssignmentStatus;
+use App\Enums\AssignmentTaskType;
 use App\Enums\Permission;
 use App\Enums\UserType;
 use App\Models\Role as RoleModel;
@@ -40,6 +40,7 @@ class User extends Authenticatable implements MustVerifyEmail
     {
         return [
             'email_verified_at' => 'datetime',
+            'nomor_hp_verified_at' => 'datetime',
             'last_login_at' => 'datetime',
             'password' => 'hashed',
             'is_active' => 'boolean',
@@ -349,6 +350,11 @@ class User extends Authenticatable implements MustVerifyEmail
     public function sendEmailVerificationNotification(): void
     {
         $this->notify(new \App\Notifications\VerifyEmailNotification);
+    }
+
+    public function hasVerifiedPhone(): bool
+    {
+        return $this->nomor_hp_verified_at !== null;
     }
 
     public function sendPasswordResetNotification($token): void

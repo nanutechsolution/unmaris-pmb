@@ -71,4 +71,34 @@ return [
         'fallback_source' => env('PMB_WILAYAH_FALLBACK_SOURCE', 'emsifa'),
         'timeout_seconds' => (int) env('PMB_WILAYAH_TIMEOUT_SECONDS', 30),
     ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | OTP verifikasi WhatsApp (Fonnte)
+    |--------------------------------------------------------------------------
+    | Kode OTP dikirim melalui api.fonnte.com memakai FONNTE_TOKEN pada
+    | config/services.php. Kode disimpan sebagai hash di cache aplikasi dan
+    | tidak pernah ditampilkan kembali.
+    */
+    'whatsapp_otp' => [
+        'digits' => (int) env('PMB_WHATSAPP_OTP_DIGITS', 6),
+        'ttl_minutes' => (int) env('PMB_WHATSAPP_OTP_TTL_MINUTES', 5),
+        'resend_seconds' => (int) env('PMB_WHATSAPP_OTP_RESEND_SECONDS', 60),
+        'max_attempts' => (int) env('PMB_WHATSAPP_OTP_MAX_ATTEMPTS', 5),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Notifikasi informasi PMB via WhatsApp (Fonnte)
+    |--------------------------------------------------------------------------
+    | Setiap notifikasi status pendaftaran untuk camaba juga dikirim ke
+    | WhatsApp miliknya bila nomornya sudah terverifikasi OTP. Kegagalan
+    | gateway dicatat ke log dan tidak menghentikan alur pendaftaran.
+    | Pesan identik dalam jeda cooldown tidak dikirim dua kali.
+    */
+    'whatsapp_notifications' => [
+        'enabled' => (bool) env('PMB_WHATSAPP_NOTIFICATIONS_ENABLED', true),
+        'timeout_seconds' => (int) env('PMB_WHATSAPP_NOTIFICATIONS_TIMEOUT_SECONDS', 10),
+        'cooldown_seconds' => (int) env('PMB_WHATSAPP_NOTIFICATIONS_COOLDOWN_SECONDS', 30),
+    ],
 ];

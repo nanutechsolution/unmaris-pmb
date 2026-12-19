@@ -53,6 +53,8 @@
             </form>
         </div>
 
+        <livewire:profile.whatsapp-verification />
+
         <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
             <h2 class="text-sm font-bold text-slate-900">Ubah Kata Sandi</h2>
             <form method="POST" action="{{ route('profile.password') }}" class="mt-4 space-y-4">

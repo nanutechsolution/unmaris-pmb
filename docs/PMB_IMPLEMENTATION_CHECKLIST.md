@@ -1,9 +1,10 @@
 # Checklist Implementasi PMB UNMARIS
 
-Diperbarui: 4 Desember 2026.
+Diperbarui: 19 Desember 2026.
 Lingkup: modul Penerimaan Mahasiswa Baru mandiri (tanpa SIAKAD/NeoFeeder,
 payment gateway, atau CBT).
 Database verifikasi: MySQL lokal `pmb_unmaris_testing` saja.
+Laporan terkait: `docs/PMB_REPORT_EMAIL_WAOTP_FINAL_REPORT.md`.
 
 ## 1. Status Ringkas
 
@@ -23,7 +24,12 @@ Database verifikasi: MySQL lokal `pmb_unmaris_testing` saja.
 | Audit gap CBT & interview (Fase 14–17) | Selesai (audit & rencana, implementasi belum) |
 | Master data & pengaturan admin | Selesai |
 | Audit log & role/permission | Selesai |
-| Pengujian otomatis | 82 tes lulus |
+| Laporan PMB terintegrasi (ekspor XLSX/CSV/PDF) | Selesai |
+| Hardening verifikasi email | Selesai |
+| Verifikasi WhatsApp OTP Fonnte | Selesai (aktif setelah `FONNTE_TOKEN` diisi) |
+| Notifikasi info PMB via WhatsApp camaba | Selesai (hanya nomor terverifikasi) |
+| Pembersihan file debug root | Selesai |
+| Pengujian otomatis | 581 tes lulus (3.620 assertion) |
 | Build aset produksi | Lulus |
 
 ## 2. Checklist per Fase
@@ -199,6 +205,69 @@ Database verifikasi: MySQL lokal `pmb_unmaris_testing` saja.
       dropdown, cascade, auto-fill, validasi, dan data legacy.
 - [x] Final report: `docs/PMB_MASTER_DATA_WILAYAH_FINAL_REPORT.md`.
 
+### Fase 15 — Laporan PMB terintegrasi
+- [x] Halaman `/laporan-pmb` (`admin.reports.pmb`) dan ekspor
+      `/laporan-pmb/ekspor` (`admin.reports.pmb.export`) dengan menu sidebar
+      **Laporan PMB**.
+- [x] Akses salah satu dari `applications.viewAny`, `payments.view`,
+      `selection.view`, atau `documents.view`.
+- [x] Seluruh metrik dihitung dari data aktual yang sudah dibatasi
+      `Application::visibleTo($user)`; tab Keuangan terkunci tanpa izin
+      `payments.view`.
+- [x] Tab Ringkasan, Pendaftar, Keuangan, Verifikasi Berkas, Ujian & Seleksi,
+      Kelulusan, dan Aktivitas Panitia dengan filter periode, gelombang,
+      program studi, jalur, status pendaftaran, status pembayaran, dan
+      rentang tanggal.
+- [x] Ekspor `xlsx`, `csv`, dan `pdf` dengan audit log
+      `pmb_report.exported`; tanpa migrasi/tabel baru.
+- [x] Tes `tests/Feature/PmbReportTest.php` (6 tes).
+
+### Fase 16 — Hardening verifikasi email
+- [x] Notifikasi verifikasi berbranding UNMARIS berbahasa Indonesia
+      (`VerifyEmailNotification`, view `mail.verify-email`) memakai link
+      bertanda tangan bawaan Laravel; tidak di-queue karena belum ada worker.
+- [x] Registrasi tetap berhasil saat SMTP gagal; perubahan email di Profil
+      tidak error 500 dan pengguna diarahkan ke halaman verifikasi.
+- [x] Kirim ulang email dibatasi 1× per 60 detik per pengguna.
+- [x] Pengguna terverifikasi dialihkan dari `/verify-email`; copy halaman
+      diperbaiki dengan tautan ke Profil.
+- [x] Aksi **Verifikasi Email** manual di Manajemen Pengguna dengan izin
+      `users.update` dan audit `access.user_email_verified_manually`.
+- [x] Tes `tests/Feature/EmailVerificationTest.php` (9 tes).
+
+### Fase 17 — Verifikasi WhatsApp dengan OTP Fonnte
+- [x] Migrasi kolom nullable `users.nomor_hp_verified_at`.
+- [x] Service `WhatsAppOtpService` mengirim OTP lewat `api.fonnte.com`
+      dengan `FONNTE_TOKEN`; kode 6 digit disimpan sebagai hash di cache,
+      berlaku 5 menit, maksimal 5 percobaan, jeda kirim ulang 60 detik.
+- [x] Komponen Livewire `Profile\WhatsAppVerification` pada halaman Profil
+      menampilkan status verifikasi, tombol kirim OTP, dan form verifikasi.
+- [x] Nomor yang sudah terverifikasi pada akun lain ditolak; perubahan
+      `nomor_hp` di Profil, Manajemen Petugas, dan wizard mereset status.
+- [x] Konfigurasi `config/services.php` (`fonnte`) dan `config/pmb.php`
+      (`whatsapp_otp`) beserta contoh variabel di `.env.example`.
+- [x] Tes `tests/Feature/WhatsAppVerificationTest.php` (9 tes) dengan
+      `Http::fake()` sehingga tidak memanggil Fonnte sungguhan.
+
+### Fase 18 — Notifikasi informasi PMB ke WhatsApp camaba
+- [x] `WhatsAppNotificationService` mengirim pesan informasi PMB melalui
+      Fonnte hanya ke `nomor_hp` pengguna yang sudah terverifikasi
+      (`nomor_hp_verified_at` terisi).
+- [x] Terhubung otomatis di `WorkflowService::notify()` sehingga seluruh info
+      status (pendaftaran diterima/terverifikasi, pembayaran, dokumen, jadwal
+      ujian, hasil seleksi) dikirim ke notifikasi dalam aplikasi dan WhatsApp.
+- [x] Kegagalan Fonnte (token kosong, ditolak, atau koneksi gagal) tidak
+      menghentikan alur utama dan tidak menghilangkan notifikasi dalam aplikasi;
+      kegagalan dicatat ke log.
+- [x] Pesan identik dalam cooldown 30 detik tidak dikirim ulang; dapat diatur
+      lewat `PMB_WHATSAPP_NOTIFICATIONS_ENABLED`,
+      `PMB_WHATSAPP_NOTIFICATIONS_TIMEOUT_SECONDS`, dan
+      `PMB_WHATSAPP_NOTIFICATIONS_COOLDOWN_SECONDS`.
+- [x] `phpunit.xml` mengosongkan `FONNTE_TOKEN` agar suite tes tidak pernah
+      memakai token nyata.
+- [x] Tes `tests/Feature/WhatsAppNotificationTest.php` (7 tes) dengan
+      `Http::fake()`.
+
 ## 3. Perintah Verifikasi
 
 ```bash
@@ -214,9 +283,10 @@ Hasil terakhir:
 - Seed ulang: berhasil, tidak ada duplikasi.
 - Route: 64 route terdaftar tanpa error (termasuk 4 route unduhan berkas privat,
   4 route admin ujian, dan 2 route jadwal/kartu ujian camaba).
-- Tes: **94 passed, 489 assertions** (termasuk 22 tes regresi audit, 8 tes
-  koreksi seleksi, 20 tes penjadwalan ujian, 9 tes portal camaba, 12 tes master
-  data wilayah, dan tes auth/portal publik/admin).
+- Tes: **581 passed, 3.620 assertions** (termasuk 9 tes verifikasi email,
+  9 tes OTP WhatsApp Fonnte, 7 tes notifikasi WhatsApp, 6 tes laporan PMB, 20 tes penjadwalan ujian,
+  9 tes portal camaba, 12 tes master data wilayah, serta tes
+  auth/portal publik/admin).
 - Build: Vite berhasil menghasilkan aset produksi.
 - View cache: `php artisan view:cache` berhasil.
 - Migrasi terakhir (`wilayah_provinces`, `wilayah_regencies`, `wilayah_districts`,
@@ -256,6 +326,11 @@ php artisan test
   hanya mengatur tempat/waktu dan kartu ujian PDF. QR check-in belum termasuk
   fase ini.
 - Tidak ada modul referral atau beasiswa pada alur inti PMB.
+- OTP WhatsApp memakai layanan berbayar Fonnte; tanpa `FONNTE_TOKEN` tombol
+  kirim kode menampilkan pesan bahwa layanan belum dikonfigurasi. Nomor HP
+  boleh nullable untuk akun petugas dan tidak diwajibkan unik di database
+  (misalnya saudara dapat berbagi nomor), tetapi satu nomor hanya dapat
+  terverifikasi pada satu akun.
 - Data prodi mengikuti data yang diberikan panitia; akreditasi hanya diisi jika
   tersedia dan dapat diverifikasi.
 - Berkas privat memakai disk `local`; pada produksi pastikan direktori
@@ -268,6 +343,8 @@ php artisan test
       `APP_URL`, koneksi database produksi, dan kredensial admin PMB.
 - [ ] Jalankan `php artisan migrate --force` dan seeder master yang diperlukan.
 - [ ] Konfigurasikan mailer untuk verifikasi email dan notifikasi.
+- [ ] Isi `FONNTE_TOKEN` (dan opsional `FONNTE_URL`) untuk mengaktifkan OTP
+      WhatsApp; perluas kuota/device Fonnte sebelum dipakai produksi.
 - [ ] Konfigurasikan queue worker jika notifikasi/email memakai queue.
 - [ ] Pastikan HTTPS aktif dan cookie/session aman.
 - [ ] Pastikan direktori storage privat tidak terekspos web server.

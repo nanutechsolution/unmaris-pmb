@@ -549,7 +549,12 @@ class ApplicationService
                 ],
             );
 
-            $application->user->forceFill(['nomor_hp' => $profile->phone])->save();
+            $phoneChanged = $application->user->nomor_hp !== $profile->phone;
+            $userAttributes = ['nomor_hp' => $profile->phone];
+            if ($phoneChanged) {
+                $userAttributes['nomor_hp_verified_at'] = null;
+            }
+            $application->user->forceFill($userAttributes)->save();
 
             // While an application is editable the applicant may correct
             // data the committee sent back (needs_revision). The snapshot

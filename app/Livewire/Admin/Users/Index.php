@@ -263,10 +263,13 @@ class Index extends Component
         $user = DB::transaction(function () use ($validated, $roles, $scopes, $isActive, $userType, $existing) {
             $user = $existing ?? new User;
 
+            $newPhone = $validated['form']['nomor_hp'] ?: null;
+            $phoneUnchanged = $existing !== null && $existing->nomor_hp === $newPhone;
+
             $user->fill([
                 'name' => $validated['form']['name'],
                 'email' => $validated['form']['email'],
-                'nomor_hp' => $validated['form']['nomor_hp'] ?: null,
+                'nomor_hp' => $newPhone,
             ]);
 
             if (! empty($validated['form']['password'])) {
@@ -279,6 +282,7 @@ class Index extends Component
                 'access_expires_at' => $validated['form']['access_expires_at'] ?: null,
                 'is_active' => $isActive,
                 'email_verified_at' => $user->email_verified_at ?? now(),
+                'nomor_hp_verified_at' => $phoneUnchanged ? $existing?->nomor_hp_verified_at : null,
             ]);
 
             $user->save();

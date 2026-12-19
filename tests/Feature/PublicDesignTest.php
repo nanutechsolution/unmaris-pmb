@@ -60,7 +60,8 @@ test('auth pages use the split screen image layout', function () {
 
     $this->get(route('public.contact'))
         ->assertOk()
-        ->assertSee('mahasiswa-login-mobile.webp');
+        ->assertSee('Sekretariat PMB')
+        ->assertSee('Chat WhatsApp');
 
     $this->get(route('public.requirements'))
         ->assertOk()

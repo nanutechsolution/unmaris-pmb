@@ -29,16 +29,22 @@ class ProfileController extends Controller
             'nomor_hp.regex' => 'Nomor HP tidak valid. Gunakan format 08xxxxxxxxxx.',
         ]);
 
+        $phone = $validated['nomor_hp'] ?? null;
+        $phoneChanged = $user->nomor_hp !== $phone;
         $emailChanged = $user->email !== $validated['email'];
 
         $user->fill([
             'name' => $validated['name'],
             'email' => $validated['email'],
-            'nomor_hp' => $validated['nomor_hp'] ?? null,
+            'nomor_hp' => $phone,
         ]);
 
         if ($emailChanged) {
             $user->forceFill(['email_verified_at' => null]);
+        }
+
+        if ($phoneChanged) {
+            $user->forceFill(['nomor_hp_verified_at' => null]);
         }
 
         $user->save();
