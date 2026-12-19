@@ -44,7 +44,15 @@ class ProfileController extends Controller
         $user->save();
 
         if ($emailChanged) {
-            $user->sendEmailVerificationNotification();
+            try {
+                $user->sendEmailVerificationNotification();
+            } catch (\Throwable $e) {
+                report($e);
+
+                return redirect()->route('verification.notice')
+                    ->with('status', 'Email diperbarui, tetapi tautan verifikasi gagal dikirim. Tekan Kirim Ulang Email beberapa saat lagi.')
+                    ->with('verification_mail_failed', true);
+            }
 
             return redirect()->route('verification.notice')
                 ->with('status', 'Email diperbarui. Silakan verifikasi alamat email baru Anda.');

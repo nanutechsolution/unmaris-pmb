@@ -64,10 +64,18 @@ class Register extends Component
             'is_active' => true,
         ])->save();
 
-        event(new Registered($user));
         Auth::login($user);
-
         session()->regenerate();
+
+        try {
+            event(new Registered($user));
+        } catch (\Throwable $e) {
+            // The account is already created; never fail registration because
+            // the SMTP server is slow or unreachable. The applicant can resend
+            // the verification link from the notice page.
+            report($e);
+            session()->flash('verification_mail_failed', true);
+        }
 
         $this->redirect(route('verification.notice', absolute: false), navigate: true);
     }

@@ -348,7 +348,7 @@ class User extends Authenticatable implements MustVerifyEmail
 
     public function sendEmailVerificationNotification(): void
     {
-        $this->notify(new \Illuminate\Auth\Notifications\VerifyEmail);
+        $this->notify(new \App\Notifications\VerifyEmailNotification);
     }
 
     public function sendPasswordResetNotification($token): void

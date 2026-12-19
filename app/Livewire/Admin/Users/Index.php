@@ -329,6 +329,18 @@ class Index extends Component
         $this->resetErrorBag('action');
     }
 
+    public function openConfirmVerify(int $id): void
+    {
+        $user = User::query()->findOrFail($id);
+
+        $this->confirmingUserId = $user->id;
+        $this->confirmKind = 'verify';
+        $this->confirmName = $user->name;
+        $this->confirmEmail = $user->email;
+        $this->confirmCurrentActive = (bool) $user->is_active;
+        $this->resetErrorBag('action');
+    }
+
     public function openConfirmReset(int $id): void
     {
         $user = User::query()->findOrFail($id);
@@ -357,6 +369,8 @@ class Index extends Component
         try {
             if ($this->confirmKind === 'reset') {
                 $this->sendResetLink($this->confirmingUserId);
+            } elseif ($this->confirmKind === 'verify') {
+                $this->verifyEmail($this->confirmingUserId);
             } else {
                 $this->toggleActive($this->confirmingUserId);
             }
@@ -423,6 +437,34 @@ class Index extends Component
     {
         $this->showDetail = false;
         $this->detailUserId = null;
+    }
+
+    public function verifyEmail(int $id): void
+    {
+        Gate::authorize('users.update');
+
+        $user = User::findOrFail($id);
+
+        if ($user->hasVerifiedEmail()) {
+            $this->addError('action', 'Email akun ini sudah terverifikasi.');
+
+            return;
+        }
+
+        $before = $user->email_verified_at?->toDateTimeString();
+        $user->forceFill(['email_verified_at' => now()])->save();
+
+        Audit::log(
+            'access.user_email_verified_manually',
+            'Memverifikasi email akun '.$user->name.' secara manual.',
+            ['channel' => 'manual_admin'],
+            subjectType: User::class,
+            subjectId: $user->id,
+            before: ['email_verified_at' => $before],
+            after: ['email_verified_at' => $user->email_verified_at?->toDateTimeString()],
+        );
+
+        session()->flash('status', 'Email akun '.$user->name.' berhasil diverifikasi manual.');
     }
 
     public function sendResetLink(int $id): void
