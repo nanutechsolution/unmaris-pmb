@@ -16,7 +16,23 @@ class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        //
+        // Fallback autoloader untuk namespace App\\. Sebagian server produksi
+        // memakai Composer classmap authoritative sehingga class baru di app/
+        // tidak ditemukan sampai autoloader di-generate ulang.
+        spl_autoload_register(function (string $class): void {
+            $prefix = 'App\\';
+
+            if (! str_starts_with($class, $prefix)) {
+                return;
+            }
+
+            $relative = str_replace('\\', '/', substr($class, strlen($prefix))).'.php';
+            $path = $this->app->path($relative);
+
+            if (is_file($path)) {
+                require_once $path;
+            }
+        });
     }
 
     public function boot(): void
