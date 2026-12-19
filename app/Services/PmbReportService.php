@@ -35,6 +35,7 @@ class PmbReportService
         'eksekutif' => 'Laporan Eksekutif',
         'pendaftar' => 'Laporan Pendaftar',
         'keuangan' => 'Laporan Keuangan',
+        'rincian_pembayaran' => 'Rincian Pembayaran',
         'verifikasi' => 'Laporan Verifikasi Berkas',
         'ujian' => 'Laporan Ujian dan Seleksi',
         'kelulusan' => 'Laporan Kelulusan',
@@ -116,6 +117,27 @@ class PmbReportService
         }
         if (! empty($filters['date_from']) || ! empty($filters['date_to'])) {
             $parts[] = 'Tanggal dibuat: '.($filters['date_from'] ?? '...').' s/d '.($filters['date_to'] ?? '...');
+        }
+        if (! empty($filters['paid_from']) || ! empty($filters['paid_to'])) {
+            $parts[] = 'Tanggal bayar: '.($filters['paid_from'] ?? '...').' s/d '.($filters['paid_to'] ?? '...');
+        }
+        if (! empty($filters['payment_type'])) {
+            $parts[] = 'Jenis pembayaran: '.($filters['payment_type'] === 'cash' ? 'Tunai' : 'Transfer');
+        }
+        if (! empty($filters['method_id'])) {
+            $method = \App\Models\PaymentMethod::find($filters['method_id']);
+            if ($method) {
+                $parts[] = 'Metode: '.$method->name;
+            }
+        }
+        if (! empty($filters['payment_status'])) {
+            $status = PaymentStatus::tryFrom((string) $filters['payment_status']);
+            if ($status) {
+                $parts[] = 'Status pembayaran: '.$status->label();
+            }
+        }
+        if (! empty($filters['search'])) {
+            $parts[] = 'Pencarian: '.$filters['search'];
         }
 
         return implode(' · ', $parts);
@@ -400,6 +422,168 @@ class PmbReportService
     }
 
     // ------------------------------------------------------------------
+    // Payment detail (B2) — transaction-level list for cash/transfer
+    // ------------------------------------------------------------------
+
+    /**
+     * Base query for individual payment transactions, always scoped through
+     * the caller's visible applications and every report filter.
+     *
+     * @param  array<string, mixed>  $filters
+     */
+    private function paymentReportQuery(User $user, array $filters): Builder
+    {
+        return Payment::query()
+            ->whereIn('application_id', $this->filteredApplicationIds($user, $filters))
+            ->when(! empty($filters['payment_type']), function (Builder $query) use ($filters) {
+                if ($filters['payment_type'] === 'cash') {
+                    $query->whereHas('method', fn (Builder $method) => $method->where('is_cash', true));
+                } elseif ($filters['payment_type'] === 'transfer') {
+                    $query->whereHas('method', fn (Builder $method) => $method->where('is_cash', false));
+                }
+            })
+            ->when(! empty($filters['method_id']), fn (Builder $query) => $query->where('payment_method_id', (int) $filters['method_id']))
+            ->when(! empty($filters['paid_from']), fn (Builder $query) => $query->whereDate('paid_at', '>=', $filters['paid_from']))
+            ->when(! empty($filters['paid_to']), fn (Builder $query) => $query->whereDate('paid_at', '<=', $filters['paid_to']))
+            ->when(! empty($filters['search']), function (Builder $query) use ($filters) {
+                $term = '%'.strtolower(trim((string) $filters['search'])).'%';
+
+                $query->where(function (Builder $payment) use ($term) {
+                    $payment->whereRaw('LOWER(invoice_number) LIKE ?', [$term])
+                        ->orWhereRaw('LOWER(COALESCE(receipt_number, \'\')) LIKE ?', [$term])
+                        ->orWhereHas('application', function (Builder $application) use ($term) {
+                            $application->whereRaw('LOWER(COALESCE(registration_number, \'\')) LIKE ?', [$term])
+                                ->orWhereHas('user', fn (Builder $user) => $user
+                                    ->whereRaw('LOWER(name) LIKE ?', [$term])
+                                    ->orWhereRaw('LOWER(email) LIKE ?', [$term])
+                                    ->orWhereRaw('LOWER(COALESCE(nomor_hp, \'\')) LIKE ?', [$term]))
+                                ->orWhereHas('snapshotProfile', fn (Builder $profile) => $profile
+                                    ->whereRaw('LOWER(COALESCE(full_name, \'\')) LIKE ?', [$term])
+                                    ->orWhereRaw('LOWER(COALESCE(nik, \'\')) LIKE ?', [$term])
+                                    ->orWhereRaw('LOWER(COALESCE(phone, \'\')) LIKE ?', [$term]));
+                        });
+                });
+            })
+            ->when(! empty($filters['payment_status']), fn (Builder $query) => $query->where('status', $filters['payment_status']));
+    }
+
+    /**
+     * Totals for the current transaction filter, split into cash/transfer.
+     *
+     * @param  array<string, mixed>  $filters
+     * @return array<string, int|float>
+     */
+    public function paymentSummary(User $user, array $filters): array
+    {
+        $row = $this->paymentReportQuery($user, $filters)
+            ->leftJoin('payment_methods', 'payment_methods.id', '=', 'payments.payment_method_id')
+            ->selectRaw("COUNT(*) as total_count,
+                COALESCE(SUM(payments.amount), 0) as total_amount,
+                SUM(CASE WHEN payments.status = 'verified' THEN 1 ELSE 0 END) as verified_count,
+                COALESCE(SUM(CASE WHEN payments.status = 'verified' THEN payments.amount ELSE 0 END), 0) as verified_amount,
+                SUM(CASE WHEN payments.status = 'verified' AND COALESCE(payment_methods.is_cash, 0) = 1 THEN 1 ELSE 0 END) as cash_count,
+                COALESCE(SUM(CASE WHEN payments.status = 'verified' AND COALESCE(payment_methods.is_cash, 0) = 1 THEN payments.amount ELSE 0 END), 0) as cash_amount,
+                SUM(CASE WHEN payments.status = 'verified' AND COALESCE(payment_methods.is_cash, 0) = 0 THEN 1 ELSE 0 END) as transfer_count,
+                COALESCE(SUM(CASE WHEN payments.status = 'verified' AND COALESCE(payment_methods.is_cash, 0) = 0 THEN payments.amount ELSE 0 END), 0) as transfer_amount,
+                SUM(CASE WHEN payments.status = 'pending' THEN 1 ELSE 0 END) as pending_count,
+                COALESCE(SUM(CASE WHEN payments.status = 'pending' THEN payments.amount ELSE 0 END), 0) as pending_amount")
+            ->first();
+
+        return [
+            'total_count' => (int) ($row->total_count ?? 0),
+            'total_amount' => (float) ($row->total_amount ?? 0),
+            'verified_count' => (int) ($row->verified_count ?? 0),
+            'verified_amount' => (float) ($row->verified_amount ?? 0),
+            'cash_count' => (int) ($row->cash_count ?? 0),
+            'cash_amount' => (float) ($row->cash_amount ?? 0),
+            'transfer_count' => (int) ($row->transfer_count ?? 0),
+            'transfer_amount' => (float) ($row->transfer_amount ?? 0),
+            'pending_count' => (int) ($row->pending_count ?? 0),
+            'pending_amount' => (float) ($row->pending_amount ?? 0),
+        ];
+    }
+
+    /** @param array<string, mixed> $filters */
+    public function paymentTransactions(User $user, array $filters, int $perPage = 15): LengthAwarePaginator
+    {
+        return $this->paymentReportQuery($user, $filters)
+            ->with([
+                'application.user',
+                'application.snapshotProfile',
+                'application.firstChoice',
+                'application.admissionWave',
+                'application.admissionPath',
+                'method',
+                'verifier',
+            ])
+            ->orderByRaw('paid_at IS NULL')
+            ->orderByDesc('paid_at')
+            ->orderByDesc('id')
+            ->paginate($perPage);
+    }
+
+    private function exportPaymentTransactions(User $user, array $filters): array
+    {
+        $rows = $this->paymentReportQuery($user, $filters)
+            ->with([
+                'application.user',
+                'application.snapshotProfile',
+                'application.firstChoice',
+                'application.admissionWave',
+                'method',
+                'verifier',
+            ])
+            ->orderByRaw('paid_at IS NULL')
+            ->orderByDesc('paid_at')
+            ->orderByDesc('id')
+            ->limit(self::EXPORT_LIMIT)
+            ->get()
+            ->map(function (Payment $payment) {
+                $method = $payment->method;
+                $isCash = $method?->is_cash;
+
+                return [
+                    $payment->paid_at?->format('d-m-Y') ?? '-',
+                    $payment->application?->applicantName() ?? '-',
+                    $payment->application?->registration_number ?? '-',
+                    $payment->application?->user?->email ?? $payment->application?->snapshotProfile?->email ?? '-',
+                    $payment->application?->firstChoice?->name ?? '-',
+                    $payment->application?->admissionWave?->name ?? '-',
+                    $method?->name ?? '-',
+                    $method ? ($isCash ? 'Tunai' : 'Transfer') : '-',
+                    (float) $payment->amount,
+                    $payment->status->label(),
+                    $payment->invoice_number ?? '-',
+                    $payment->receipt_number ?? '-',
+                    $payment->verified_at?->format('d-m-Y H:i') ?? '-',
+                    $payment->verifier?->name ?? '-',
+                ];
+            })
+            ->all();
+
+        return [
+            'title' => self::REPORTS['rincian_pembayaran'],
+            'headings' => [
+                'Tanggal Bayar',
+                'Nama Pendaftar',
+                'Nomor Pendaftaran',
+                'Email',
+                'Program Studi',
+                'Gelombang',
+                'Metode Pembayaran',
+                'Jenis',
+                'Nominal (Rp)',
+                'Status',
+                'No. Invoice',
+                'No. Kuitansi',
+                'Tanggal Verifikasi',
+                'Petugas Verifikasi',
+            ],
+            'rows' => $rows,
+        ];
+    }
+
+    // ------------------------------------------------------------------
     // Document verification (C)
     // ------------------------------------------------------------------
 
@@ -577,6 +761,7 @@ class PmbReportService
         return match ($report) {
             'pendaftar' => $this->exportApplicants($user, $filters),
             'keuangan' => $this->exportFinance($user, $filters),
+            'rincian_pembayaran' => $this->exportPaymentTransactions($user, $filters),
             'verifikasi' => $this->exportVerification($user, $filters),
             'ujian' => $this->exportExam($user, $filters),
             'kelulusan' => $this->exportGraduation($user, $filters),

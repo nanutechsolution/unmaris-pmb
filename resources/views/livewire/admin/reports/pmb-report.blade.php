@@ -33,7 +33,19 @@
     </div>
 
     <div class="adm-no-print flex flex-wrap gap-2 border-b border-slate-200 pb-1" role="tablist" aria-label="Jenis laporan">
-        @foreach (['eksekutif' => 'Ringkasan', 'pendaftar' => 'Pendaftar', 'keuangan' => 'Keuangan', 'verifikasi' => 'Verifikasi Berkas', 'ujian' => 'Ujian & Seleksi', 'kelulusan' => 'Kelulusan', 'aktivitas' => 'Aktivitas Panitia'] as $key => $label)
+        @php
+            $reportTabs = ['eksekutif' => 'Ringkasan', 'pendaftar' => 'Pendaftar', 'keuangan' => 'Keuangan'];
+            if ($canFinance) {
+                $reportTabs['rincian_pembayaran'] = 'Rincian Pembayaran';
+            }
+            $reportTabs += [
+                'verifikasi' => 'Verifikasi Berkas',
+                'ujian' => 'Ujian & Seleksi',
+                'kelulusan' => 'Kelulusan',
+                'aktivitas' => 'Aktivitas Panitia',
+            ];
+        @endphp
+        @foreach ($reportTabs as $key => $label)
             <button type="button" role="tab" aria-selected="{{ $tab === $key ? 'true' : 'false' }}" wire:click="$set('tab', '{{ $key }}')"
                     class="adm-tab {{ $tab === $key ? 'adm-tab-active' : '' }}">{{ $label }}</button>
         @endforeach
@@ -277,6 +289,140 @@
         @else
             <x-admin.alert type="warning" title="Bagian keuangan terkunci">
                 Ringkasan keuangan hanya dapat dibuka oleh pengguna dengan izin **Melihat data pembayaran** (`payments.view`). Data pendaftar lain pada laporan ini tetap mengikuti cakupan akses Anda.
+            </x-admin.alert>
+        @endif
+    @endif
+
+    @if ($tab === 'rincian_pembayaran')
+        @if ($canFinance && isset($paymentSummary, $transactions))
+            @php($rp = fn ($v) => 'Rp '.number_format((float) $v, 0, ',', '.'))
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                <x-admin.stat label="Total Transaksi" :value="$paymentSummary['total_count']" :hint="'Total tagihan '.$rp($paymentSummary['total_amount'])" icon="receipt" tone="blue" />
+                <x-admin.stat label="Lunas (Terverifikasi)" :value="$paymentSummary['verified_count']" :hint="$rp($paymentSummary['verified_amount']).' · menunggu '.$paymentSummary['pending_count'].' transaksi'" icon="check-circle" tone="green" />
+                <x-admin.stat label="Tunai (Lunas)" :value="$paymentSummary['cash_count']" :hint="$rp($paymentSummary['cash_amount'])" icon="banknotes" tone="teal" />
+                <x-admin.stat label="Transfer (Lunas)" :value="$paymentSummary['transfer_count']" :hint="$rp($paymentSummary['transfer_amount'])" icon="building" tone="violet" />
+            </div>
+
+            <x-admin.card title="Rincian Pembayaran Tunai & Transfer" subtitle="Satu baris per transaksi. Filter tanggal bayar menggunakan tanggal yang diisi saat pembayaran." :padding="false">
+                <div class="border-b border-slate-100 px-4 py-4">
+                    <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+                        <div class="xl:col-span-2">
+                            <label class="adm-label" for="pay-search">Cari Pendaftar</label>
+                            <input id="pay-search" type="search" wire:model.live.debounce.400ms="search" placeholder="Nama, email, NIK, no. HP, invoice, kuitansi, atau no. pendaftaran..." class="adm-input">
+                        </div>
+                        <div>
+                            <label class="adm-label" for="pay-type">Jenis Pembayaran</label>
+                            <select id="pay-type" wire:model.live="paymentType" class="adm-select">
+                                <option value="">Semua Jenis</option>
+                                <option value="cash">Tunai</option>
+                                <option value="transfer">Transfer</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="adm-label" for="pay-method">Metode Pembayaran</label>
+                            <select id="pay-method" wire:model.live="methodId" class="adm-select">
+                                <option value="">Semua Metode</option>
+                                @foreach ($paymentMethods as $method)
+                                    <option value="{{ $method->id }}">{{ $method->name }} ({{ $method->is_cash ? 'Tunai' : 'Transfer' }})</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="adm-label" for="pay-from">Bayar Dari</label>
+                                <input id="pay-from" type="date" wire:model.live="paidFrom" class="adm-input">
+                            </div>
+                            <div>
+                                <label class="adm-label" for="pay-to">Sampai</label>
+                                <input id="pay-to" type="date" wire:model.live="paidTo" class="adm-input">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                @if ($transactions->isEmpty())
+                    <x-admin.empty-state icon="banknotes" title="Belum ada transaksi" description="Tidak ada pembayaran yang cocok dengan filter saat ini." />
+                @else
+                    <div class="overflow-x-auto">
+                        <table class="adm-table">
+                            <thead class="adm-thead">
+                                <tr>
+                                    <th class="adm-th">Tanggal Bayar</th>
+                                    <th class="adm-th">Pendaftar</th>
+                                    <th class="adm-th">Program Studi / Gelombang</th>
+                                    <th class="adm-th">Metode</th>
+                                    <th class="adm-th text-right">Nominal</th>
+                                    <th class="adm-th">Status</th>
+                                    <th class="adm-th">Verifikasi</th>
+                                    <th class="adm-th text-right">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                @foreach ($transactions as $payment)
+                                    @php($application = $payment->application)
+                                    <tr class="adm-tr" wire:key="payment-row-{{ $payment->id }}">
+                                        <td class="adm-td whitespace-nowrap">
+                                            {{ $payment->paid_at?->translatedFormat('d M Y') ?? '-' }}
+                                            <span class="block font-mono text-[10px] text-slate-400">{{ $payment->invoice_number }}</span>
+                                        </td>
+                                        <td class="adm-td">
+                                            @if ($application)
+                                                <a href="{{ route('admin.applications.show', $application) }}?tab=pembayaran" class="font-semibold text-slate-900 hover:text-unmaris-blue hover:underline">{{ $application->applicantName() }}</a>
+                                            @else
+                                                <span class="font-semibold text-slate-900">-</span>
+                                            @endif
+                                            <span class="block text-xs text-slate-500">{{ $application?->user?->email ?? $application?->snapshotProfile?->email ?? '-' }}</span>
+                                            <span class="block text-[11px] text-slate-400">{{ $application?->registration_number ?? '-' }}@if ($application?->snapshotProfile?->phone) · {{ $application->snapshotProfile->phone }}@endif</span>
+                                        </td>
+                                        <td class="adm-td">
+                                            {{ $application?->firstChoice?->name ?? '-' }}
+                                            <span class="block text-xs text-slate-500">{{ $application?->admissionWave?->name ?? '-' }}</span>
+                                        </td>
+                                        <td class="adm-td">
+                                            {{ $payment->method?->name ?? '-' }}
+                                            @if ($payment->method)
+                                                <span class="mt-0.5 block"><x-admin.badge :tone="$payment->method->is_cash ? 'teal' : 'violet'">{{ $payment->method->is_cash ? 'Tunai' : 'Transfer' }}</x-admin.badge></span>
+                                            @endif
+                                        </td>
+                                        <td class="adm-td whitespace-nowrap text-right font-bold text-slate-900">{{ $rp($payment->amount) }}</td>
+                                        <td class="adm-td"><x-admin.badge :tone="$payment->status->tone()" dot>{{ $payment->status->label() }}</x-admin.badge></td>
+                                        <td class="adm-td text-xs text-slate-600">
+                                            @if ($payment->verified_at)
+                                                {{ $payment->verified_at->format('d M Y H:i') }}
+                                                <span class="block text-slate-400">{{ $payment->verifier?->name ?? '-' }}</span>
+                                            @else
+                                                -
+                                            @endif
+                                            @if ($payment->receipt_number)
+                                                <span class="block font-mono text-[10px] text-slate-400">{{ $payment->receipt_number }}</span>
+                                            @endif
+                                        </td>
+                                        <td class="adm-td whitespace-nowrap text-right">
+                                            <div class="flex flex-wrap justify-end gap-2">
+                                                @if ($payment->status === \App\Enums\PaymentStatus::Verified && $payment->receipt_number)
+                                                    <a href="{{ route('admin.payments.receipt', $payment) }}" target="_blank" rel="noopener" class="adm-btn-secondary adm-btn-sm">
+                                                        <x-admin.icon name="printer" class="h-3.5 w-3.5" /> Kuitansi PDF
+                                                    </a>
+                                                @endif
+                                                @if ($payment->hasProof())
+                                                    <a href="{{ route('files.payment', $payment) }}" target="_blank" rel="noopener" class="adm-btn-ghost adm-btn-sm">Bukti</a>
+                                                @endif
+                                            </div>
+                                        </td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-4 py-3">
+                        @include('livewire.admin.partials.per-page-select')
+                        {{ $transactions->links() }}
+                    </div>
+                @endif
+            </x-admin.card>
+        @else
+            <x-admin.alert type="warning" title="Bagian rincian pembayaran terkunci">
+                Rincian pembayaran hanya dapat dibuka oleh pengguna dengan izin **Melihat data pembayaran** (`payments.view`).
             </x-admin.alert>
         @endif
     @endif

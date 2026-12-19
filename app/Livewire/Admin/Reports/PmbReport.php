@@ -7,6 +7,7 @@ use App\Enums\PaymentStatus;
 use App\Models\AdmissionPath;
 use App\Models\AdmissionPeriod;
 use App\Models\AdmissionWave;
+use App\Models\PaymentMethod;
 use App\Models\StudyProgram;
 use App\Services\PmbReportService;
 use Illuminate\Support\Facades\Gate;
@@ -44,6 +45,16 @@ class PmbReport extends Component
 
     public string $dateTo = '';
 
+    public string $paymentType = '';
+
+    public string $methodId = '';
+
+    public string $paidFrom = '';
+
+    public string $paidTo = '';
+
+    public string $search = '';
+
     public function mount(): void
     {
         abort_unless(Gate::any([
@@ -56,14 +67,17 @@ class PmbReport extends Component
 
     public function updated($property): void
     {
-        if (in_array($property, ['tab', 'periodId', 'waveId', 'programId', 'pathId', 'status', 'paymentStatus', 'dateFrom', 'dateTo'], true)) {
+        if (in_array($property, ['tab', 'periodId', 'waveId', 'programId', 'pathId', 'status', 'paymentStatus', 'dateFrom', 'dateTo', 'paymentType', 'methodId', 'paidFrom', 'paidTo', 'search'], true)) {
             $this->resetPage();
         }
     }
 
     public function resetFilters(): void
     {
-        $this->reset(['periodId', 'waveId', 'programId', 'pathId', 'status', 'paymentStatus', 'dateFrom', 'dateTo']);
+        $this->reset([
+            'periodId', 'waveId', 'programId', 'pathId', 'status', 'paymentStatus',
+            'dateFrom', 'dateTo', 'paymentType', 'methodId', 'paidFrom', 'paidTo', 'search',
+        ]);
         $this->resetPage();
     }
 
@@ -78,6 +92,11 @@ class PmbReport extends Component
             'payment_status' => $this->paymentStatus !== '' ? $this->paymentStatus : null,
             'date_from' => $this->dateFrom !== '' ? $this->dateFrom : null,
             'date_to' => $this->dateTo !== '' ? $this->dateTo : null,
+            'payment_type' => $this->paymentType !== '' ? $this->paymentType : null,
+            'method_id' => $this->methodId !== '' ? (int) $this->methodId : null,
+            'paid_from' => $this->paidFrom !== '' ? $this->paidFrom : null,
+            'paid_to' => $this->paidTo !== '' ? $this->paidTo : null,
+            'search' => $this->search !== '' ? trim($this->search) : null,
         ];
     }
 
@@ -97,6 +116,9 @@ class PmbReport extends Component
             'paths' => AdmissionPath::active()->orderBy('sort_order')->get(),
             'statuses' => ApplicationStatus::options(),
             'paymentStatuses' => PaymentStatus::options(),
+            'paymentMethods' => $canFinance
+                ? PaymentMethod::query()->orderByDesc('is_cash')->orderBy('sort_order')->orderBy('name')->get()
+                : collect(),
             'executive' => $service->executive($user, $filters),
             'exportParams' => array_filter([
                 'report' => $this->tab,
@@ -108,6 +130,11 @@ class PmbReport extends Component
                 'payment_status' => $filters['payment_status'],
                 'date_from' => $filters['date_from'],
                 'date_to' => $filters['date_to'],
+                'payment_type' => $filters['payment_type'],
+                'method_id' => $filters['method_id'],
+                'paid_from' => $filters['paid_from'],
+                'paid_to' => $filters['paid_to'],
+                'search' => $filters['search'],
             ], fn ($v) => $v !== null && $v !== ''),
         ];
 
@@ -128,6 +155,11 @@ class PmbReport extends Component
 
         if ($this->tab === 'keuangan' && $canFinance) {
             $data['finance'] = $service->finance($user, $filters);
+        }
+
+        if ($this->tab === 'rincian_pembayaran' && $canFinance) {
+            $data['paymentSummary'] = $service->paymentSummary($user, $filters);
+            $data['transactions'] = $service->paymentTransactions($user, $filters, $this->perPage);
         }
 
         if ($this->tab === 'verifikasi') {

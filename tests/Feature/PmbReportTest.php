@@ -146,6 +146,88 @@ test('graduation recap and recorded score averages come from selection rows', fu
         ->and($exam['exam_average'])->toBe(85.0);
 });
 
+test('payment detail splits cash and transfer transactions with filters and exports', function () {
+    $admin = makeUser('admin');
+    $ti = StudyProgram::where('name', 'Teknik Informatika')->firstOrFail();
+    $cash = \App\Models\PaymentMethod::cash()->firstOrFail();
+    $transfer = \App\Models\PaymentMethod::transfer()->firstOrFail();
+
+    $cashApplication = laporanBuatPendaftar($admin, [
+        'program_id' => $ti->id, 'amount' => 200000, 'payment_status' => 'verified',
+    ]);
+    $cashPayment = $cashApplication->payment;
+    $cashPayment->forceFill([
+        'payment_method_id' => $cash->id,
+        'paid_at' => '2026-12-10',
+        'status' => 'verified',
+        'verified_at' => '2026-12-11 09:00:00',
+        'verified_by' => $admin->id,
+        'receipt_number' => 'KW-CASH-001',
+    ])->save();
+
+    $transferApplication = laporanBuatPendaftar($admin, [
+        'program_id' => $ti->id, 'amount' => 300000, 'payment_status' => 'verified',
+    ]);
+    $transferPayment = $transferApplication->payment;
+    $transferPayment->forceFill([
+        'payment_method_id' => $transfer->id,
+        'paid_at' => '2027-01-05',
+        'status' => 'verified',
+        'verified_at' => '2027-01-06 10:00:00',
+        'verified_by' => $admin->id,
+        'receipt_number' => 'KW-TRANSFER-001',
+    ])->save();
+
+    $service = app(PmbReportService::class);
+    $summary = $service->paymentSummary($admin, []);
+
+    expect($summary['total_count'])->toBe(2)
+        ->and($summary['cash_count'])->toBe(1)
+        ->and($summary['cash_amount'])->toBe(200000.0)
+        ->and($summary['transfer_count'])->toBe(1)
+        ->and($summary['transfer_amount'])->toBe(300000.0);
+
+    $cashRows = $service->paymentTransactions($admin, ['payment_type' => 'cash'], 15);
+    expect($cashRows->total())->toBe(1)
+        ->and($cashRows->first()->id)->toBe($cashPayment->id);
+
+    $byDate = $service->paymentTransactions($admin, [
+        'paid_from' => '2026-12-01', 'paid_to' => '2026-12-31',
+    ], 15);
+    expect($byDate->total())->toBe(1)
+        ->and($byDate->first()->id)->toBe($cashPayment->id);
+
+    $bySearch = $service->paymentTransactions($admin, ['search' => 'KW-TRANSFER-001'], 15);
+    expect($bySearch->total())->toBe(1)
+        ->and($bySearch->first()->id)->toBe($transferPayment->id);
+
+    $this->actingAs($admin);
+
+    Livewire::test(PmbReport::class)
+        ->set('tab', 'rincian_pembayaran')
+        ->assertSee('Rincian Pembayaran Tunai & Transfer')
+        ->assertSee($cashPayment->invoice_number)
+        ->assertSee($transferPayment->invoice_number)
+        ->set('paymentType', 'cash')
+        ->assertSee($cashPayment->invoice_number)
+        ->assertDontSee($transferPayment->invoice_number)
+        ->assertSee('Kuitansi PDF');
+
+    $pdf = $this->get(route('admin.reports.pmb.export', [
+        'report' => 'rincian_pembayaran', 'format' => 'pdf', 'payment_type' => 'cash',
+    ]));
+    $pdf->assertOk();
+    expect(substr((string) $pdf->getContent(), 0, 4))->toBe('%PDF');
+
+    $csv = $this->get(route('admin.reports.pmb.export', [
+        'report' => 'rincian_pembayaran', 'format' => 'csv', 'payment_type' => 'cash',
+    ]));
+    $csv->assertOk();
+    $content = $csv->streamedContent();
+    expect($content)->toContain('KW-CASH-001')
+        ->not->toContain('KW-TRANSFER-001');
+});
+
 test('report page is forbidden for applicants and finance is locked without payments permission', function () {
     $this->actingAs(makeCamaba());
     $this->get(route('admin.reports.pmb'))->assertForbidden();
@@ -159,8 +241,16 @@ test('report page is forbidden for applicants and finance is locked without paym
         ->set('tab', 'keuangan')
         ->assertSee('Bagian keuangan terkunci');
 
+    Livewire::test(PmbReport::class)
+        ->set('tab', 'rincian_pembayaran')
+        ->assertSee('Bagian rincian pembayaran terkunci');
+
     $this->get(route('admin.reports.pmb.export', [
         'report' => 'keuangan', 'format' => 'csv',
+    ]))->assertForbidden();
+
+    $this->get(route('admin.reports.pmb.export', [
+        'report' => 'rincian_pembayaran', 'format' => 'csv',
     ]))->assertForbidden();
 });
 

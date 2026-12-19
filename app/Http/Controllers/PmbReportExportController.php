@@ -39,11 +39,16 @@ class PmbReportExportController extends Controller
             'payment_status' => ['nullable', Rule::in(array_column(PaymentStatus::cases(), 'value'))],
             'date_from' => ['nullable', 'date'],
             'date_to' => ['nullable', 'date'],
+            'payment_type' => ['nullable', Rule::in(['cash', 'transfer'])],
+            'method_id' => ['nullable', 'integer'],
+            'paid_from' => ['nullable', 'date'],
+            'paid_to' => ['nullable', 'date'],
+            'search' => ['nullable', 'string', 'max:100'],
         ]);
 
         $report = $validated['report'];
 
-        if ($report === 'keuangan') {
+        if (in_array($report, ['keuangan', 'rincian_pembayaran'], true)) {
             Gate::authorize('payments.view');
         }
 
@@ -56,6 +61,11 @@ class PmbReportExportController extends Controller
             'payment_status' => $validated['payment_status'] ?? null,
             'date_from' => $validated['date_from'] ?? null,
             'date_to' => $validated['date_to'] ?? null,
+            'payment_type' => $validated['payment_type'] ?? null,
+            'method_id' => isset($validated['method_id']) ? (int) $validated['method_id'] : null,
+            'paid_from' => $validated['paid_from'] ?? null,
+            'paid_to' => $validated['paid_to'] ?? null,
+            'search' => $validated['search'] ?? null,
         ];
 
         $user = $request->user();
