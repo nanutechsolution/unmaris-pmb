@@ -55,6 +55,31 @@ test('applicant payment page shows active cash as officer-recorded info and only
         ->assertDontSee($cash->name);
 });
 
+test('verified cash payment shows payment summary instead of transfer accounts', function () {
+    $admin = makeUser('admin');
+    $camaba = makeCamaba();
+    $application = app(ApplicationService::class)->startApplication($camaba, paymentMethodTestData());
+
+    $payment = app(PaymentService::class)->recordCash(
+        $application->fresh()->payment,
+        $admin,
+        ['paid_at' => now()->toDateString()],
+    );
+
+    $this->actingAs($camaba);
+
+    Livewire::test(CamabaPayment::class)
+        ->assertSee('Pembayaran Diterima')
+        ->assertSee('Tanggal pembayaran')
+        ->assertSee('Metode pembayaran')
+        ->assertSee($payment->receipt_number)
+        ->assertSee('Unduh Kuitansi')
+        ->assertSee('Unggah Bukti Kuitansi Tunai (Cap Basah)')
+        ->assertDontSee('Rekening Resmi')
+        ->assertDontSee('21860-10007-26301')
+        ->assertDontSee('Pembayaran tunai tersedia');
+});
+
 test('applicant cannot upload transfer proof with a cash or inactive transfer method', function () {
     Storage::fake('local');
 

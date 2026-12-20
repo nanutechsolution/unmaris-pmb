@@ -3,6 +3,7 @@
 namespace App\Livewire\Camaba;
 
 use App\Livewire\Concerns\ThrottlesActions;
+use App\Enums\PaymentStatus;
 use App\Models\PaymentMethod;
 use App\Services\PaymentService;
 use Illuminate\Validation\Rule;
@@ -21,6 +22,8 @@ class Payment extends CamabaComponent
     public string $paid_at = '';
 
     public $proof = null;
+
+    public $cashReceiptProof = null;
 
     public ?string $statusMessage = null;
 
@@ -86,6 +89,42 @@ class Payment extends CamabaComponent
             $this->refreshApplication();
         } catch (RuntimeException $exception) {
             $this->addError('proof', $exception->getMessage());
+        }
+    }
+
+    public function uploadCashReceiptProof(PaymentService $service): void
+    {
+        if (! $this->application || ! $this->application->payment) {
+            return;
+        }
+
+        $payment = $this->application->payment;
+
+        if ($payment->status !== PaymentStatus::Verified || ! $payment->method?->is_cash) {
+            $this->addError('cashReceiptProof', 'Bukti kuitansi tunai hanya dapat diunggah untuk pembayaran tunai yang sudah dicatat panitia.');
+
+            return;
+        }
+
+        $this->statusMessage = null;
+
+        $this->throttleAction('payment-cash-receipt-upload', 'cashReceiptProof', 10, 300, 'Terlalu banyak unggahan bukti kuitansi tunai. Tunggu beberapa menit lalu coba lagi.');
+
+        $this->validate([
+            'cashReceiptProof' => ['required', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
+        ], [
+            'cashReceiptProof.required' => 'Pilih berkas bukti kuitansi tunai.',
+            'cashReceiptProof.mimes' => 'Bukti kuitansi tunai harus berupa JPG, PNG, atau PDF.',
+            'cashReceiptProof.max' => 'Ukuran bukti kuitansi tunai maksimal 5 MB.',
+        ]);
+
+        try {
+            $service->attachCashReceiptProof($payment, auth()->user(), $this->cashReceiptProof);
+            $this->reset('cashReceiptProof');
+            $this->statusMessage = 'Bukti kuitansi tunai berhasil diunggah.';
+            $this->refreshApplication();
+        } catch (RuntimeException $exception) {
+            $this->addError('cashReceiptProof', $exception->getMessage());
         }
     }
 

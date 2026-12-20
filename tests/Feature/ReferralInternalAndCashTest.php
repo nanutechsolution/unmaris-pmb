@@ -170,6 +170,82 @@ test('cash payment recorded by officer needs no proof upload and issues a unique
     expect(substr((string) $response->getContent(), 0, 4))->toBe('%PDF');
 });
 
+test('applicant can upload a wet-stamped cash receipt as supplementary proof version', function () {
+    Storage::fake('local');
+    $admin = makeUser('admin');
+    $camaba = makeCamaba();
+    $application = app(ApplicationService::class)->startApplication($camaba, refInternalStartData());
+
+    $this->actingAs($admin);
+    $payment = app(PaymentService::class)->recordCash(
+        $application->fresh()->payment,
+        $admin,
+        ['paid_at' => now()->toDateString()],
+    );
+    $receipt = $payment->receipt_number;
+
+    $this->actingAs($camaba);
+
+    Livewire::test(CamabaPayment::class)
+        ->assertSee('Unggah Bukti Kuitansi Tunai (Cap Basah)')
+        ->set('cashReceiptProof', UploadedFile::fake()->create('kuitansi-cap-basah.pdf', 200, 'application/pdf'))
+        ->call('uploadCashReceiptProof')
+        ->assertHasNoErrors();
+
+    $payment->refresh();
+
+    expect($payment->status)->toBe(PaymentStatus::Verified)
+        ->and($payment->receipt_number)->toBe($receipt)
+        ->and($payment->proof_path)->not->toBeNull()
+        ->and($payment->activeSubmission?->version_number)->toBe(2)
+        ->and($payment->activeSubmission?->hasProof())->toBeTrue()
+        ->and($payment->submissions()->whereNotNull('proof_path')->count())->toBe(1)
+        ->and(ActivityLog::query()->where('action', 'payment.cash_receipt_uploaded')->exists())->toBeTrue();
+
+    $this->get(route('files.payment', $payment))->assertOk();
+});
+
+test('cash receipt proof upload rejects transfers and other applicant accounts', function () {
+    Storage::fake('local');
+    $admin = makeUser('admin');
+    $camaba = makeCamaba();
+    $application = app(ApplicationService::class)->startApplication($camaba, refInternalStartData());
+    $method = PaymentMethod::transfer()->firstOrFail();
+
+    $this->actingAs($camaba);
+    Livewire::test(CamabaPayment::class)
+        ->set('payment_method_id', $method->id)
+        ->set('paid_at', now()->toDateString())
+        ->set('proof', UploadedFile::fake()->create('bukti.pdf', 100, 'application/pdf'))
+        ->call('uploadProof')
+        ->assertHasNoErrors();
+
+    $payment = $application->fresh()->payment;
+
+    $this->actingAs($admin);
+    app(PaymentService::class)->verify($payment->fresh(), $admin);
+
+    $this->actingAs($camaba);
+    Livewire::test(CamabaPayment::class)
+        ->set('cashReceiptProof', UploadedFile::fake()->create('kuitansi.pdf', 100, 'application/pdf'))
+        ->call('uploadCashReceiptProof')
+        ->assertHasErrors('cashReceiptProof');
+
+    $cashCamaba = makeCamaba();
+    $cashApplication = app(ApplicationService::class)->startApplication($cashCamaba, refInternalStartData());
+    $cashPayment = app(PaymentService::class)->recordCash(
+        $cashApplication->fresh()->payment,
+        $admin,
+        ['paid_at' => now()->toDateString()],
+    );
+
+    expect(fn () => app(PaymentService::class)->attachCashReceiptProof(
+        $cashPayment,
+        $camaba,
+        UploadedFile::fake()->create('kuitansi.pdf', 100, 'application/pdf'),
+    ))->toThrow(RuntimeException::class, 'Hanya pendaftar pemilik');
+});
+
 test('cash amount manipulation and double payment are rejected by the service', function () {
     $admin = makeUser('admin');
     $camaba = makeCamaba();

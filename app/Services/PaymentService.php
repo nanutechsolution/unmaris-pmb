@@ -391,6 +391,74 @@ class PaymentService
     }
 
     /**
+     * Attach the applicant's scan/photo of an officer-issued, wet-stamped
+     * cash receipt. The payment is already verified when the officer records
+     * cash, so this upload is supplementary proof kept as a new submission
+     * version without altering the status, amount, date, or receipt number.
+     */
+    public function attachCashReceiptProof(Payment $payment, User $actor, UploadedFile $file): Payment
+    {
+        return DB::transaction(function () use ($payment, $actor, $file) {
+            $payment = Payment::query()
+                ->with(['application', 'method'])
+                ->whereKey($payment->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ((int) $payment->application?->user_id !== (int) $actor->id) {
+                throw new RuntimeException('Hanya pendaftar pemilik tagihan yang dapat mengunggah bukti kuitansi tunai.');
+            }
+
+            $submission = $payment->activeSubmission ?: $this->ensureLegacySubmission($payment);
+
+            if ($payment->status !== PaymentStatus::Verified
+                || ! $payment->method?->is_cash
+                || ! $submission) {
+                throw new RuntimeException('Bukti kuitansi tunai hanya dapat diunggah untuk pembayaran tunai yang sudah dicatat panitia.');
+            }
+
+            $extension = strtolower($file->getClientOriginalExtension() ?: $file->extension());
+            if (! in_array($extension, ['jpg', 'jpeg', 'png', 'pdf'], true)) {
+                throw new RuntimeException('Bukti kuitansi tunai harus berupa JPG, PNG, atau PDF.');
+            }
+
+            $path = $file->storeAs(
+                'pmb/payments/'.$payment->application_id,
+                'kuitansi-tunai-'.now()->format('YmdHis').'-'.Str::lower(Str::random(8)).'.'.$extension,
+                'local',
+            );
+
+            $version = ((int) $payment->submissions()->max('version_number')) + 1;
+
+            $attachment = PaymentSubmission::create([
+                'application_id' => $payment->application_id,
+                'payment_id' => $payment->id,
+                'version_number' => $version,
+                'amount' => $payment->amount,
+                'payment_method_id' => $payment->payment_method_id,
+                'paid_at' => $payment->paid_at,
+                'proof_path' => $path,
+                'submitted_at' => $submission->submitted_at ?? now(),
+                'status' => PaymentStatus::Verified,
+                'rejection_reason' => null,
+                'verified_at' => $submission->verified_at ?? now(),
+                'verified_by' => $submission->verified_by,
+                'notes' => 'Unggah bukti kuitansi tunai cap basah oleh pendaftar.',
+            ]);
+
+            $this->mirrorSubmission($payment, $attachment);
+
+            ActivityLogger::log('payment.cash_receipt_uploaded', 'Bukti kuitansi tunai cap basah diunggah pendaftar.', $payment->application, [
+                'payment_id' => $payment->id,
+                'payment_submission_id' => $attachment->id,
+                'receipt_number' => $payment->receipt_number,
+            ]);
+
+            return $payment->fresh();
+        });
+    }
+
+    /**
      * Cancel a confirmed cash payment with an audited reason. The verified
      * submission is kept in history as rejected; an unpaid referral
      * commission generated from it is cancelled alongside.
